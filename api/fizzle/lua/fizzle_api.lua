@@ -133,6 +133,12 @@ function M.setreader(fn)
 	core.setReader(fn)
 end
 
+--- Makes a URL root such as "app://" stand for a folder in #import paths:
+--- fizzle.seturlroot("app://", "game/assets"). Call with no folder to remove it.
+function M.seturlroot(root, dir)
+	core.setUrlRoot(root, dir)
+end
+
 local function find_module(name)
 	local file = string.gsub(name, "%.", "/")
 	local tried = {}

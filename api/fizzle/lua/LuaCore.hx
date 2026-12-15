@@ -57,6 +57,14 @@ class LuaCore {
 	public static function setReader(fn:Null<String->Null<String>>)
 		FileIO.reader = fn;
 
+	/** Makes a URL root ("app://") stand for a folder in #import paths; nil removes it. */
+	public static function setUrlRoot(root:String, dir:Null<String>) {
+		if (dir == null)
+			FileIO.urlRoots.remove(root);
+		else
+			FileIO.urlRoots.set(root, dir);
+	}
+
 	static function result(t:LuaTranspiler, out:Array<LuaTranspiler.LuaOutput>, entry:Null<String>):Dynamic {
 		final modules:lua.Table<Int, Dynamic> = lua.Table.create();
 		if (t.errors.length == 0) {

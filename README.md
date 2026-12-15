@@ -356,6 +356,13 @@ the importing file, and each file is compiled once:
 print(Example.SumClass.add(1, 2));
 ```
 
+An import can also be a URL, such as `#import "app://lib/Util.fz"`, as Sunaba names files.
+A URL is the same file wherever it is imported from, and a relative path in a file that was
+itself imported by URL is relative to that URL. Where the files are on disk, such as in a
+build or an editor, the host says which folder a URL root stands for
+([`fizzle.seturlroot`](#using-fizzle-from-lua), or `FileIO.urlRoots` from Haxe). Sunaba's
+Gamepak and Studio map the project's `rootUrl` to its assets folder.
+
 ### Lua modules and Lua classes
 
 `require("name")` loads a Lua module, as Lua's own `require` does; its value has type `Any`.
@@ -615,6 +622,7 @@ per problem. `dofile` raises the error instead.
 | `fizzle.path` | `"./?.fz"` | Where the `install()` loader looks; `;`-separated patterns. |
 | `fizzle.onwarning` | prints to stderr | `function(message)` called for each warning; `nil` ignores them. |
 | `fizzle.setreader(fn)` | `io.open` | `fn(path)` returns a file's contents or `nil`, e.g. for a game's virtual file system. |
+| `fizzle.seturlroot(root, dir)` | none | Makes a URL root such as `"app://"` stand for the folder `dir` in `#import` paths. |
 | `fizzle.runtime` | | The runtime table compiled code uses. |
 
 **Run-time errors point at fizzle lines.** The generated Lua keeps every statement on

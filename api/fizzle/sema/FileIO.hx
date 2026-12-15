@@ -9,6 +9,22 @@ class FileIO {
 	/** If set, used instead of the default: returns a file's contents, or null if it doesn't exist. */
 	public static var reader:Null<String->Null<String>> = null;
 
+	/**
+	 * Folders that URL roots stand for, such as `"app://" => "C:/Games/MyGame/assets"`, so that
+	 * `#import "app://lib/Util.fz"` can be read where the files are on disk (a build, an
+	 * editor). URLs whose root is not here are read as they are: Sunaba reads them itself.
+	 */
+	public static var urlRoots:Map<String, String> = new Map();
+
+	/** `path` with a URL root in `urlRoots` replaced by its folder; other paths are unchanged. */
+	public static function resolveUrl(path:String):String {
+		final root = Paths.scheme(path);
+		if (root == null)
+			return path;
+		final dir = urlRoots.get(root);
+		return dir == null ? path : Paths.join(dir, path.substr(root.length));
+	}
+
 	public static function read(path:String):Null<String> {
 		if (reader != null)
 			return reader(path);

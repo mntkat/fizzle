@@ -95,7 +95,7 @@ class RuntimeError extends Error {
 
 	/** Parses a file and, recursively, the files it `#import`s. */
 	public function addFile(path:String, ?importedFrom:Position):Null<FileInfo> {
-		final full = FileIO.fullPath(path);
+		final full = FileIO.fullPath(FileIO.resolveUrl(path));
 		final existing = byPath.get(full);
 		if (existing != null)
 			return existing;

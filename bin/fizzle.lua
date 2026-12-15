@@ -3609,6 +3609,18 @@ end
 __fizzle_lua_LuaCore.setReader = function(fn) 
   __fizzle_sema_FileIO.reader = fn;
 end
+__fizzle_lua_LuaCore.setUrlRoot = function(root,dir) 
+  if (dir == nil) then 
+    __fizzle_sema_FileIO.urlRoots:remove(root);
+  else
+    local _this = __fizzle_sema_FileIO.urlRoots;
+    if (dir == nil) then 
+      _this.h[root] = __haxe_ds_StringMap.tnull;
+    else
+      _this.h[root] = dir;
+    end;
+  end;
+end
 __fizzle_lua_LuaCore.result = function(t,out,entry) 
   local modules = ({});
   if (t.project.report.errors.length == 0) then 
@@ -7154,6 +7166,25 @@ end
 
 __fizzle_sema_FileIO.new = {}
 __fizzle_sema_FileIO.__name__ = true
+__fizzle_sema_FileIO.resolveUrl = function(path) 
+  local root = __fizzle_sema_Paths.scheme(path);
+  if (root == nil) then 
+    do return path end;
+  end;
+  local ret = __fizzle_sema_FileIO.urlRoots.h[root];
+  local dir = (function() 
+    local _hx_1
+    if (ret == __haxe_ds_StringMap.tnull) then 
+    _hx_1 = nil; else 
+    _hx_1 = ret; end
+    return _hx_1
+  end )();
+  if (dir == nil) then 
+    do return path end;
+  else
+    do return __fizzle_sema_Paths.join(dir, String.prototype.substr(path, #root)) end;
+  end;
+end
 __fizzle_sema_FileIO.read = function(path) 
   if (__fizzle_sema_FileIO.reader ~= nil) then 
     do return __fizzle_sema_FileIO.reader(path) end;
@@ -7713,7 +7744,7 @@ __fizzle_sema_Project.editDistance = function(a,b)
 end
 __fizzle_sema_Project.prototype = _hx_e();
 __fizzle_sema_Project.prototype.addFile = function(self,path,importedFrom) 
-  local full = __fizzle_sema_FileIO.fullPath(path);
+  local full = __fizzle_sema_FileIO.fullPath(__fizzle_sema_FileIO.resolveUrl(path));
   local ret = self.byPath.h[full];
   local existing = (function() 
     local _hx_1
@@ -12446,6 +12477,14 @@ __haxe_ds_StringMap.prototype.get = function(self,key)
   end;
   do return ret end
 end
+__haxe_ds_StringMap.prototype.remove = function(self,key) 
+  if (self.h[key] == nil) then 
+    do return false end;
+  else
+    self.h[key] = nil;
+    do return true end;
+  end;
+end
 __haxe_ds_StringMap.prototype.keys = function(self) 
   local _gthis = self;
   local next = _G.next;
@@ -12977,6 +13016,8 @@ local _hx_static_init = function()
   
   __fizzle_sema_Completion.MARKER = "__fz_complete__";
   
+  __fizzle_sema_FileIO.urlRoots = __haxe_ds_StringMap.new();
+  
   __fizzle_sema_Project.GLOBAL_BUILTINS = (function() 
     local _hx_2
     
@@ -13245,6 +13286,12 @@ end
 --- system. Call with no argument to go back to io.open.
 function M.setreader(fn)
 	core.setReader(fn)
+end
+
+--- Makes a URL root such as "app://" stand for a folder in #import paths:
+--- fizzle.seturlroot("app://", "game/assets"). Call with no folder to remove it.
+function M.seturlroot(root, dir)
+	core.setUrlRoot(root, dir)
 end
 
 local function find_module(name)

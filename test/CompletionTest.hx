@@ -196,6 +196,32 @@ func helper(s : String) : String { return s; }
 			Sys.println("FAIL check unsaved text: " + [for (e in report.errors) e.toString()]);
 		}
 
+		// #import by URL
+		final util = "namespace Util {\n\tfunc twice(n : Int) : Int {\n\t\treturn n * 2;\n\t}\n}\n";
+		final mainSrc = "#import \"app://lib/Util.fz\"\n#import \"./lib/Util.fz\"\nvar x : Int = Util.twice(2);\nvar y : String = Util.twice(3);\n";
+		function urlCheck(name:String, path:String, files:Map<String, String>, roots:Map<String, String>, wantErrors:Array<String>) {
+			fizzle.sema.FileIO.urlRoots = roots;
+			final r = Completion.check(mainSrc, path, null, p -> files.get(p));
+			fizzle.sema.FileIO.urlRoots = new Map();
+			final got = [for (e in r.errors) e.message].concat([for (w in r.warnings) "warning: " + w.message]);
+			final ok = got.length == wantErrors.length && [for (i in 0...got.length) got[i].indexOf(wantErrors[i]) >= 0].indexOf(false) < 0;
+			if (ok)
+				Sys.println('ok   $name');
+			else {
+				failures++;
+				Sys.println('FAIL $name: $got');
+			}
+		}
+		// on disk, with app:// standing for the assets folder: one file, imported twice
+		urlCheck("import by URL from disk", "/game/assets/Main.fz", ["/game/assets/lib/Util.fz" => util], ["app://" => "/game/assets"],
+			["Expected String but found Int"]);
+		// where the files are URLs themselves, as in Sunaba
+		urlCheck("import by URL in a virtual file system", "app://Main.fz", ["app://lib/Util.fz" => util], new Map(),
+			["Expected String but found Int"]);
+		// a URL root with no folder, and no such file
+		urlCheck("import by unknown URL", "/game/assets/Main.fz", ["/game/assets/lib/Util.fz" => util], new Map(),
+			["Cannot find file 'app://lib/Util.fz'", "Expected String but found Int"]);
+
 		Sys.println(failures == 0 ? "all passed" : '$failures failed');
 		Sys.exit(failures == 0 ? 0 : 1);
 	}
