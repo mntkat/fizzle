@@ -221,8 +221,22 @@ class Parser {
 				expectOp("}", "to close namespace");
 				return mk(SNamespace(path, body, false));
 
+			case TOp("@"):
+				final meta = parseAnnotations();
+				final mods = parseModifiers();
+				final foreign = acceptForeign();
+				if (!checkKw(KClass))
+					throw unexpected("a class declaration after the annotation");
+				return mk(SClass(parseClass(mods, start.pos, foreign, meta)));
+
+			case TIdent("foreign") if (checkKw(KClass, 1)):
+				pos++;
+				return mk(SClass(parseClass([], start.pos, true)));
+
 			case TKeyword(KPublic | KPrivate | KProtected | KStatic | KVar | KFunc | KClass):
 				final mods = parseModifiers();
+				if (acceptForeign())
+					return mk(SClass(parseClass(mods, start.pos, true)));
 				return switch peek().def {
 					case TKeyword(KVar): mk(SVar(parseVar(mods, start.pos)));
 					case TKeyword(KFunc): mk(SFunc(parseFunc(mods, start.pos)));
@@ -393,22 +407,65 @@ class Parser {
 		return {modifiers: mods, name: name, type: type, init: init, pos: span(start)};
 	}
 
-	function parseFunc(mods:Array<Modifier>, start:Position):FuncDecl {
+	function parseFunc(mods:Array<Modifier>, start:Position, foreign = false):FuncDecl {
 		expectKw(KFunc);
 		final name = expectIdent("function name");
 		final params = parseParams();
 		final ret = acceptOp(":") ? parseType() : null;
-		final body = parseBlock();
+		final body = parseMemberBody(foreign);
 		return {modifiers: mods, name: name, params: params, ret: ret, body: body, pos: span(start)};
 	}
 
+	/**
+	 * The body of a class member. A member of a foreign class has none: it ends with `;`, and
+	 * its body is empty. Only foreign class members can leave it out.
+	 */
+	function parseMemberBody(foreign:Bool):Array<Stmt> {
+		if (foreign) {
+			if (checkOp("{")) {
+				errors.push(new ParseError("Members of a foreign class have no body; end the declaration with ';'", peek().pos));
+				parseBlock();
+				return [];
+			}
+			expectOp(";", "after a foreign class member, which has no body");
+			return [];
+		}
+		if (checkOp(";")) {
+			errors.push(new ParseError("Only members of a foreign class can leave out their body", peek().pos));
+			pos++;
+			return [];
+		}
+		return parseBlock();
+	}
+
+	/** `foreign` before `class`; it is not a reserved word. */
+	function acceptForeign():Bool {
+		if (peek().def.match(TIdent("foreign")) && checkKw(KClass, 1)) {
+			pos++;
+			return true;
+		}
+		return false;
+	}
+
+	/** `@name` or `@name(args)`, any number of them. */
+	function parseAnnotations():Array<Annotation> {
+		final out:Array<Annotation> = [];
+		while (checkOp("@")) {
+			final start = next().pos;
+			final name = expectIdent("annotation name");
+			final args = checkOp("(") ? parseArgs() : [];
+			out.push({name: name, args: args, pos: span(start)});
+		}
+		return out;
+	}
+
 	/** `get name() : T { }` or `set name(value : T) { }`; `get` and `set` are not reserved words. */
-	function parseAccessor(accessor:String, mods:Array<Modifier>, start:Position):FuncDecl {
+	function parseAccessor(accessor:String, mods:Array<Modifier>, start:Position, foreign = false):FuncDecl {
 		pos++;
 		final name = expectIdent("property name");
 		final params = parseParams();
 		final ret = acceptOp(":") ? parseType() : null;
-		final body = parseBlock();
+		final body = parseMemberBody(foreign);
 		return {
 			modifiers: mods,
 			name: accessor + "_" + name,
@@ -426,39 +483,58 @@ class Parser {
 		if (!checkOp(")")) {
 			do {
 				final pStart = peek().pos;
+				final optional = acceptOp("?");
 				final name = expectIdent("parameter name");
 				final type = acceptOp(":") ? parseType() : null;
 				final def = acceptOp("=") ? parseExpr() : null;
-				params.push({name: name, type: type, defaultValue: def, pos: span(pStart)});
+				if (optional && def != null)
+					errors.push(new ParseError('Parameter \'$name\' is optional (?) and has a default value; use one or the other', def.pos));
+				final prm:Param = {name: name, type: type, defaultValue: def, pos: span(pStart)};
+				if (optional)
+					prm.optional = true;
+				params.push(prm);
 			} while (acceptOp(","));
 		}
 		expectOp(")", "to close parameter list");
 		return params;
 	}
 
-	function parseClass(mods:Array<Modifier>, start:Position):ClassDecl {
+	function parseClass(mods:Array<Modifier>, start:Position, foreign = false, ?meta:Array<Annotation>):ClassDecl {
 		expectKw(KClass);
 		final name = expectIdent("class name");
 		final superClass = acceptKw(KExtends) ? parseType() : null;
 		expectOp("{", "to start class body");
-		final members = parseList("}", parseMember);
+		final members = parseList("}", () -> parseMember(foreign));
 		expectOp("}", "to close class body");
-		return {modifiers: mods, name: name, superClass: superClass, members: members, pos: span(start)};
+		final c:ClassDecl = {modifiers: mods, name: name, superClass: superClass, members: members, pos: span(start)};
+		if (foreign)
+			c.foreign = true;
+		if (meta != null && meta.length > 0)
+			c.meta = meta;
+		return c;
 	}
 
-	function parseMember():ClassMember {
+	function parseMember(foreign = false):ClassMember {
 		final start = peek().pos;
 		final mods = parseModifiers();
 		final kind = switch peek().def {
-			case TKeyword(KVar): FVar(parseVar(mods, start));
-			case TKeyword(KFunc): FFunc(parseFunc(mods, start));
+			case TKeyword(KVar):
+				final v = parseVar(mods, start);
+				if (foreign && v.init != null)
+					errors.push(new ParseError('Field \'${v.name}\' of a foreign class cannot have an initial value', v.init.pos));
+				FVar(v);
+			case TKeyword(KFunc) if (checkKw(KNew, 1)): // `func new(...)`: a constructor, as in Haxe
+				pos += 2;
+				final params = parseParams();
+				FConstructor(mods, params, parseMemberBody(foreign));
+			case TKeyword(KFunc): FFunc(parseFunc(mods, start, foreign));
 			case TIdent(accessor = "get" | "set") if (peek(1).def.match(TIdent(_)) && checkOp("(", 2)):
-				FFunc(parseAccessor(accessor, mods, start));
+				FFunc(parseAccessor(accessor, mods, start, foreign));
 			case TKeyword(KClass): FClass(parseClass(mods, start));
 			case TKeyword(KConstructor):
 				pos++;
 				final params = parseParams();
-				FConstructor(mods, params, parseBlock());
+				FConstructor(mods, params, parseMemberBody(foreign));
 			case _: throw unexpected("'var', 'func', 'constructor' or 'class'");
 		}
 		return {kind: kind, pos: span(start)};

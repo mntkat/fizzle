@@ -249,6 +249,8 @@ class RuntimeError extends Error {
 				define(ns, f.name, SymFunc({decl: f, ctx: {file: file, ns: ns}}), f.pos);
 			case SClass(decl):
 				final c = new ClassInfo(decl, ns, file);
+				c.isForeign = decl.foreign == true;
+				annotations(c);
 				for (m in decl.members) {
 					switch m.kind {
 						case FVar(v):
@@ -268,6 +270,31 @@ class RuntimeError extends Error {
 				classes.push(c);
 				define(ns, decl.name, SymClass(c), decl.pos);
 			case _:
+		}
+	}
+
+	/** `@require("module")`: where a foreign class comes from. It is the only annotation. */
+	function annotations(c:ClassInfo) {
+		if (c.decl.meta == null)
+			return;
+		for (a in c.decl.meta) {
+			switch a.name {
+				case "require":
+					if (!c.isForeign) {
+						report.error('@require is only for foreign classes: use var ${c.name} := require(...) for a Lua class without declared members', a.pos);
+						continue;
+					}
+					switch a.args {
+						case [{expr: EConst(CString(path))}]:
+							if (c.requirePath != null)
+								report.error('Class ${c.name} has more than one @require', a.pos);
+							c.requirePath = path;
+						case _:
+							report.error('@require takes one string: the module to load, e.g. @require("sunaba.core.BaseClass")', a.pos);
+					}
+				case _:
+					report.error('Unknown annotation @${a.name}', a.pos);
+			}
 		}
 	}
 
@@ -330,11 +357,15 @@ class RuntimeError extends Error {
 		switch hint {
 			case TPath(path, _):
 				switch resolvePath(path, c.ctx) {
+					case SymVar(_) if (c.isForeign):
+						report.error('Foreign class ${c.name} can only extend another foreign class, not the variable \'${path.join(".")}\'', c.decl.pos);
 					case SymVar(v):
 						// a Lua class, e.g. `var App := require("sunaba.App");`
 						if (!isRequireVar(v.decl))
 							report.error('Class ${c.name} extends variable \'${path.join(".")}\', which must be initialized with require(...) so it is ready before classes are created', c.decl.pos);
 						c.foreignSuper = v;
+					case SymClass(sup) if (c.isForeign && !sup.isForeign):
+						report.error('Foreign class ${c.name} can only extend another foreign class, not ${sup.name}', c.decl.pos);
 					case SymClass(sup):
 						if (sup.isSubclassOf(c))
 							report.error('Class ${c.name} cannot extend ${sup.name}: inheritance cycle', c.decl.pos);

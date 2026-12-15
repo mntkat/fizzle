@@ -1,0 +1,81 @@
+// Foreign classes: classes that already exist in Lua (see ForeignClasses.host.lua), with
+// their members declared so that uses of them are type checked.
+namespace Host.Native {
+	public foreign class NativeBase {
+		public function getClass() : String;
+		public function isClass(classname : String) : Bool;
+		public static function callStatic(classname : String, methodname : String) : String;
+	}
+
+	// no @require: the class is the global NativeObject
+	public foreign class NativeObject extends NativeBase {
+		public function new(classname : String, ?args : Int[]);
+		public function free() : Void;
+		public static function getService(classname : String) : NativeObject;
+		public static function callStatic(classname : String, methodname : String) : String;
+		get name() : String;
+		set name(value : String);
+		get size() : Int;
+		var tag : String;
+		var hadArgs : Bool;
+		static var count : Int;
+	}
+}
+
+namespace Host {
+	@require("host.BaseClass")
+	public foreign class BaseClass {
+		constructor(label : String);
+		func hello() : String;
+		get label() : String;
+	}
+}
+
+using Host.Native;
+using Host;
+
+var o := new NativeObject("Node");
+print(o.getClass() + " " + o.isClass("Node") + " " + o.hadArgs);
+var withArgs := new NativeObject("Sprite", [1, 2]);
+print(withArgs.getClass() + " " + withArgs.hadArgs);
+print(o.name);
+o.name = "fizzy";
+print(o.name + " " + o.size);
+o.tag = "t1";
+print(o.tag);
+NativeObject.count += 2;
+print(NativeObject.count);
+print(NativeObject.callStatic("A", "b"));
+print(NativeBase.callStatic("A", "b"));
+var service : NativeObject = NativeObject.getService("Physics");
+print(service.getClass());
+print(o is NativeBase);
+o.free();
+
+// a fizzle class extending a foreign class
+class Thing extends NativeObject {
+	var kind : String = "thing";
+	constructor() {
+		super("Thing");
+	}
+	func describe() : String {
+		return kind + ": " + getClass() + ", " + name;
+	}
+}
+var t := new Thing();
+t.name = "bob";
+print(t.describe());
+print(t is NativeObject);
+
+class Greeter extends BaseClass {
+	var greeting : String = "hi";
+	constructor() {
+		super("greeter");
+	}
+	func hello() : String {
+		return greeting + " from " + label + "; " + super.hello();
+	}
+}
+var b : BaseClass = new Greeter();
+print(b.hello());
+print(b is Greeter);

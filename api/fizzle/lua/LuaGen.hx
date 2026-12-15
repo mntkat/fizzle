@@ -127,8 +127,8 @@ class LuaGen {
 				case SDirective(_, _) | SUsing(_): null;
 				case SClass(decl):
 					final c = t.classes.find(c -> c.decl == decl);
-					if (c != null) classOf.set(i, c);
-					c != null ? 1 : null;
+					if (c != null && !c.isForeign) classOf.set(i, c);
+					c != null && !c.isForeign ? 1 : null; // a foreign class already exists in Lua
 				case SFunc(_): 2;
 				case SVar(v) if (fizzle.sema.Project.isRequireVar(v)): 0; // `var X := require(...)`: ready before classes
 				case SVar(v):
@@ -954,7 +954,7 @@ class LuaGen {
 				if (cls == null || staticCtx)
 					t.error("super.method(...) can only be used in instance methods", pos);
 				final m = sup != null ? sup.findMember(name) : null;
-				if (sup != null && m == null && name != "toString" && !sup.hasForeignAncestor())
+				if (sup != null && m == null && name != "toString" && !sup.hasUntypedAncestor())
 					t.warn('Superclass ${sup.name} has no member \'$name\'', pos);
 				final supCode = cls != null ? superExpr(cls) : null;
 				final owner = supCode == null ? "__fz.Object" : (cls.hasForeignAncestor() ? '$supCode.prototype' : supCode);

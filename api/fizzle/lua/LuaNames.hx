@@ -37,8 +37,15 @@ class LuaNames {
 		return ns(owner) + field(name);
 	}
 
-	public static function cls(c:ClassInfo):String
+	/**
+	 * A class. A foreign class already exists in Lua: it is `require("module")` when it has
+	 * `@require("module")`, and otherwise the global of its name (whatever its namespace).
+	 */
+	public static function cls(c:ClassInfo):String {
+		if (c.isForeign)
+			return c.requirePath != null ? 'require(${quote(c.requirePath)})' : (isKeyword(c.name) ? '_G["${c.name}"]' : c.name);
 		return c.isBuiltin ? builtin(c.name) : member(c.ctx.ns, c.name);
+	}
 
 	/** Runtime implementation of a builtin. */
 	public static function builtin(name:String):String {

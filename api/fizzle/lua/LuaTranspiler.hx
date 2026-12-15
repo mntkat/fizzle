@@ -73,9 +73,10 @@ class LuaTranspiler {
 	public function transpile():Array<LuaOutput> {
 		project.analyze();
 		for (c in classes)
-			for (m in c.members)
-				if (["new", "__init", "__index", "__name", "__super", "__tostring"].contains(m.name))
-					project.report.error('\'${m.name}\' is reserved by the Lua runtime and cannot be a member name', MemberTools.pos(m));
+			if (!c.isForeign) // a foreign class's members are the Lua class's own
+				for (m in c.members)
+					if (["new", "__init", "__index", "__name", "__super", "__tostring"].contains(m.name))
+						project.report.error('\'${m.name}\' is reserved by the Lua runtime and cannot be a member name', MemberTools.pos(m));
 		if (typeCheck)
 			new TypeChecker(project).check();
 

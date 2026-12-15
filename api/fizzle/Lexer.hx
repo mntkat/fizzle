@@ -8,7 +8,7 @@ import fizzle.Token;
  */
 class Lexer {
 	static final KEYWORDS:Map<String, Keyword> = [
-		"using" => KUsing, "namespace" => KNamespace, "var" => KVar, "func" => KFunc,
+		"using" => KUsing, "namespace" => KNamespace, "var" => KVar, "func" => KFunc, "function" => KFunc,
 		"class" => KClass, "extends" => KExtends, "constructor" => KConstructor,
 		"public" => KPublic, "private" => KPrivate, "protected" => KProtected,
 		"static" => KStatic, "return" => KReturn, "if" => KIf, "else" => KElse,
@@ -19,7 +19,7 @@ class Lexer {
 	];
 
 	static final OPS2 = [":=", "==", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%="];
-	static final OPS1 = "+-*/%=<>!(){}[];,.:?";
+	static final OPS1 = "+-*/%=<>!(){}[];,.:?@";
 
 	final src:String;
 	final file:String;

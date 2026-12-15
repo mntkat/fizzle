@@ -63,6 +63,8 @@ typedef Param = {
 	var name:String;
 	var type:Null<TypeHint>;
 	var defaultValue:Null<Expr>;
+	/** `?name : T`: may be left out of a call, and is then null. */
+	var ?optional:Bool;
 	var pos:Position;
 }
 
@@ -95,6 +97,20 @@ typedef ClassDecl = {
 	var name:String;
 	var superClass:Null<TypeHint>;
 	var members:Array<ClassMember>;
+	var pos:Position;
+	/**
+	 * `foreign class`: declares the members of a class that already exists in Lua (one
+	 * compiled from Haxe, for example). Its members have no bodies, and no code is generated.
+	 */
+	var ?foreign:Bool;
+	/** Annotations before the class, such as `@require("sunaba.core.BaseClass")`. */
+	var ?meta:Array<Annotation>;
+}
+
+/** `@name` or `@name(args)`. */
+typedef Annotation = {
+	var name:String;
+	var args:Array<Expr>;
 	var pos:Position;
 }
 

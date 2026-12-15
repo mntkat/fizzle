@@ -117,6 +117,19 @@ func helper(s : String) : String { return s; }
 		final unhosted = Completion.complete(StringTools.replace(luaApp, "WHERE", "this."), "/v/Main.fz", luaApp.indexOf("WHERE") + 5, "/v", p -> null);
 		expect("Lua superclass without a host", [for (i in unhosted) i.label], ["score", "init"], ["addChild", "App", "var"]);
 
+		// foreign classes: their declared members
+		final fc = "foreign class Base {\n\tfunc name() : String;\n\tstatic func make() : Base;\n}\n@require(\"m.W\")\nforeign class W extends Base {\n\tget size() : Int;\n\tstatic var count : Int;\n}\nclass Mine extends W {\n\tvar own : Int = 0;\n\tfunc f() {\n\t\tWHERE\n\t}\n}\n";
+		function foreignAt(where:String):Array<String> {
+			final src = StringTools.replace(fc, "WHERE", where);
+			final caret = src.indexOf("|");
+			final text = src.substr(0, caret) + src.substr(caret + 1);
+			return [for (i in Completion.complete(text, "/v/F.fz", caret, "/v", p -> null)) i.label];
+		}
+		expect("this. with a foreign superclass", foreignAt("this.|"), ["own", "f", "name", "size"], ["make", "count", "get_size"]);
+		expect("statics of a foreign class", foreignAt("W.|"), ["make", "count"], ["name", "size"]);
+		expect("members of a foreign instance", foreignAt("var w : W = null; w.|"), ["name", "size"], ["make"]);
+		expect("foreign method result", foreignAt("this.name().|"), ["toUpper"], ["own"]);
+
 		// following the types the host gives Lua class members
 		final typed:(String, Bool) -> Array<CompletionItem> = (module:String, statics:Bool) -> switch [module, statics] {
 			case ["sunaba.App", false]: [

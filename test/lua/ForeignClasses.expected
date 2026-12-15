@@ -1,0 +1,15 @@
+Node true false
+Sprite true
+unnamed
+fizzy 5
+t1
+2
+NativeObject.callStatic A.b
+NativeBase.callStatic A.b
+Physics
+true
+freed Node
+thing: Thing, bob
+true
+hi from greeter; hello from BaseClass
+true

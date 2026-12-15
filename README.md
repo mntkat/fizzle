@@ -225,7 +225,15 @@ func greet(who : String, punct : String = "!") : String {   // default value
 func log(message) {          // a parameter without a type is Any; no return type means Void
 	print("[log] " + message);
 }
+
+func find(name : String, ?from : Int) : Int {   // optional: may be left out, and is then null
+	// ...
+}
 ```
+
+- `function` is another spelling of `func`.
+- A parameter with a default value or `?` may be left out of a call. Parameters after it must
+  be optional too.
 
 - Functions can be called before they are declared. Functions declared inside other
   functions are local to them.
@@ -267,7 +275,8 @@ print(rex.speak());
 
 - `new Class(args)` creates an instance. Inside methods, fields can be used bare (`name`) or
   as `this.name`.
-- **Constructors:** a class without a constructor uses its superclass's. A subclass
+- **Constructors:** `constructor(...)`, which can also be written `func new(...)`, as in
+  Haxe. A class without a constructor uses its superclass's. A subclass
   constructor must call `super(...)` when the superclass constructor needs arguments.
 - **Inheritance:** single inheritance with `extends`. A subclass can be used anywhere its
   superclass is expected.
@@ -398,6 +407,52 @@ class Main extends App {
 	}
 }
 ```
+
+### Foreign classes
+
+A `foreign class` declares a class that already exists in Lua, usually one compiled from Haxe,
+such as Sunaba's API. Its members are declared with their types but have no bodies, so code
+that uses the class is type checked like code that uses a fizzle class:
+
+```
+namespace Sunaba.Core.Native;
+
+public foreign class NativeBase {
+	public function getClass() : String;
+	public function isClass(classname : String) : Bool;
+	public static function callStatic(classname : String, methodname : String, args : ArrayList) : Variant;
+}
+
+public foreign class NativeObject extends NativeBase {
+	public function new(classname : String, ?args : ArrayList, ?scriptType : ScriptType);
+	public function free() : Void;
+	public static function getService(classname : String) : NativeObject;
+}
+```
+
+```
+namespace Sunaba;
+
+@require("sunaba.core.BaseClass")
+public foreign class BaseClass {
+}
+```
+
+- **Where the class comes from:** with `@require("module")` the class is `require("module")`.
+  Without it, it is the Lua global of the same name (`NativeObject` above), whatever the
+  namespace. The namespace only names the class in fizzle.
+- **Members:** methods, `static` functions, fields (`var tag : String;`, without a value),
+  getters and setters (`get name() : String;`) and a constructor, written as
+  `constructor(...);` or `function new(...);`. A class without a constructor takes no
+  arguments. Getters and setters are called as Haxe names them: `get_name()` and
+  `set_name(v)`.
+- **Only declared members can be used:** a misspelt member is an error, unlike a member of a
+  `var X := require(...)` class, which is not checked.
+- **Inheritance:** a foreign class can extend another foreign class, and redeclare its
+  members as Haxe externs do. fizzle classes can extend foreign classes; they are then laid
+  out as Haxe lays out classes, as with `require` classes.
+- No Lua code is generated for a foreign class.
+- `foreign` is not a reserved word: it only has this meaning before `class`.
 
 ### Built-in functions and methods
 
@@ -614,6 +669,7 @@ Each `.fz` file becomes one Lua module, required as `require("ModuleName")`.
 
 | fizzle | Lua |
 |---|---|
+| foreign classes | nothing; uses are `require("module")` (with `@require`) or the global of the class's name |
 | classes | metatables created by `__fz.class(name, super)`, constructor `__init`, instances via `Class.new(...)`; a class with a Lua ancestor uses `__fz.extend(name, base)` instead (Haxe's layout: `prototype`, `super`, `new`) |
 | namespaces | global tables (`Geometry.Point`) |
 | `Array<T>` | tables indexed from 0 with a `length` field |

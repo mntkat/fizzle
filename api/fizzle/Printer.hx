@@ -132,22 +132,34 @@ class Printer {
 	}
 
 	function classDecl(c:ClassDecl) {
-		line(mods(c.modifiers) + 'class ${c.name}' + (c.superClass != null ? ' extends ${type(c.superClass)}' : "") + " {");
+		if (c.meta != null)
+			for (a in c.meta)
+				line('@${a.name}' + (a.args.length > 0 ? '(${a.args.map(x -> expr(x, 0)).join(", ")})' : ""));
+		final foreign = c.foreign == true;
+		line(mods(c.modifiers) + (foreign ? "foreign " : "") + 'class ${c.name}' + (c.superClass != null ? ' extends ${type(c.superClass)}' : "") + " {");
 		indent++;
+		// a member's header, then its body; members of a foreign class have none
+		function member(header:String, body:Array<Stmt>) {
+			if (foreign) {
+				line(header + ";");
+				return;
+			}
+			line(header + " {");
+			blockBody(body);
+			line("}");
+		}
 		for (m in c.members) {
 			switch m.kind {
 				case FVar(v):
 					line(varDecl(v));
 				case FFunc(f) if (f.property != null):
-					line(mods(f.modifiers) + f.name.substr(0, 3) + ' ${f.property}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : "") + " {");
-					blockBody(f.body);
-					line("}");
+					member(mods(f.modifiers) + f.name.substr(0, 3) + ' ${f.property}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : ""), f.body);
+				case FFunc(f) if (foreign):
+					member(mods(f.modifiers) + 'func ${f.name}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : ""), f.body);
 				case FFunc(f):
 					stmt({stmt: SFunc(f), pos: m.pos});
 				case FConstructor(ms, ps, body):
-					line(mods(ms) + 'constructor(${params(ps)}) {');
-					blockBody(body);
-					line("}");
+					member(mods(ms) + 'constructor(${params(ps)})', body);
 				case FClass(inner):
 					classDecl(inner);
 			}
@@ -180,7 +192,7 @@ class Printer {
 	function params(ps:Array<Param>):String {
 		return [
 			for (p in ps)
-				p.name + (p.type != null ? ' : ${type(p.type)}' : "") + (p.defaultValue != null ? ' = ${expr(p.defaultValue, 0)}' : "")
+				(p.optional == true ? "?" : "") + p.name + (p.type != null ? ' : ${type(p.type)}' : "") + (p.defaultValue != null ? ' = ${expr(p.defaultValue, 0)}' : "")
 		].join(", ");
 	}
 

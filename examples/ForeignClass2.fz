@@ -1,0 +1,5 @@
+namespace Sunaba;
+
+@require("sunaba.core.BaseClass")
+public foreign class BaseClass {
+}

@@ -140,8 +140,8 @@ class TypeChecker {
 		} else {
 			if (f.params.length != 1)
 				report.error('Setter \'$name\' must take exactly one parameter, the new value', f.pos);
-			else if (f.params[0].defaultValue != null)
-				report.error('The parameter of setter \'$name\' cannot have a default value', f.pos);
+			else if (f.params[0].defaultValue != null || f.params[0].optional == true)
+				report.error('The parameter of setter \'$name\' cannot be optional or have a default value', f.pos);
 			if (f.ret != null && annotation(f.ret, f.pos) != TyVoid)
 				report.error('Setter \'$name\' cannot return a value', f.pos);
 			// checked once, at the setter: the getter and setter must agree on the type
@@ -158,7 +158,54 @@ class TypeChecker {
 			report.error('\'$name\' is already declared in superclass ${sm.owner.name}', f.pos);
 	}
 
+	/**
+	 * A foreign class only declares members, so only their types are checked. It may redeclare
+	 * its superclass's members, as Haxe externs do (a static function of the same name, say).
+	 */
+	function checkForeignClass(c:ClassInfo) {
+		final prevCls = cls, prevCtx = ctx, prevStatic = staticCtx;
+		cls = c;
+		ctx = c.ctx;
+		function params(ps:Array<Param>) {
+			var sawOptional = false;
+			for (prm in ps) {
+				annotation(prm.type, prm.pos);
+				if (prm.defaultValue != null)
+					report.error('Parameter \'${prm.name}\' of a foreign class member cannot have a default value; mark it optional instead: ?${prm.name}', prm.pos);
+				if (prm.optional == true || prm.defaultValue != null)
+					sawOptional = true;
+				else if (sawOptional)
+					report.error('Parameter \'${prm.name}\' must be optional (?${prm.name}) because an earlier parameter is', prm.pos);
+			}
+		}
+		for (m in c.decl.members) {
+			switch m.kind {
+				case FVar(v):
+					staticCtx = v.modifiers.contains(MStatic);
+					annotation(v.type, v.pos);
+				case FFunc(f):
+					staticCtx = f.modifiers.contains(MStatic);
+					params(f.params);
+					if (f.ret != null)
+						annotation(f.ret, f.pos);
+					if (f.property != null)
+						checkAccessor(c, f);
+				case FConstructor(_, ps, _):
+					staticCtx = false;
+					params(ps);
+				case FClass(_): // reported by Project
+			}
+		}
+		cls = prevCls;
+		ctx = prevCtx;
+		staticCtx = prevStatic;
+	}
+
 	function checkClass(c:ClassInfo) {
+		if (c.isForeign) {
+			checkForeignClass(c);
+			return;
+		}
 		final prevCls = cls, prevCtx = ctx, prevStatic = staticCtx;
 		cls = c;
 		ctx = c.ctx;
@@ -232,14 +279,18 @@ class TypeChecker {
 		retTy = ret;
 		funcLabel = label;
 		inCtor = isCtor;
-		var sawDefault = false;
+		var sawDefault = false, sawOptional = false;
 		for (prm in params) {
 			final pty = annotation(prm.type, prm.pos);
 			if (prm.defaultValue != null) {
 				sawDefault = true;
 				expect(prm.defaultValue, pty, 'default value of \'${prm.name}\'');
+			} else if (prm.optional == true) {
+				sawOptional = true;
 			} else if (sawDefault) {
 				report.error('Parameter \'${prm.name}\' needs a default value because an earlier parameter has one', prm.pos);
+			} else if (sawOptional) {
+				report.error('Parameter \'${prm.name}\' must be optional (?${prm.name}) because an earlier parameter is', prm.pos);
 			}
 			declare(prm.name, pty, false, prm.pos);
 			if (foreignMembers != null) {
@@ -896,7 +947,7 @@ class TypeChecker {
 				if (m == null) {
 					if (name == "toString")
 						return TyFun([], 0, TyString, false);
-					if (c.hasForeignAncestor())
+					if (c.hasUntypedAncestor())
 						return TyAny; // inherited from a Lua class
 					report.error('${c.name} has no member \'$name\'', pos);
 					return TyAny;
@@ -924,7 +975,7 @@ class TypeChecker {
 		if (m == null) {
 			if (name == "toString")
 				return TyFun([], 0, TyString, false);
-			if (cls.hasForeignAncestor())
+			if (cls.hasUntypedAncestor())
 				return TyAny;
 			report.error(cls.superClass == null ? 'Class ${cls.name} has no superclass' : 'Superclass ${cls.superClass.name} has no member \'$name\'', pos);
 			return TyAny;
@@ -1148,7 +1199,7 @@ class TypeChecker {
 	static function minArgs(params:Array<Param>):Int {
 		var n = 0;
 		for (prm in params) {
-			if (prm.defaultValue != null)
+			if (prm.defaultValue != null || prm.optional == true)
 				break;
 			n++;
 		}

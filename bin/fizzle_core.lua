@@ -2037,7 +2037,22 @@ __fizzle_Parser.prototype.parseStatement = function(self)
   local start = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))];
   local _g = start.def;
   local tmp = _g[1];
-  if (tmp) == 1 then 
+  if (tmp) == 0 then 
+    if (_g[2] == "foreign") then 
+      if (self:checkKw(__fizzle_Keyword.KClass, 1)) then 
+        self.pos = self.pos + 1;
+        do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SClass(self:parseClass(_hx_tab_array({}, 0), start.pos, true)),pos=_gthis:span(start.pos)}) end;
+      else
+        local e = self:parseExpr();
+        self:expectOp(";", "after expression");
+        do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SExpr(e),pos=_gthis:span(start.pos)}) end;
+      end;
+    else
+      local e = self:parseExpr();
+      self:expectOp(";", "after expression");
+      do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SExpr(e),pos=_gthis:span(start.pos)}) end;
+    end;
+  elseif (tmp) == 1 then 
     local tmp = _g[2][1];
     if (tmp) == 0 then 
       self.pos = self.pos + 1;
@@ -2057,6 +2072,9 @@ __fizzle_Parser.prototype.parseStatement = function(self)
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SNamespace(path, body, false),pos=_gthis:span(start.pos)}) end;
     elseif (tmp) == 2 or (tmp) == 3 or (tmp) == 4 or (tmp) == 7 or (tmp) == 8 or (tmp) == 9 or (tmp) == 10 then 
       local mods = self:parseModifiers();
+      if (self:acceptForeign()) then 
+        do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SClass(self:parseClass(mods, start.pos, true)),pos=_gthis:span(start.pos)}) end;
+      end;
       local _g = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].def;
       if (_g[1] == 1) then 
         local tmp = _g[2][1];
@@ -2211,13 +2229,20 @@ __fizzle_Parser.prototype.parseStatement = function(self)
     self:acceptOp(";");
     do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SDirective(name, arg),pos=_gthis:span(start.pos)}) end;
   elseif (tmp) == 6 then 
-    if (_g[2] == "{") then 
-      do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SBlock(self:parseBlock()),pos=_gthis:span(start.pos)}) end;
-    else
-      local e = self:parseExpr();
-      self:expectOp(";", "after expression");
-      do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SExpr(e),pos=_gthis:span(start.pos)}) end;
-    end;else
+    local _g = _g[2];
+    if (_g) == "@" then 
+      local meta = self:parseAnnotations();
+      local mods = self:parseModifiers();
+      local foreign = self:acceptForeign();
+      if (not self:checkKw(__fizzle_Keyword.KClass)) then 
+        _G.error(__haxe_Exception.thrown(self:unexpected("a class declaration after the annotation")),0);
+      end;
+      do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SClass(self:parseClass(mods, start.pos, foreign, meta)),pos=_gthis:span(start.pos)}) end;
+    elseif (_g) == "{" then 
+      do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SBlock(self:parseBlock()),pos=_gthis:span(start.pos)}) end;else
+    local e = self:parseExpr();
+    self:expectOp(";", "after expression");
+    do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SExpr(e),pos=_gthis:span(start.pos)}) end; end;else
   local e = self:parseExpr();
   self:expectOp(";", "after expression");
   do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SExpr(e),pos=_gthis:span(start.pos)}) end; end;
@@ -2294,7 +2319,10 @@ __fizzle_Parser.prototype.parseVar = function(self,mods,start)
   self:expectOp(";", "after variable declaration");
   do return _hx_o({__fields__={modifiers=true,name=true,type=true,init=true,pos=true},modifiers=mods,name=name,type=type,init=init,pos=self:span(start)}) end
 end
-__fizzle_Parser.prototype.parseFunc = function(self,mods,start) 
+__fizzle_Parser.prototype.parseFunc = function(self,mods,start,foreign) 
+  if (foreign == nil) then 
+    foreign = false;
+  end;
   self:expectKw(__fizzle_Keyword.KFunc);
   local name = self:expectIdent("function name");
   local params = self:parseParams();
@@ -2305,10 +2333,55 @@ __fizzle_Parser.prototype.parseFunc = function(self,mods,start)
     _hx_1 = nil; end
     return _hx_1
   end )();
-  local body = self:parseBlock();
+  local body = self:parseMemberBody(foreign);
   do return _hx_o({__fields__={modifiers=true,name=true,params=true,ret=true,body=true,pos=true},modifiers=mods,name=name,params=params,ret=ret,body=body,pos=self:span(start)}) end
 end
-__fizzle_Parser.prototype.parseAccessor = function(self,accessor,mods,start) 
+__fizzle_Parser.prototype.parseMemberBody = function(self,foreign) 
+  if (foreign) then 
+    if (self:checkOp("{")) then 
+      self.errors:push(__fizzle_ParseError.new("Members of a foreign class have no body; end the declaration with ';'", self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].pos));
+      self:parseBlock();
+      do return _hx_tab_array({}, 0) end;
+    end;
+    self:expectOp(";", "after a foreign class member, which has no body");
+    do return _hx_tab_array({}, 0) end;
+  end;
+  if (self:checkOp(";")) then 
+    self.errors:push(__fizzle_ParseError.new("Only members of a foreign class can leave out their body", self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].pos));
+    self.pos = self.pos + 1;
+    do return _hx_tab_array({}, 0) end;
+  end;
+  do return self:parseBlock() end
+end
+__fizzle_Parser.prototype.acceptForeign = function(self) 
+  local _g = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].def;
+  if (((_g[1] == 0) and (_g[2] == "foreign")) and self:checkKw(__fizzle_Keyword.KClass, 1)) then 
+    self.pos = self.pos + 1;
+    do return true end;
+  end;
+  do return false end
+end
+__fizzle_Parser.prototype.parseAnnotations = function(self) 
+  local out = _hx_tab_array({}, 0);
+  while (self:checkOp("@")) do _hx_do_first_1 = false;
+    
+    local start = self:next().pos;
+    local name = self:expectIdent("annotation name");
+    local args = (function() 
+      local _hx_1
+      if (self:checkOp("(")) then 
+      _hx_1 = self:parseArgs(); else 
+      _hx_1 = _hx_tab_array({}, 0); end
+      return _hx_1
+    end )();
+    out:push(_hx_o({__fields__={name=true,args=true,pos=true},name=name,args=args,pos=self:span(start)}));
+  end;
+  do return out end
+end
+__fizzle_Parser.prototype.parseAccessor = function(self,accessor,mods,start,foreign) 
+  if (foreign == nil) then 
+    foreign = false;
+  end;
   self.pos = self.pos + 1;
   local name = self:expectIdent("property name");
   local params = self:parseParams();
@@ -2319,7 +2392,7 @@ __fizzle_Parser.prototype.parseAccessor = function(self,accessor,mods,start)
     _hx_1 = nil; end
     return _hx_1
   end )();
-  local body = self:parseBlock();
+  local body = self:parseMemberBody(foreign);
   do return _hx_o({__fields__={modifiers=true,name=true,property=true,params=true,ret=true,body=true,pos=true},modifiers=mods,name=Std.string(Std.string(accessor) .. Std.string("_")) .. Std.string(name),property=name,params=params,ret=ret,body=body,pos=self:span(start)}) end
 end
 __fizzle_Parser.prototype.parseParams = function(self) 
@@ -2331,6 +2404,7 @@ __fizzle_Parser.prototype.parseParams = function(self)
       _hx_do_first_1 = false;
       
       local pStart = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].pos;
+      local optional = self:acceptOp("?");
       local name = self:expectIdent("parameter name");
       local type = (function() 
         local _hx_1
@@ -2346,13 +2420,24 @@ __fizzle_Parser.prototype.parseParams = function(self)
         _hx_2 = nil; end
         return _hx_2
       end )();
-      params:push(_hx_o({__fields__={name=true,type=true,defaultValue=true,pos=true},name=name,type=type,defaultValue=def,pos=self:span(pStart)}));
+      if (optional and (def ~= nil)) then 
+        self.errors:push(__fizzle_ParseError.new(Std.string(Std.string("Parameter '") .. Std.string(name)) .. Std.string("' is optional (?) and has a default value; use one or the other"), def.pos));
+      end;
+      local prm = _hx_o({__fields__={name=true,type=true,defaultValue=true,pos=true},name=name,type=type,defaultValue=def,pos=self:span(pStart)});
+      if (optional) then 
+        prm.optional = true;
+      end;
+      params:push(prm);
     end;
   end;
   self:expectOp(")", "to close parameter list");
   do return params end
 end
-__fizzle_Parser.prototype.parseClass = function(self,mods,start) 
+__fizzle_Parser.prototype.parseClass = function(self,mods,start,foreign,meta) 
+  if (foreign == nil) then 
+    foreign = false;
+  end;
+  local _gthis = self;
   self:expectKw(__fizzle_Keyword.KClass);
   local name = self:expectIdent("class name");
   local superClass = (function() 
@@ -2363,11 +2448,23 @@ __fizzle_Parser.prototype.parseClass = function(self,mods,start)
     return _hx_1
   end )();
   self:expectOp("{", "to start class body");
-  local members = self:parseList("}", _hx_bind(self,self.parseMember));
+  local members = self:parseList("}", function() 
+    do return _gthis:parseMember(foreign) end;
+  end);
   self:expectOp("}", "to close class body");
-  do return _hx_o({__fields__={modifiers=true,name=true,superClass=true,members=true,pos=true},modifiers=mods,name=name,superClass=superClass,members=members,pos=self:span(start)}) end
+  local c = _hx_o({__fields__={modifiers=true,name=true,superClass=true,members=true,pos=true},modifiers=mods,name=name,superClass=superClass,members=members,pos=self:span(start)});
+  if (foreign) then 
+    c.foreign = true;
+  end;
+  if ((meta ~= nil) and (meta.length > 0)) then 
+    c.meta = meta;
+  end;
+  do return c end
 end
-__fizzle_Parser.prototype.parseMember = function(self) 
+__fizzle_Parser.prototype.parseMember = function(self,foreign) 
+  if (foreign == nil) then 
+    foreign = false;
+  end;
   local start = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].pos;
   local mods = self:parseModifiers();
   local kind;
@@ -2391,7 +2488,7 @@ __fizzle_Parser.prototype.parseMember = function(self)
         kind1 = false;
       end;
       if (kind1 and self:checkOp("(", 2)) then 
-        kind = __fizzle_ClassMemberKind.FFunc(self:parseAccessor(accessor, mods, start));
+        kind = __fizzle_ClassMemberKind.FFunc(self:parseAccessor(accessor, mods, start, foreign));
       else
         _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0);
       end;else
@@ -2399,15 +2496,26 @@ __fizzle_Parser.prototype.parseMember = function(self)
   elseif (kind1) == 1 then 
     local kind1 = _g[2][1];
     if (kind1) == 2 then 
-      kind = __fizzle_ClassMemberKind.FVar(self:parseVar(mods, start));
+      local v = self:parseVar(mods, start);
+      if (foreign and (v.init ~= nil)) then 
+        self.errors:push(__fizzle_ParseError.new(Std.string(Std.string("Field '") .. Std.string(v.name)) .. Std.string("' of a foreign class cannot have an initial value"), v.init.pos));
+      end;
+      kind = __fizzle_ClassMemberKind.FVar(v);
     elseif (kind1) == 3 then 
-      kind = __fizzle_ClassMemberKind.FFunc(self:parseFunc(mods, start));
+      if (self:checkKw(__fizzle_Keyword.KNew, 1)) then 
+        local kind1 = self;
+        kind1.pos = kind1.pos + 2;
+        local params = self:parseParams();
+        kind = __fizzle_ClassMemberKind.FConstructor(mods, params, self:parseMemberBody(foreign));
+      else
+        kind = __fizzle_ClassMemberKind.FFunc(self:parseFunc(mods, start, foreign));
+      end;
     elseif (kind1) == 4 then 
       kind = __fizzle_ClassMemberKind.FClass(self:parseClass(mods, start));
     elseif (kind1) == 6 then 
       self.pos = self.pos + 1;
       local params = self:parseParams();
-      kind = __fizzle_ClassMemberKind.FConstructor(mods, params, self:parseBlock());else
+      kind = __fizzle_ClassMemberKind.FConstructor(mods, params, self:parseMemberBody(foreign));else
     _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0); end;else
   _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0); end;
   do return _hx_o({__fields__={kind=true,pos=true},kind=kind,pos=self:span(start)}) end
@@ -2986,14 +3094,57 @@ __fizzle_Printer.prototype.blockBody = function(self,body)
   self.indent = self.indent - 1;
 end
 __fizzle_Printer.prototype.classDecl = function(self,c) 
-  self:line(Std.string(Std.string(Std.string(self:mods(c.modifiers)) .. Std.string((Std.string("class ") .. Std.string(c.name)))) .. Std.string(((function() 
+  local _gthis = self;
+  if (c.meta ~= nil) then 
+    local _g = 0;
+    local _g1 = c.meta;
+    while (_g < _g1.length) do _hx_do_first_1 = false;
+      
+      local a = _g1[_g];
+      _g = _g + 1;
+      local tmp = Std.string("@") .. Std.string(a.name);
+      local tmp1;
+      if (a.args.length > 0) then 
+        local _g = _hx_tab_array({}, 0);
+        local _g1 = 0;
+        local _g2 = a.args;
+        while (_g1 < _g2.length) do _hx_do_first_2 = false;
+          
+          local i = _g2[_g1];
+          _g1 = _g1 + 1;
+          _g:push(_gthis:expr(i, 0));
+        end;
+        tmp1 = Std.string(Std.string("(") .. Std.string(_g:join(", "))) .. Std.string(")");
+      else
+        tmp1 = "";
+      end;
+      self:line(Std.string(tmp) .. Std.string(tmp1));
+    end;
+  end;
+  local foreign = c.foreign == true;
+  self:line(Std.string(Std.string(Std.string(Std.string(self:mods(c.modifiers)) .. Std.string(((function() 
     local _hx_1
-    if (c.superClass ~= nil) then 
-    _hx_1 = Std.string(" extends ") .. Std.string(__fizzle_Printer.type(c.superClass)); else 
+    if (foreign) then 
+    _hx_1 = "foreign "; else 
     _hx_1 = ""; end
     return _hx_1
+  end )()))) .. Std.string((Std.string("class ") .. Std.string(c.name)))) .. Std.string(((function() 
+    local _hx_2
+    if (c.superClass ~= nil) then 
+    _hx_2 = Std.string(" extends ") .. Std.string(__fizzle_Printer.type(c.superClass)); else 
+    _hx_2 = ""; end
+    return _hx_2
   end )()))) .. Std.string(" {"));
   self.indent = self.indent + 1;
+  local member = function(header,body) 
+    if (foreign) then 
+      _gthis:line(Std.string(header) .. Std.string(";"));
+      do return end;
+    end;
+    _gthis:line(Std.string(header) .. Std.string(" {"));
+    _gthis:blockBody(body);
+    _gthis:line("}");
+  end;
   local _g = 0;
   local _g1 = c.members;
   while (_g < _g1.length) do _hx_do_first_1 = false;
@@ -3009,26 +3160,33 @@ __fizzle_Printer.prototype.classDecl = function(self,c)
       local _g = _g[2];
       local f = _g;
       if (f.property ~= nil) then 
-        self:line(Std.string(Std.string(Std.string(Std.string(self:mods(f.modifiers)) .. Std.string(String.prototype.substr(f.name, 0, 3))) .. Std.string((Std.string(Std.string(Std.string(Std.string(" ") .. Std.string(f.property)) .. Std.string("(")) .. Std.string(self:params(f.params))) .. Std.string(")")))) .. Std.string(((function() 
-          local _hx_2
+        member(Std.string(Std.string(Std.string(self:mods(f.modifiers)) .. Std.string(String.prototype.substr(f.name, 0, 3))) .. Std.string((Std.string(Std.string(Std.string(Std.string(" ") .. Std.string(f.property)) .. Std.string("(")) .. Std.string(self:params(f.params))) .. Std.string(")")))) .. Std.string(((function() 
+          local _hx_3
           if (f.ret ~= nil) then 
-          _hx_2 = Std.string(" : ") .. Std.string(__fizzle_Printer.type(f.ret)); else 
-          _hx_2 = ""; end
-          return _hx_2
-        end )()))) .. Std.string(" {"));
-        self:blockBody(f.body);
-        self:line("}");
+          _hx_3 = Std.string(" : ") .. Std.string(__fizzle_Printer.type(f.ret)); else 
+          _hx_3 = ""; end
+          return _hx_3
+        end )())), f.body);
       else
         local f = _g;
-        self:stmt(_hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SFunc(f),pos=m.pos}));
+        if (foreign) then 
+          member(Std.string(Std.string(self:mods(f.modifiers)) .. Std.string((Std.string(Std.string(Std.string(Std.string("func ") .. Std.string(f.name)) .. Std.string("(")) .. Std.string(self:params(f.params))) .. Std.string(")")))) .. Std.string(((function() 
+            local _hx_4
+            if (f.ret ~= nil) then 
+            _hx_4 = Std.string(" : ") .. Std.string(__fizzle_Printer.type(f.ret)); else 
+            _hx_4 = ""; end
+            return _hx_4
+          end )())), f.body);
+        else
+          local f = _g;
+          self:stmt(_hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SFunc(f),pos=m.pos}));
+        end;
       end;
     elseif (tmp) == 2 then 
       local ms = _g[2];
       local ps = _g[3];
       local body = _g[4];
-      self:line(Std.string(self:mods(ms)) .. Std.string((Std.string(Std.string("constructor(") .. Std.string(self:params(ps))) .. Std.string(") {"))));
-      self:blockBody(body);
-      self:line("}");
+      member(Std.string(self:mods(ms)) .. Std.string((Std.string(Std.string("constructor(") .. Std.string(self:params(ps))) .. Std.string(")"))), body);
     elseif (tmp) == 3 then 
       local inner = _g[2];
       self:classDecl(inner); end;
@@ -3080,18 +3238,24 @@ __fizzle_Printer.prototype.params = function(self,ps)
     
     local p = ps[_g1];
     _g1 = _g1 + 1;
-    _g:push(Std.string(Std.string(p.name) .. Std.string(((function() 
+    _g:push(Std.string(Std.string(Std.string(((function() 
       local _hx_1
-      if (p.type ~= nil) then 
-      _hx_1 = Std.string(" : ") .. Std.string(__fizzle_Printer.type(p.type)); else 
+      if (p.optional == true) then 
+      _hx_1 = "?"; else 
       _hx_1 = ""; end
       return _hx_1
-    end )()))) .. Std.string(((function() 
+    end )())) .. Std.string(p.name)) .. Std.string(((function() 
       local _hx_2
-      if (p.defaultValue ~= nil) then 
-      _hx_2 = Std.string(" = ") .. Std.string(self:expr(p.defaultValue, 0)); else 
+      if (p.type ~= nil) then 
+      _hx_2 = Std.string(" : ") .. Std.string(__fizzle_Printer.type(p.type)); else 
       _hx_2 = ""; end
       return _hx_2
+    end )()))) .. Std.string(((function() 
+      local _hx_3
+      if (p.defaultValue ~= nil) then 
+      _hx_3 = Std.string(" = ") .. Std.string(self:expr(p.defaultValue, 0)); else 
+      _hx_3 = ""; end
+      return _hx_3
     end )())));
   end;
   do return _g:join(", ") end
@@ -4046,7 +4210,7 @@ __fizzle_lua_LuaGen.prototype.generate = function(self)
           do return c.decl == decl[0] end;
         end end;
       end)(decl));
-      if (c ~= nil) then 
+      if ((c ~= nil) and not c.isForeign) then 
         if (c == nil) then 
           classOf_h[i] = __haxe_ds_IntMap.tnull;
         else
@@ -4055,7 +4219,7 @@ __fizzle_lua_LuaGen.prototype.generate = function(self)
       end;
       tmp = (function() 
         local _hx_3
-        if (c ~= nil) then 
+        if ((c ~= nil) and not c.isForeign) then 
         _hx_3 = 1; else 
         _hx_3 = nil; end
         return _hx_3
@@ -5664,7 +5828,7 @@ __fizzle_lua_LuaGen.prototype.call = function(self,callee,args,pos)
         _hx_6 = nil; end
         return _hx_6
       end )();
-      if ((((sup ~= nil) and (m == nil)) and (name ~= "toString")) and not sup:hasForeignAncestor()) then 
+      if ((((sup ~= nil) and (m == nil)) and (name ~= "toString")) and not sup:hasUntypedAncestor()) then 
         self.t:warn(Std.string(Std.string(Std.string(Std.string("Superclass ") .. Std.string(sup.name)) .. Std.string(" has no member '")) .. Std.string(name)) .. Std.string("'"), pos);
       end;
       local supCode = (function() 
@@ -6359,6 +6523,17 @@ __fizzle_lua_LuaNames.member = function(owner,name)
   do return Std.string(__fizzle_lua_LuaNames.ns(owner)) .. Std.string(__fizzle_lua_LuaNames.field(name)) end;
 end
 __fizzle_lua_LuaNames.cls = function(c) 
+  if (c.isForeign) then 
+    if (c.requirePath ~= nil) then 
+      do return Std.string(Std.string("require(") .. Std.string(__fizzle_lua_LuaNames.quote(c.requirePath))) .. Std.string(")") end;
+    else
+      if (__fizzle_lua_LuaNames.isKeyword(c.name)) then 
+        do return Std.string(Std.string("_G[\"") .. Std.string(c.name)) .. Std.string("\"]") end;
+      else
+        do return c.name end;
+      end;
+    end;
+  end;
   if (c.isBuiltin) then 
     do return __fizzle_lua_LuaNames.builtin(c.name) end;
   else
@@ -6522,12 +6697,14 @@ __fizzle_lua_LuaTranspiler.prototype.transpile = function(self)
     
     local c = _g1[_g];
     _g = _g + 1;
-    local m = c.members:iterator();
-    while (m:hasNext()) do _hx_do_first_2 = false;
-      
-      local m = m:next();
-      if (_hx_tab_array({[0]="new", "__init", "__index", "__name", "__super", "__tostring"}, 6):contains(m.name)) then 
-        self.project.report:error(Std.string(Std.string("'") .. Std.string(m.name)) .. Std.string("' is reserved by the Lua runtime and cannot be a member name"), __fizzle_sema_MemberTools.pos(m));
+    if (not c.isForeign) then 
+      local m = c.members:iterator();
+      while (m:hasNext()) do _hx_do_first_2 = false;
+        
+        local m = m:next();
+        if (_hx_tab_array({[0]="new", "__init", "__index", "__name", "__super", "__tostring"}, 6):contains(m.name)) then 
+          self.project.report:error(Std.string(Std.string("'") .. Std.string(m.name)) .. Std.string("' is reserved by the Lua runtime and cannot be a member name"), __fizzle_sema_MemberTools.pos(m));
+        end;
       end;
     end;
   end;
@@ -7827,6 +8004,8 @@ __fizzle_sema_Project.prototype.collect = function(self,s,ns,file)
   elseif (tmp) == 5 then 
     local decl = _g[2];
     local c = __fizzle_sema_ClassInfo.new(decl, ns, file);
+    c.isForeign = decl.foreign == true;
+    self:annotations(c);
     local _g = 0;
     local _g1 = decl.members;
     while (_g < _g1.length) do _hx_do_first_1 = false;
@@ -7858,6 +8037,54 @@ __fizzle_sema_Project.prototype.collect = function(self,s,ns,file)
     end;
     self.classes:push(c);
     self:define(ns, decl.name, __fizzle_sema_Sym.SymClass(c), decl.pos);else end;
+end
+__fizzle_sema_Project.prototype.annotations = function(self,c) 
+  if (c.decl.meta == nil) then 
+    do return end;
+  end;
+  local _g = 0;
+  local _g1 = c.decl.meta;
+  local _hx_continue_1 = false;
+  while (_g < _g1.length) do _hx_do_first_1 = false;
+    repeat 
+    local a = _g1[_g];
+    _g = _g + 1;
+    if (a.name == "require") then 
+      if (not c.isForeign) then 
+        self.report:error(Std.string(Std.string("@require is only for foreign classes: use var ") .. Std.string(c.name)) .. Std.string(" := require(...) for a Lua class without declared members"), a.pos);
+        break;
+      end;
+      local _g = a.args;
+      if (_g.length == 1) then 
+        local _g = _g[0];
+        local _g1 = _g.expr;
+        local _g = _g.pos;
+        if (_g1[1] == 0) then 
+          local _g = _g1[2];
+          if (_g[1] == 2) then 
+            local path = _g[2];
+            if (c.requirePath ~= nil) then 
+              self.report:error(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" has more than one @require"), a.pos);
+            end;
+            c.requirePath = path;
+          else
+            self.report:error("@require takes one string: the module to load, e.g. @require(\"sunaba.core.BaseClass\")", a.pos);
+          end;
+        else
+          self.report:error("@require takes one string: the module to load, e.g. @require(\"sunaba.core.BaseClass\")", a.pos);
+        end;
+      else
+        self.report:error("@require takes one string: the module to load, e.g. @require(\"sunaba.core.BaseClass\")", a.pos);
+      end;
+    else
+      self.report:error(Std.string("Unknown annotation @") .. Std.string(a.name), a.pos);
+    end;until true
+    if _hx_continue_1 then 
+    _hx_continue_1 = false;
+    break;
+    end;
+    
+  end;
 end
 __fizzle_sema_Project.prototype.addMember = function(self,c,name,isStatic,kind,pos) 
   if (c.members.h[name] ~= nil) then 
@@ -7974,18 +8201,28 @@ __fizzle_sema_Project.prototype.resolveSuper = function(self,c)
     else
       local tmp = _g[1];
       if (tmp) == 1 then 
-        local sup = _g[2];
-        if (sup:isSubclassOf(c)) then 
-          self.report:error(Std.string(Std.string(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" cannot extend ")) .. Std.string(sup.name)) .. Std.string(": inheritance cycle"), c.decl.pos);
+        local _g = _g[2];
+        local sup = _g;
+        if (c.isForeign and not sup.isForeign) then 
+          self.report:error(Std.string(Std.string(Std.string("Foreign class ") .. Std.string(c.name)) .. Std.string(" can only extend another foreign class, not ")) .. Std.string(sup.name), c.decl.pos);
         else
-          c.superClass = sup;
+          local sup = _g;
+          if (sup:isSubclassOf(c)) then 
+            self.report:error(Std.string(Std.string(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" cannot extend ")) .. Std.string(sup.name)) .. Std.string(": inheritance cycle"), c.decl.pos);
+          else
+            c.superClass = sup;
+          end;
         end;
       elseif (tmp) == 2 then 
-        local v = _g[2];
-        if (not __fizzle_sema_Project.isRequireVar(v.decl)) then 
-          self.report:error(Std.string(Std.string(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" extends variable '")) .. Std.string(path:join("."))) .. Std.string("', which must be initialized with require(...) so it is ready before classes are created"), c.decl.pos);
-        end;
-        c.foreignSuper = v;else
+        if (c.isForeign) then 
+          self.report:error(Std.string(Std.string(Std.string(Std.string("Foreign class ") .. Std.string(c.name)) .. Std.string(" can only extend another foreign class, not the variable '")) .. Std.string(path:join("."))) .. Std.string("'"), c.decl.pos);
+        else
+          local v = _g[2];
+          if (not __fizzle_sema_Project.isRequireVar(v.decl)) then 
+            self.report:error(Std.string(Std.string(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" extends variable '")) .. Std.string(path:join("."))) .. Std.string("', which must be initialized with require(...) so it is ready before classes are created"), c.decl.pos);
+          end;
+          c.foreignSuper = v;
+        end;else
       self.report:error(Std.string(Std.string("'") .. Std.string(path:join("."))) .. Std.string("' is not a class and cannot be extended"), c.decl.pos); end;
     end;
   elseif (tmp) == 1 then 
@@ -8332,6 +8569,8 @@ __fizzle_sema_ClassInfo.new = function(decl,ns,file)
   return self
 end
 __fizzle_sema_ClassInfo.super = function(self,decl,ns,file) 
+  self.requirePath = nil;
+  self.isForeign = false;
   self.foreignSuper = nil;
   self.isBuiltin = false;
   self.ctor = nil;
@@ -8351,6 +8590,28 @@ end
 __fizzle_sema_ClassInfo.__name__ = true
 __fizzle_sema_ClassInfo.prototype = _hx_e();
 __fizzle_sema_ClassInfo.prototype.hasForeignAncestor = function(self) 
+  local c = self;
+  local guard = 0;
+  while (true) do _hx_do_first_1 = false;
+    
+    local tmp;
+    if (c ~= nil) then 
+      guard = guard + 1;
+      tmp = (guard - 1) < 100;
+    else
+      tmp = false;
+    end;
+    if (not tmp) then 
+      break;
+    end;
+    if ((c.foreignSuper ~= nil) or c.isForeign) then 
+      do return true end;
+    end;
+    c = c.superClass;
+  end;
+  do return false end
+end
+__fizzle_sema_ClassInfo.prototype.hasUntypedAncestor = function(self) 
   local c = self;
   local guard = 0;
   while (true) do _hx_do_first_1 = false;
@@ -8507,7 +8768,7 @@ __fizzle_sema_TypeChecker.minArgs = function(params)
     
     local prm = params[_g];
     _g = _g + 1;
-    if (prm.defaultValue ~= nil) then 
+    if ((prm.defaultValue ~= nil) or (prm.optional == true)) then 
       break;
     end;
     n = n + 1;
@@ -9653,8 +9914,8 @@ __fizzle_sema_TypeChecker.prototype.checkAccessor = function(self,c,f)
     if (f.params.length ~= 1) then 
       self.report:error(Std.string(Std.string("Setter '") .. Std.string(name)) .. Std.string("' must take exactly one parameter, the new value"), f.pos);
     else
-      if (f.params[0].defaultValue ~= nil) then 
-        self.report:error(Std.string(Std.string("The parameter of setter '") .. Std.string(name)) .. Std.string("' cannot have a default value"), f.pos);
+      if ((f.params[0].defaultValue ~= nil) or (f.params[0].optional == true)) then 
+        self.report:error(Std.string(Std.string("The parameter of setter '") .. Std.string(name)) .. Std.string("' cannot be optional or have a default value"), f.pos);
       end;
     end;
     if ((f.ret ~= nil) and (self:annotation(f.ret, f.pos) ~= __fizzle_sema_Ty.TyVoid)) then 
@@ -9712,8 +9973,74 @@ __fizzle_sema_TypeChecker.prototype.checkAccessor = function(self,c,f)
     self.report:error(Std.string(Std.string(Std.string("'") .. Std.string(name)) .. Std.string("' is already declared in superclass ")) .. Std.string(sm.owner.name), f.pos);
   end;
 end
+__fizzle_sema_TypeChecker.prototype.checkForeignClass = function(self,c) 
+  local _gthis = self;
+  local prevCls = self.cls;
+  local prevCtx = self.ctx;
+  local prevStatic = self.staticCtx;
+  self.cls = c;
+  self.ctx = c.ctx;
+  local params = function(ps) 
+    local sawOptional = false;
+    local _g = 0;
+    while (_g < ps.length) do _hx_do_first_1 = false;
+      
+      local prm = ps[_g];
+      _g = _g + 1;
+      _gthis:annotation(prm.type, prm.pos);
+      if (prm.defaultValue ~= nil) then 
+        _gthis.report:error(Std.string(Std.string(Std.string("Parameter '") .. Std.string(prm.name)) .. Std.string("' of a foreign class member cannot have a default value; mark it optional instead: ?")) .. Std.string(prm.name), prm.pos);
+      end;
+      if ((prm.optional == true) or (prm.defaultValue ~= nil)) then 
+        sawOptional = true;
+      else
+        if (sawOptional) then 
+          _gthis.report:error(Std.string(Std.string(Std.string(Std.string("Parameter '") .. Std.string(prm.name)) .. Std.string("' must be optional (?")) .. Std.string(prm.name)) .. Std.string(") because an earlier parameter is"), prm.pos);
+        end;
+      end;
+    end;
+  end;
+  local _g = 0;
+  local _g1 = c.decl.members;
+  while (_g < _g1.length) do _hx_do_first_1 = false;
+    
+    local m = _g1[_g];
+    _g = _g + 1;
+    local _g = m.kind;
+    local tmp = _g[1];
+    if (tmp) == 0 then 
+      local v = _g[2];
+      self.staticCtx = v.modifiers:contains(__fizzle_Modifier.MStatic);
+      self:annotation(v.type, v.pos);
+    elseif (tmp) == 1 then 
+      local f = _g[2];
+      self.staticCtx = f.modifiers:contains(__fizzle_Modifier.MStatic);
+      params(f.params);
+      if (f.ret ~= nil) then 
+        self:annotation(f.ret, f.pos);
+      end;
+      if (f.property ~= nil) then 
+        self:checkAccessor(c, f);
+      end;
+    elseif (tmp) == 2 then 
+      local _g1 = _g[2];
+      local _g1 = _g[4];
+      local ps = _g[3];
+      self.staticCtx = false;
+      params(ps);
+    elseif (tmp) == 3 then 
+      local _g = _g[2]; end;
+  end;
+  self.cls = prevCls;
+  self.ctx = prevCtx;
+  self.staticCtx = prevStatic;
+end
 __fizzle_sema_TypeChecker.prototype.checkClass = function(self,c) 
   local _gthis = self;
+  if (c.isForeign) then 
+    self:checkForeignClass(c);
+    do return end;
+  end;
   local prevCls = self.cls;
   local prevCtx = self.ctx;
   local prevStatic = self.staticCtx;
@@ -9869,6 +10196,7 @@ __fizzle_sema_TypeChecker.prototype.checkFunction = function(self,params,body,re
   self.funcLabel = label;
   self.inCtor = isCtor;
   local sawDefault = false;
+  local sawOptional = false;
   local _g = 0;
   while (_g < params.length) do _hx_do_first_1 = false;
     
@@ -9879,8 +10207,16 @@ __fizzle_sema_TypeChecker.prototype.checkFunction = function(self,params,body,re
       sawDefault = true;
       self:expect(prm.defaultValue, pty, Std.string(Std.string("default value of '") .. Std.string(prm.name)) .. Std.string("'"));
     else
-      if (sawDefault) then 
-        self.report:error(Std.string(Std.string("Parameter '") .. Std.string(prm.name)) .. Std.string("' needs a default value because an earlier parameter has one"), prm.pos);
+      if (prm.optional == true) then 
+        sawOptional = true;
+      else
+        if (sawDefault) then 
+          self.report:error(Std.string(Std.string("Parameter '") .. Std.string(prm.name)) .. Std.string("' needs a default value because an earlier parameter has one"), prm.pos);
+        else
+          if (sawOptional) then 
+            self.report:error(Std.string(Std.string(Std.string(Std.string("Parameter '") .. Std.string(prm.name)) .. Std.string("' must be optional (?")) .. Std.string(prm.name)) .. Std.string(") because an earlier parameter is"), prm.pos);
+          end;
+        end;
       end;
     end;
     self:declare(prm.name, pty, false, prm.pos);
@@ -10993,7 +11329,7 @@ __fizzle_sema_TypeChecker.prototype.memberType = function(self,t,name,pos)
       if (name == "toString") then 
         do return __fizzle_sema_Ty.TyFun(_hx_tab_array({}, 0), 0, __fizzle_sema_Ty.TyString, false) end;
       end;
-      if (c:hasForeignAncestor()) then 
+      if (c:hasUntypedAncestor()) then 
         do return __fizzle_sema_Ty.TyAny end;
       end;
       self.report:error(Std.string(Std.string(Std.string(Std.string("") .. Std.string(c.name)) .. Std.string(" has no member '")) .. Std.string(name)) .. Std.string("'"), pos);
@@ -11032,7 +11368,7 @@ __fizzle_sema_TypeChecker.prototype.superMember = function(self,name,pos)
     if (name == "toString") then 
       do return __fizzle_sema_Ty.TyFun(_hx_tab_array({}, 0), 0, __fizzle_sema_Ty.TyString, false) end;
     end;
-    if (self.cls:hasForeignAncestor()) then 
+    if (self.cls:hasUntypedAncestor()) then 
       do return __fizzle_sema_Ty.TyAny end;
     end;
     self.report:error((function() 
@@ -12382,6 +12718,13 @@ local _hx_static_init = function()
       _g.h.func = value;
     end;
     
+    local value = __fizzle_Keyword.KFunc;
+    if (value == nil) then 
+      _g.h["function"] = __haxe_ds_StringMap.tnull;
+    else
+      _g.h["function"] = value;
+    end;
+    
     local value = __fizzle_Keyword.KClass;
     if (value == nil) then 
       _g.h.class = __haxe_ds_StringMap.tnull;
@@ -12577,7 +12920,7 @@ local _hx_static_init = function()
   
   __fizzle_Lexer.OPS2 = _hx_tab_array({[0]=":=", "==", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%="}, 14);
   
-  __fizzle_Lexer.OPS1 = "+-*/%=<>!(){}[];,.:?";
+  __fizzle_Lexer.OPS1 = "+-*/%=<>!(){}[];,.:?@";
   
   __fizzle_Parser.ASSIGN_OPS = _hx_tab_array({[0]="=", "+=", "-=", "*=", "/=", "%="}, 6);
   

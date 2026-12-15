@@ -1,0 +1,86 @@
+// Foreign classes and optional parameters. Every line marked ERR or WARN must produce a
+// diagnostic containing the text after the marker, and no other line may produce one.
+foreign class Base {
+	func name() : String;
+	static func make() : Base;
+	get size() : Int;
+}
+
+foreign class Widget extends Base {
+	function new(label : String, ?parent : Widget);
+	func show(times : Int = 1) : Void; // ERR: cannot have a default value
+	func move(?x : Int, y : Int) : Void; // ERR: must be optional (?y)
+	static func make() : Base;
+	var tag : String = "x"; // ERR: cannot have an initial value
+	func draw() : Void { // ERR: have no body
+	}
+	func layout(missing : Missing) : Void; // ERR: Unknown type 'Missing'
+}
+
+class Plain {
+	func g() : Void; // ERR: Only members of a foreign class
+}
+
+@require("x") // ERR: @require is only for foreign classes
+class NotForeign {
+}
+
+@require(42) // ERR: takes one string
+foreign class BadRequire {
+}
+
+@whatever // ERR: Unknown annotation @whatever
+foreign class BadAnnotation {
+}
+
+foreign class ExtendsPlain extends Plain { // ERR: can only extend another foreign class
+}
+
+@require("host.Thing")
+foreign class Thing extends Base {
+	constructor(?label : String);
+}
+
+var w := new Widget("w");
+var w2 := new Widget("w2", w);
+var w3 := new Widget(); // ERR: expects
+var t := new Thing();
+var label : String = w.name();
+var bad : Int = w.name(); // ERR: String
+w.missing(); // ERR: Widget has no member 'missing'
+w.size = 3; // ERR: has a getter but no setter
+var made : Base = Widget.make();
+var isBase : Bool = w is Base;
+
+class Sub extends Widget {
+	constructor() { // ERR: must call super(...)
+	}
+}
+
+class Sub2 extends Widget {
+	constructor() {
+		super("sub2");
+	}
+	func name() : Int { // ERR: same signature
+		return 1;
+	}
+	func extra() : String {
+		return name() + size + super.name();
+	}
+}
+
+class Sub3 extends Thing {
+	func hello() : String {
+		return super.nope(); // ERR: has no member 'nope'
+	}
+}
+
+func opt(a : Int, ?b : Int, c : Int) { // ERR: must be optional (?c)
+}
+func opt2(?b : Int = 2) { // ERR: use one or the other
+}
+func opt3(a : Int, ?b : String) : String {
+	return b;
+}
+opt3(1);
+opt3(1, "x");

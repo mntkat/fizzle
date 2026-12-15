@@ -111,9 +111,33 @@ class ClassInfo {
 	 * with `var App := require("sunaba.App");`). Its members are unknown, so they are Any.
 	 */
 	public var foreignSuper:Null<VarInfo> = null;
+	/**
+	 * A `foreign class`: its members are declared here, and the class itself already exists
+	 * in Lua. It is `require(requirePath)` with `@require`, otherwise the global of its name.
+	 */
+	public var isForeign = false;
+	public var requirePath:Null<String> = null;
 
-	/** Does this class, or a superclass, extend a Lua class? */
+	/**
+	 * Is this class, or a superclass, a Lua class (a foreign class, or a variable holding
+	 * one)? Then it is laid out as Haxe lays out classes: see __fz.extend.
+	 */
 	public function hasForeignAncestor():Bool {
+		var c = this;
+		var guard = 0;
+		while (c != null && guard++ < 100) {
+			if (c.foreignSuper != null || c.isForeign)
+				return true;
+			c = c.superClass;
+		}
+		return false;
+	}
+
+	/**
+	 * Does this class, or a superclass, extend a variable holding a Lua class? Then some of its
+	 * members are unknown, and are Any. (A foreign class declares its members.)
+	 */
+	public function hasUntypedAncestor():Bool {
 		var c = this;
 		var guard = 0;
 		while (c != null && guard++ < 100) {
