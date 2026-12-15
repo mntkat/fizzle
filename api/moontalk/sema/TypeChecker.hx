@@ -4,6 +4,7 @@ import haxe.ds.ObjectMap;
 import moontalk.Ast;
 import moontalk.Token;
 import moontalk.sema.Symbols;
+import moontalk.sema.Completion;
 
 using Lambda;
 using moontalk.sema.Symbols.MemberTools;
@@ -11,6 +12,8 @@ using moontalk.sema.Symbols.MemberTools;
 private typedef LocalVar = {
 	var ty:Ty;
 	var isFunc:Bool;
+	/** Completion only: what an Any local holds, as a Lua class name (see `foreignType`). */
+	var ?lua:String;
 }
 
 /**
@@ -42,6 +45,18 @@ class TypeChecker {
 	/** Declared return type of the function being checked; null at the top level of a file. */
 	var retTy:Null<Ty> = null;
 	var funcLabel = "";
+
+	/**
+	 * Used by `Completion`: called when checking reaches the identifier `Completion.MARKER`,
+	 * with what could be written there (the names in scope, or the members after a dot).
+	 */
+	public var onCompletion:Null<Array<CompletionItem>->Void> = null;
+
+	/**
+	 * Used by `Completion`: the members of a Lua class, by the name it is required by
+	 * (`require("sunaba.App")` gives "sunaba.App"): its static members, or its instance members.
+	 */
+	public var foreignMembers:Null<(module:String, statics:Bool) -> Array<CompletionItem>> = null;
 
 	final varTypes = new ObjectMap<VarDecl, Ty>();
 	final inferring = new ObjectMap<VarDecl, Bool>();
@@ -114,6 +129,35 @@ class TypeChecker {
 		}
 	}
 
+	/** The rules for a getter (`get x() : T`) or setter (`set x(value : T)`). */
+	function checkAccessor(c:ClassInfo, f:FuncDecl) {
+		final name = f.property;
+		if (StringTools.startsWith(f.name, "get_")) {
+			if (f.params.length != 0)
+				report.error('Getter \'$name\' cannot take parameters', f.pos);
+			if (f.ret != null && annotation(f.ret, f.pos) == TyVoid)
+				report.error('Getter \'$name\' must return a value', f.pos);
+		} else {
+			if (f.params.length != 1)
+				report.error('Setter \'$name\' must take exactly one parameter, the new value', f.pos);
+			else if (f.params[0].defaultValue != null)
+				report.error('The parameter of setter \'$name\' cannot have a default value', f.pos);
+			if (f.ret != null && annotation(f.ret, f.pos) != TyVoid)
+				report.error('Setter \'$name\' cannot return a value', f.pos);
+			// checked once, at the setter: the getter and setter must agree on the type
+			switch c.members.get(name) {
+				case {kind: MProperty(g, s)} if (g != null && s == f && f.params.length == 1 && f.params[0].type != null):
+					final gt = propertyType(g, null, c.ctx), st = typeOfHint(f.params[0].type, c.ctx);
+					if (gt != TyAny && !(assignable(gt, st) && assignable(st, gt)))
+						report.error('Setter \'$name\' takes ${typeName(st)} but its getter returns ${typeName(gt)}', f.pos);
+				case _:
+			}
+		}
+		final sm = c.superClass != null ? c.superClass.findMember(name) : null;
+		if (sm != null && !sm.kind.match(MProperty(_, _)))
+			report.error('\'$name\' is already declared in superclass ${sm.owner.name}', f.pos);
+	}
+
 	function checkClass(c:ClassInfo) {
 		final prevCls = cls, prevCtx = ctx, prevStatic = staticCtx;
 		cls = c;
@@ -142,6 +186,8 @@ class TypeChecker {
 						switch sm.kind {
 							case MField(_):
 								report.error('Method \'${f.name}\' hides field \'${f.name}\' of ${sm.owner.name}', f.pos);
+							case MProperty(_, _):
+								report.error('Method \'${f.name}\' hides property \'${f.name}\' of ${sm.owner.name}', f.pos);
 							case MMethod(sf):
 								if (sm.isStatic != isStatic) {
 									report.error('\'${f.name}\' is ${sm.isStatic ? "static" : "an instance method"} in ${sm.owner.name} and must be here too', f.pos);
@@ -152,8 +198,12 @@ class TypeChecker {
 								}
 						}
 					}
+					if (f.property != null)
+						checkAccessor(c, f);
 					final ret = f.ret != null ? annotation(f.ret, f.pos) : implicitReturn(f.body);
-					withScopes(() -> checkFunction(f.params, f.body, ret, 'Method \'$label.${f.name}\'', false, f.pos));
+					final what = f.property == null ? 'Method \'$label.${f.name}\'' : (StringTools.startsWith(f.name, "get_") ? 'Getter' : 'Setter')
+						+ ' \'$label.${f.property}\'';
+					withScopes(() -> checkFunction(f.params, f.body, ret, what, false, f.pos));
 
 				case FConstructor(_, params, body):
 					staticCtx = false;
@@ -192,6 +242,11 @@ class TypeChecker {
 				report.error('Parameter \'${prm.name}\' needs a default value because an earlier parameter has one', prm.pos);
 			}
 			declare(prm.name, pty, false, prm.pos);
+			if (foreignMembers != null) {
+				final v = p.luaClassVar(prm.type, ctx);
+				if (v != null)
+					noteForeign(prm.name, requireModule(v));
+			}
 		}
 		checkBlock(body);
 		if (ret != TyVoid && ret != TyAny && !returns(body))
@@ -247,6 +302,8 @@ class TypeChecker {
 					ty = TyAny;
 				}
 				declare(v.name, ty, false, v.pos);
+				if (foreignMembers != null && ty == TyAny)
+					noteForeign(v.name, v.type != null ? requireModule(p.luaClassVar(v.type, ctx)) : (v.init != null ? foreignType(v.init) : null));
 
 			case SFunc(f):
 				declare(f.name, funcType(f, ctx), true, f.pos);
@@ -351,6 +408,7 @@ class TypeChecker {
 						report.warn("This catch clause is never reached; an earlier clause catches everything", c.pos);
 					final ty = c.type != null ? annotation(c.type, c.pos) : TyAny;
 					switch ty {
+						case TyAny if (p.luaClassVar(c.type, ctx) != null): // a Lua class: tested with `is`
 						case TyAny: caughtAll = true;
 						case TyClass(_) | TyString | TyInt | TyFloat | TyBool:
 						case _: report.error('Cannot catch ${typeName(ty)}; use a class, String or Any', c.pos);
@@ -381,6 +439,30 @@ class TypeChecker {
 					case CBool(_): TyBool;
 					case CNull: TyNull;
 				}
+
+			case EIdent(name) if (name == Completion.MARKER && onCompletion != null):
+				onCompletion(scopeCompletions());
+				return TyAny;
+
+			case EField(o, name) if (name == Completion.MARKER && onCompletion != null):
+				switch o.expr {
+					case ESuper:
+						onCompletion(cls == null || staticCtx ? [] : (cls.superClass != null ? classCompletions(cls.superClass,
+							false) : (cls.foreignSuper != null ? foreignCompletions(cls.foreignSuper, false) : [])));
+					case _:
+						final s = staticTarget(o);
+						final lua = s == null ? requireVarNamed(o) : null;
+						if (s != null)
+							onCompletion(staticCompletions(s));
+						else if (lua != null)
+							onCompletion(foreignCompletions(lua, true));
+						else {
+							final t = value(typeOf(o), o.pos);
+							final ft = t == TyAny && foreignMembers != null ? foreignType(o) : null;
+							onCompletion(ft != null ? namedTypeCompletions(ft) : typeCompletions(t));
+						}
+				}
+				return TyAny;
 
 			case EIdent(name):
 				return identType(name, e.pos);
@@ -428,6 +510,14 @@ class TypeChecker {
 
 			case ECall(callee, args):
 				return callType(callee, args, e.pos);
+
+			case ENew(type, _) if (p.luaClassVar(type, ctx) != null):
+				// an instance of a Lua class: constructor arguments are not checked
+				switch e.expr {
+					case ENew(_, args): for (a in args) typeOf(a);
+					case _:
+				}
+				return TyAny;
 
 			case ENew(type, args):
 				final resolved = p.resolveType(type, ctx, e.pos, true);
@@ -489,6 +579,10 @@ class TypeChecker {
 						report.error('$op produces ${typeName(res)}, which cannot be stored in ${typeName(tt)}', e.pos);
 				}
 				return tt;
+
+			case EIs(x, type) if (p.luaClassVar(type, ctx) != null):
+				typeOf(x);
+				return TyBool;
 
 			case EIs(x, type):
 				final xt = value(typeOf(x), x.pos);
@@ -615,6 +709,8 @@ class TypeChecker {
 			case ESuper:
 				if (!inCtor) {
 					report.error("super(...) can only be called in a constructor", pos);
+				} else if (cls != null && cls.superClass == null && cls.foreignSuper != null) {
+					// a Lua class's constructor: arguments are not checked
 				} else if (cls == null || cls.superClass == null) {
 					report.error('Class ${cls != null ? cls.name : ""} has no superclass to call', pos);
 				} else {
@@ -694,7 +790,7 @@ class TypeChecker {
 				checkAccess(m, pos);
 				if (!m.isStatic && staticCtx)
 					report.error('Instance member \'$name\' cannot be used in a static context', pos);
-				return memberValueType(m);
+				return memberRead(m, pos);
 			}
 		}
 		return switch p.lookup(name, ctx) {
@@ -779,7 +875,7 @@ class TypeChecker {
 					return TyAny;
 				}
 				checkAccess(m, pos);
-				return memberValueType(m);
+				return memberRead(m, pos);
 			case SymBuiltin(n, _):
 				report.error('$n has no static member \'$name\'', pos);
 				return TyAny;
@@ -800,13 +896,15 @@ class TypeChecker {
 				if (m == null) {
 					if (name == "toString")
 						return TyFun([], 0, TyString, false);
+					if (c.hasForeignAncestor())
+						return TyAny; // inherited from a Lua class
 					report.error('${c.name} has no member \'$name\'', pos);
 					return TyAny;
 				}
 				if (m.isStatic)
 					report.error('\'$name\' is static; use ${m.owner.name}.$name', pos);
 				checkAccess(m, pos);
-				return memberValueType(m);
+				return memberRead(m, pos);
 			case _:
 				final b = builtinMember(t, name);
 				if (b == null) {
@@ -826,15 +924,34 @@ class TypeChecker {
 		if (m == null) {
 			if (name == "toString")
 				return TyFun([], 0, TyString, false);
+			if (cls.hasForeignAncestor())
+				return TyAny;
 			report.error(cls.superClass == null ? 'Class ${cls.name} has no superclass' : 'Superclass ${cls.superClass.name} has no member \'$name\'', pos);
 			return TyAny;
 		}
 		checkAccess(m, pos);
-		return memberValueType(m);
+		return memberRead(m, pos);
+	}
+
+	/** The value of member `m` where it is read; a property without a getter cannot be. */
+	function memberRead(m:MemberInfo, pos:Position):Ty {
+		switch m.kind {
+			case MProperty(null, _):
+				report.error('\'${m.name}\' has a setter but no getter, so it cannot be read', pos);
+				return TyAny;
+			case _:
+				return memberValueType(m);
+		}
 	}
 
 	/** Type of an assignment target; reports targets that cannot be assigned. */
 	function lvalueType(e:Expr):Ty {
+		if (onCompletion != null)
+			switch e.expr {
+				case EIdent(name) | EField(_, name) if (name == Completion.MARKER):
+					return typeOf(e);
+				case _:
+			}
 		switch e.expr {
 			case EIdent(name):
 				final l = findLocal(name);
@@ -912,6 +1029,17 @@ class TypeChecker {
 	}
 
 	function memberLvalue(m:MemberInfo, pos:Position, viaInstance:Bool):Ty {
+		switch m.kind {
+			case MProperty(_, null):
+				report.error('\'${m.name}\' has a getter but no setter, so it cannot be assigned', pos);
+				return TyAny;
+			case MProperty(_, setter):
+				checkAccess({name: m.name, isStatic: m.isStatic, kind: MMethod(setter), owner: m.owner}, pos);
+				if (!m.isStatic && staticCtx && !viaInstance)
+					report.error('Instance member \'${m.name}\' cannot be used in a static context', pos);
+				return setter.params.length == 1 ? typeOfHint(setter.params[0].type, m.owner.ctx) : TyAny;
+			case _:
+		}
 		checkAccess(m, pos);
 		if (!m.isStatic && staticCtx && !viaInstance)
 			report.error('Instance member \'${m.name}\' cannot be used in a static context', pos);
@@ -919,7 +1047,7 @@ class TypeChecker {
 			case MMethod(_):
 				report.error('Cannot assign to method \'${m.name}\'', pos);
 				return TyAny;
-			case MField(_):
+			case MField(_) | MProperty(_, _):
 				return memberValueType(m);
 		}
 	}
@@ -985,7 +1113,17 @@ class TypeChecker {
 		return switch m.kind {
 			case MField(v): varTypeOf(v, m.owner.ctx, m.owner, m.isStatic);
 			case MMethod(f): funcType(f, m.owner.ctx);
+			case MProperty(g, s): propertyType(g, s, m.owner.ctx);
 		}
+	}
+
+	/** A property's type: what its getter returns, or what its setter takes. */
+	function propertyType(getter:Null<FuncDecl>, setter:Null<FuncDecl>, declCtx:Ctx):Ty {
+		if (getter != null)
+			return getter.ret != null ? typeOfHint(getter.ret, declCtx) : implicitReturn(getter.body);
+		if (setter != null && setter.params.length == 1)
+			return typeOfHint(setter.params[0].type, declCtx);
+		return TyAny;
 	}
 
 	function funcType(f:FuncDecl, declCtx:Ctx):Ty {
@@ -1000,6 +1138,8 @@ class TypeChecker {
 		while (k != null && guard++ < 100) {
 			if (k.ctor != null)
 				return TyFun([for (prm in k.ctor.params) typeOfHint(prm.type, k.ctx)], minArgs(k.ctor.params), TyVoid, false);
+			if (k.foreignSuper != null)
+				return TyFun([], 0, TyVoid, true); // a Lua class's constructor: anything goes
 			k = k.superClass;
 		}
 		return TyFun([], 0, TyVoid, false);
@@ -1022,6 +1162,7 @@ class TypeChecker {
 		return switch name {
 			case "print": TyFun([], 0, TyVoid, true);
 			case "args": TyFun([], 0, TyArray(TyString), false);
+			case "require": TyFun([TyString], 1, TyAny, false);
 			case "String": TyFun([TyAny], 1, TyString, false);
 			case "Int" | "Long": TyFun([TyAny], 1, TyInt, false);
 			case "Float" | "Double" | "Number": TyFun([TyAny], 1, TyFloat, false);
@@ -1183,6 +1324,270 @@ class TypeChecker {
 			case TyDict(k, v): 'Dictionary<${typeName(fix(k))}, ${typeName(fix(v))}>';
 			case TyClass(c): c.qualifiedName;
 			case TyFun(ps, _, r, variadic): "(" + ps.map(typeName).join(", ") + (variadic ? "..." : "") + ") -> " + typeName(r);
+		}
+	}
+
+	// ================================================================== completion
+
+	static final ARRAY_MEMBERS = ["length", "append", "push", "pop", "insert", "removeAt", "indexOf", "contains", "clear", "join", "toString"];
+	static final DICT_MEMBERS = ["length", "count", "keys", "values", "containsKey", "remove", "clear", "toString"];
+	static final STRING_MEMBERS = [
+		"length", "toUpper", "toLower", "trim", "charAt", "contains", "startsWith", "endsWith", "indexOf", "substring", "split", "replace", "toString"
+	];
+
+	/** Everything a name could refer to here: locals, members, namespaces, builtins, keywords. */
+	function scopeCompletions():Array<CompletionItem> {
+		final out = new CompletionList();
+		var i = scopes.length;
+		while (i-- > 0)
+			for (name => l in scopes[i])
+				out.add(name, l.isFunc ? CompletionKind.FunctionKind : CompletionKind.VariableKind, typeName(l.ty));
+		if (cls != null) {
+			for (item in classCompletions(cls, staticCtx))
+				out.push(item);
+			if (!staticCtx) {
+				out.add("this", CompletionKind.KeywordKind, cls.qualifiedName);
+				if (cls.superClass != null || cls.foreignSuper != null)
+					out.add("super", CompletionKind.KeywordKind, cls.superClass != null ? cls.superClass.qualifiedName : "");
+			}
+		}
+		for (item in globalCompletions(ctx))
+			out.push(item);
+		return out.items;
+	}
+
+	/** Names visible anywhere in `ctx` (no locals or members), and the keywords. */
+	public function globalCompletions(ctx:Ctx):Array<CompletionItem> {
+		final out = new CompletionList();
+		var ns = ctx.ns;
+		while (ns != null) {
+			for (name => s in ns.members)
+				out.add(name, symKind(s), symDetail(s));
+			ns = ns.parent;
+		}
+		for (u in ctx.file.usings)
+			switch u {
+				case SymNamespace(uns):
+					for (name => s in uns.members)
+						out.add(name, symKind(s), symDetail(s));
+				case SymClass(c):
+					out.add(c.name, CompletionKind.ClassKind, c.qualifiedName);
+				case SymBuiltin(n, _):
+					out.add(n, symKind(u), symDetail(u));
+				case _:
+			}
+		for (name => s in Project.GLOBAL_BUILTINS)
+			out.add(name, symKind(s), symDetail(s));
+		for (k in Type.allEnums(Keyword))
+			if (!k.match(KThis | KSuper)) // added by scopeCompletions where they can be used
+				out.add(TokenTools.keywordName(k), CompletionKind.KeywordKind, "");
+		return out.items;
+	}
+
+	/** Members of `c` and its superclasses: the static ones, or the instance ones. */
+	function classCompletions(c:ClassInfo, statics:Bool):Array<CompletionItem> {
+		final out = new CompletionList();
+		var k = c;
+		var guard = 0;
+		while (k != null && guard++ < 100) {
+			for (m in k.members)
+				if (m.isStatic == statics && !isAccessorMethod(m))
+					out.add(m.name, m.kind.match(MMethod(_)) ? CompletionKind.MethodKind : CompletionKind.FieldKind, typeName(memberValueType(m)));
+			if (k.superClass == null && k.foreignSuper != null)
+				for (item in foreignCompletions(k.foreignSuper, statics))
+					out.push(item);
+			k = k.superClass;
+		}
+		if (!statics)
+			out.add("toString", CompletionKind.MethodKind, "() -> String");
+		return out.items;
+	}
+
+	/** The get_x/set_x method of a property: completion lists the property instead. */
+	static function isAccessorMethod(m:MemberInfo):Bool {
+		return switch m.kind {
+			case MMethod(f): f.property != null;
+			case _: false;
+		}
+	}
+
+	/** Members of the Lua class a `var X := require("...")` holds, from `foreignMembers`. */
+	function foreignCompletions(v:VarInfo, statics:Bool):Array<CompletionItem> {
+		if (foreignMembers == null)
+			return [];
+		return switch v.decl.init {
+			case {expr: ECall(_, [{expr: EConst(CString(module))}])}: foreignMembers(module, statics);
+			case _: [];
+		}
+	}
+
+	static function requireModule(v:Null<VarInfo>):Null<String> {
+		if (v == null)
+			return null;
+		return switch v.decl.init {
+			case {expr: ECall(_, [{expr: EConst(CString(module))}])}: module;
+			case _: null;
+		}
+	}
+
+	function noteForeign(name:String, module:Null<String>) {
+		if (module == null)
+			return;
+		final l = scopes[scopes.length - 1].get(name);
+		if (l != null)
+			l.lua = module;
+	}
+
+	/** The first Lua class among `c` and its superclasses' superclasses. */
+	static function foreignBase(c:ClassInfo):Null<String> {
+		var k = c;
+		var guard = 0;
+		while (k != null && guard++ < 100) {
+			if (k.foreignSuper != null)
+				return requireModule(k.foreignSuper);
+			k = k.superClass;
+		}
+		return null;
+	}
+
+	/** The type `foreignMembers` gives `name` in Lua class `module` (and its superclasses, which the host includes). */
+	function foreignMemberType(module:Null<String>, name:String, statics:Bool):Null<String> {
+		if (module == null || foreignMembers == null)
+			return null;
+		for (item in foreignMembers(module, statics))
+			if (item.label == name)
+				return item.type;
+		return null;
+	}
+
+	/**
+	 * Completion only: what `e` holds when moontalk types it as Any but the host knows,
+	 * because it comes from a Lua class (`this.rootNode`, `App.global`, `node.getParent()`).
+	 * A Lua class name such as "sunaba.core.Node", a builtin type name such as "String", or null.
+	 */
+	function foreignType(e:Expr):Null<String> {
+		switch e.expr {
+			case EIdent(name):
+				final l = findLocal(name);
+				if (l != null)
+					return l.lua;
+				if (cls != null && cls.findMember(name) == null && !staticCtx)
+					return foreignMemberType(foreignBase(cls), name, false);
+				return null;
+			case EField(o, name):
+				switch o.expr {
+					case EThis | ESuper:
+						return cls == null || cls.findMember(name) != null ? null : foreignMemberType(foreignBase(cls), name, false);
+					case _:
+				}
+				final lua = requireVarNamed(o);
+				if (lua != null)
+					return foreignMemberType(requireModule(lua), name, true);
+				final t = value(typeOf(o), o.pos);
+				switch t {
+					case TyClass(c) if (c.findMember(name) == null):
+						return foreignMemberType(foreignBase(c), name, false);
+					case TyAny:
+						final ft = foreignType(o);
+						return ft != null ? foreignMemberType(ft, name, false) : null;
+					case _:
+						return null;
+				}
+			case ECall(callee, _):
+				return switch callee.expr {
+					case EField(_, _) | EIdent(_): foreignType(callee);
+					case _: null;
+				}
+			case ENew(type, _):
+				return requireModule(p.luaClassVar(type, ctx));
+			case _:
+				return null;
+		}
+	}
+
+	/** Completions for a type the host named: a builtin type, or a Lua class. */
+	function namedTypeCompletions(name:String):Array<CompletionItem> {
+		return switch name {
+			case "String": typeCompletions(TyString);
+			case "Int": typeCompletions(TyInt);
+			case "Float": typeCompletions(TyFloat);
+			case "Bool": typeCompletions(TyBool);
+			case "Array": typeCompletions(TyArray(null));
+			case "Any" | "Void" | "Dynamic": [];
+			case _: foreignMembers != null ? foreignMembers(name, false) : [];
+		}
+	}
+
+	/** The `var X := require("...")` that `e` names, if it is a plain name for one. */
+	function requireVarNamed(e:Expr):Null<VarInfo> {
+		switch e.expr {
+			case EIdent(name):
+				if (findLocal(name) != null || (cls != null && cls.findMember(name) != null))
+					return null;
+				switch p.lookup(name, ctx) {
+					case SymVar(v) if (Project.isRequireVar(v.decl)):
+						return v;
+					case _:
+				}
+			case _:
+		}
+		return null;
+	}
+
+	/** What can follow `x.` when `x` has type `t`. */
+	function typeCompletions(t:Ty):Array<CompletionItem> {
+		final names = switch t {
+			case TyClass(c): return classCompletions(c, false);
+			case TyArray(_): ARRAY_MEMBERS;
+			case TyDict(_, _): DICT_MEMBERS;
+			case TyString: STRING_MEMBERS;
+			case TyInt | TyFloat | TyBool: ["toString"];
+			case _: [];
+		}
+		final out = new CompletionList();
+		for (n in names) {
+			final mt = builtinMember(t, n);
+			out.add(n, mt != null && mt.match(TyFun(_, _, _, _)) ? CompletionKind.MethodKind : CompletionKind.FieldKind, mt != null ? typeName(mt) : "");
+		}
+		return out.items;
+	}
+
+	/** What can follow `Namespace.` or `Class.` */
+	function staticCompletions(s:Sym):Array<CompletionItem> {
+		return switch s {
+			case SymNamespace(ns):
+				final out = new CompletionList();
+				for (name => m in ns.members)
+					out.add(name, symKind(m), symDetail(m));
+				out.items;
+			case SymClass(c): classCompletions(c, true);
+			case _: [];
+		}
+	}
+
+	static function symKind(s:Sym):CompletionKind {
+		return switch s {
+			case SymNamespace(_): CompletionKind.NamespaceKind;
+			case SymClass(_): CompletionKind.ClassKind;
+			case SymVar(_): CompletionKind.VariableKind;
+			case SymFunc(_): CompletionKind.FunctionKind;
+			case SymBuiltin(n, _):
+				switch n {
+					case "print" | "require": CompletionKind.FunctionKind;
+					case _: CompletionKind.TypeKind;
+				}
+		}
+	}
+
+	function symDetail(s:Sym):String {
+		return switch s {
+			case SymNamespace(ns): "namespace " + ns.name;
+			case SymClass(c): "class " + c.qualifiedName;
+			case SymVar(v): typeName(varTypeOf(v.decl, v.ctx, null, true));
+			case SymFunc(f): typeName(funcType(f.decl, f.ctx));
+			case SymBuiltin(n, _):
+				final bt = builtinType(n);
+				bt != null ? typeName(bt) : "type";
 		}
 	}
 

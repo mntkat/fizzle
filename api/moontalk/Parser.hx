@@ -402,6 +402,24 @@ class Parser {
 		return {modifiers: mods, name: name, params: params, ret: ret, body: body, pos: span(start)};
 	}
 
+	/** `get name() : T { }` or `set name(value : T) { }`; `get` and `set` are not reserved words. */
+	function parseAccessor(accessor:String, mods:Array<Modifier>, start:Position):FuncDecl {
+		pos++;
+		final name = expectIdent("property name");
+		final params = parseParams();
+		final ret = acceptOp(":") ? parseType() : null;
+		final body = parseBlock();
+		return {
+			modifiers: mods,
+			name: accessor + "_" + name,
+			property: name,
+			params: params,
+			ret: ret,
+			body: body,
+			pos: span(start)
+		};
+	}
+
 	function parseParams():Array<Param> {
 		expectOp("(", "to start parameter list");
 		final params:Array<Param> = [];
@@ -434,6 +452,8 @@ class Parser {
 		final kind = switch peek().def {
 			case TKeyword(KVar): FVar(parseVar(mods, start));
 			case TKeyword(KFunc): FFunc(parseFunc(mods, start));
+			case TIdent(accessor = "get" | "set") if (peek(1).def.match(TIdent(_)) && checkOp("(", 2)):
+				FFunc(parseAccessor(accessor, mods, start));
 			case TKeyword(KClass): FClass(parseClass(mods, start));
 			case TKeyword(KConstructor):
 				pos++;

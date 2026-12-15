@@ -201,3 +201,22 @@ var failMsg : String = failure.message;
 var badErr := new Error(5); // ERR: Expected String but found Int
 var badMsg : Int = failure.message; // ERR: Expected Int but found String
 print(failure.nope); // ERR: Error has no member 'nope'
+
+// --- classes extending Lua classes
+var LuaBase := require("some.Base");
+var notRequired : Any = null;
+class FromLua extends LuaBase {
+	func f() : Any {
+		return this.anything + super.whatever();
+	}
+}
+class NotReady extends notRequired { // ERR: must be initialized with require(...)
+}
+var fromLua := new FromLua(1, 2, "any arguments");
+var inherited : Any = fromLua.inherited;
+var isLua : Bool = fromLua is LuaBase;
+var luaObject := new LuaBase();
+func takesLua(b : LuaBase) : Any {
+	return b.x;
+}
+var notLua := new notRequired(); // ERR: Unknown type

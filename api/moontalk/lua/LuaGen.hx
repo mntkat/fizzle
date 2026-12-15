@@ -93,7 +93,8 @@ class LuaGen {
 	 * Output is line-aligned: every statement starts on the Lua line with the same number as its
 	 * moontalk line, so Lua errors and tracebacks point at the right .mt line. Extra Lua code for
 	 * a line goes on that same line. Top-level items keep their place by being wrapped in
-	 * functions (`__def[k]`); a dispatcher at the end runs them in hoisted order: imports, classes
+	 * functions (`__def[k]`); a dispatcher at the end runs them in hoisted order: imports and
+	 * `var X := require(...)` declarations, classes
 	 * (superclasses first), functions, then variables and statements in source order.
 	 */
 	public function generate():String {
@@ -129,6 +130,7 @@ class LuaGen {
 					if (c != null) classOf.set(i, c);
 					c != null ? 1 : null;
 				case SFunc(_): 2;
+				case SVar(v) if (moontalk.sema.Project.isRequireVar(v)): 0; // `var X := require(...)`: ready before classes
 				case SVar(v):
 					ctx = {file: file, ns: it.ns};
 					(v.init != null || defaultValue(t.resolveType(v.type, ctx)) != null) ? 3 : null;
@@ -223,16 +225,40 @@ class LuaGen {
 
 	// ================================================================== declarations
 
-	/** Class members are emitted in source order, each on its own line. */
+	/** Lua expression for the superclass of `c`: a moontalk class, or a variable holding a Lua class. */
+	function superExpr(c:ClassInfo):Null<String> {
+		if (c.superClass != null)
+			return LuaNames.cls(c.superClass);
+		if (c.foreignSuper != null)
+			return LuaNames.member(c.foreignSuper.ctx.ns, c.foreignSuper.decl.name);
+		return null;
+	}
+
+	/** Name of the constructor function in classes like `c`: `__init`, or `super` for prototype-style classes. */
+	static function ctorName(c:ClassInfo):String
+		return c.hasForeignAncestor() ? "super" : "__init";
+
+	/**
+	 * Class members are emitted in source order, each on its own line. A class extending a Lua
+	 * class (directly or through a superclass) is prototype-style (see __mt.extend): instance
+	 * methods go in `Class.prototype` and the constructor is `Class.super`.
+	 */
 	function emitClass(c:ClassInfo) {
 		final prevCls = cls, prevStatic = staticCtx, prevCtx = ctx;
 		cls = c;
 		ctx = c.ctx;
 		final name = LuaNames.cls(c);
+		final foreign = c.hasForeignAncestor();
+		final base = superExpr(c);
+		final init = ctorName(c);
+		// owner of instance methods
+		final methods = foreign ? "__p" : name;
 
 		at(c.decl.pos);
-		final sup = c.superClass != null ? ", " + LuaNames.cls(c.superClass) : "";
-		line('$name = __mt.class(${LuaNames.quote(c.qualifiedName)}$sup)');
+		if (foreign)
+			line('$name = __mt.extend(${LuaNames.quote(c.qualifiedName)}, $base) local __p = $name.prototype');
+		else
+			line('$name = __mt.class(${LuaNames.quote(c.qualifiedName)}${base != null ? ", " + base : ""})');
 
 		// Instance field initializers run in __init, in declaration order. Each is a small
 		// function kept on its field's line.
@@ -243,12 +269,17 @@ class LuaGen {
 		final initFields = "for __i = 1, #__fields do __fields[__i](self) end";
 		if (hasFields)
 			line("local __fields = {}");
+		// With a Lua ancestor, fields are set before the base constructor runs, as Haxe does:
+		// Sunaba's App constructor calls init(), which must see them.
 		if (c.ctor == null && hasFields) {
 			staticCtx = false;
-			emitFunctionWith(name, "__init", true, [], true, () -> {
-				if (c.superClass != null)
-					line('${LuaNames.cls(c.superClass)}.__init(self, ...)');
-				line(initFields);
+			emitFunctionWith(name, init, true, [], true, () -> {
+				if (foreign)
+					line(initFields);
+				if (base != null)
+					line('$base.$init(self, ...)');
+				if (!foreign)
+					line(initFields);
 			});
 		}
 
@@ -268,18 +299,20 @@ class LuaGen {
 						line('__fields[#__fields + 1] = function(self) self${LuaNames.field(v.name)} = $value end');
 				case FConstructor(_, params, body):
 					staticCtx = false;
-					final callSuper = c.superClass != null && !body.exists(stmtHasSuperCall);
-					emitFunctionWith(name, "__init", true, params, false, () -> {
+					final callSuper = base != null && !body.exists(stmtHasSuperCall);
+					emitFunctionWith(name, init, true, params, false, () -> {
+						if (hasFields && foreign)
+							line(initFields);
 						if (callSuper)
-							line('${LuaNames.cls(c.superClass)}.__init(self)');
-						if (hasFields)
+							line('$base.$init(self)');
+						if (hasFields && !foreign)
 							line(initFields);
 						statements(body);
 					});
 				case FFunc(f):
 					staticCtx = f.modifiers.contains(MStatic);
 					t.resolveType(f.ret, ctx, f.pos);
-					emitFunctionWith(name, f.name, !staticCtx, f.params, false, () -> statements(f.body));
+					emitFunctionWith(staticCtx ? name : methods, f.name, !staticCtx, f.params, false, () -> statements(f.body));
 				case FClass(_):
 			}
 		}
@@ -547,7 +580,7 @@ class LuaGen {
 					break; // unreachable; the checker warns
 				at(c.pos);
 				final ty = c.type != null ? t.resolveType(c.type, ctx, c.pos) : null;
-				catchAll = ty == null || ty == TyAny;
+				catchAll = (ty == null || ty == TyAny) && t.project.luaClassVar(c.type, ctx) == null;
 				final head = catchAll ? (i == 0 ? "do" : "else") : '${i == 0 ? "if" : "elseif"} __mt.is(__e, ${typeRef(c.type, c.pos)}) then';
 				scopes.push(new Map());
 				final lua = declare(c.name, ty);
@@ -656,14 +689,15 @@ class LuaGen {
 		final lv = prepareTarget(target, op != "=");
 		final v = exprR(value);
 		final rhs = op == "=" ? v : binop(op.substr(0, op.length - 1), {code: lv.code, prec: PREFIX, ty: lv.ty}, v);
+		final write = lv.write != null ? lv.write(rhs.code) : '${lv.code} = ${rhs.code}';
 		if (lv.pre.length == 0) {
-			line('${lv.code} = ${rhs.code}');
+			line(write);
 		} else {
 			line("do");
 			indent++;
 			for (p in lv.pre)
 				line(p);
-			line('${lv.code} = ${rhs.code}');
+			line(write);
 			indent--;
 			line("end");
 		}
@@ -674,7 +708,11 @@ class LuaGen {
 	 * that may have side effects are first stored in locals (listed in `pre`), so the result can be
 	 * both read and written without evaluating them twice.
 	 */
-	function prepareTarget(target:Expr, useTemps:Bool):{code:String, ty:Null<Ty>, pre:Array<String>} {
+	/**
+	 * `write`, when set, makes the statement that assigns a value (a setter call); `code` then
+	 * reads the current value (a getter call).
+	 */
+	function prepareTarget(target:Expr, useTemps:Bool):{code:String, ty:Null<Ty>, pre:Array<String>, ?write:String->String} {
 		final pre:Array<String> = [];
 		function hold(e:Expr, r:R, asPrefix:Bool):String {
 			if (!useTemps || isSimple(e))
@@ -684,20 +722,52 @@ class LuaGen {
 			return tmp;
 		}
 		switch target.expr {
+			case EIdent(name) if (findLocal(name) == null && cls != null && isProperty(cls.findMember(name))):
+				final m = cls.findMember(name);
+				final r = resolveIdent(name, target.pos);
+				final owner = m.isStatic ? LuaNames.cls(m.owner) + "." : "self:";
+				final write:String->String = v -> '${owner}set_$name($v)';
+				return {code: r.code, ty: r.ty, pre: pre, write: write};
 			case EIdent(name):
 				final r = resolveIdent(name, target.pos);
 				if (r.sym != null && !r.sym.match(SymVar(_)))
 					t.error('Cannot assign to \'$name\'', target.pos);
 				return {code: r.code, ty: r.ty, pre: pre};
 			case EField({expr: ESuper}, name):
+				final sm = cls != null && cls.superClass != null ? cls.superClass.findMember(name) : null;
+				if (isProperty(sm)) {
+					final owner = superOwner();
+					final write:String->String = v -> '$owner.set_$name(self, $v)';
+					return {code: '$owner.get_$name(self)', ty: memberType(sm), pre: pre, write: write};
+				}
 				return {code: "self" + LuaNames.field(name), ty: null, pre: pre};
 			case EField(o, name):
 				final oR = exprR(o);
 				if (isStaticSym(oR.sym)) {
 					final m = staticMember(oR, name, target.pos);
+					switch oR.sym {
+						case SymClass(c) if (isProperty(c.findMember(name)) && c.findMember(name).isStatic):
+							final owner = LuaNames.cls(c.findMember(name).owner);
+							final write:String->String = v -> '$owner.set_$name($v)';
+							return {code: m.code, ty: m.ty, pre: pre, write: write};
+						case _:
+					}
 					return {code: m.code, ty: m.ty, pre: pre};
 				}
+				if (isDynamicMember(oR, name)) {
+					final h = hold(o, oR, false);
+					final q = LuaNames.quote(name), sq = LuaNames.quote("set_" + name);
+					final write:String->String = v -> '__mt.set($h, $q, $sq, $v)';
+					return {code: '__mt.get($h, $q, ${LuaNames.quote("get_" + name)})', ty: null, pre: pre, write: write};
+				}
 				final ty = memberTypeOf(oR.ty, name, target.pos);
+				switch oR.ty {
+					case TyClass(c) if (isProperty(c.findMember(name))):
+						final h = hold(o, oR, true);
+						final write:String->String = v -> '$h:set_$name($v)';
+						return {code: '$h:get_$name()', ty: ty, pre: pre, write: write};
+					case _:
+				}
 				return {code: hold(o, oR, true) + LuaNames.field(name), ty: ty, pre: pre};
 			case EIndex(o, i):
 				final oR = exprR(o);
@@ -737,6 +807,8 @@ class LuaGen {
 
 			case EField({expr: ESuper}, name):
 				final m = cls != null && cls.superClass != null ? cls.superClass.findMember(name) : null;
+				if (isProperty(m))
+					return {code: '${superOwner()}.get_$name(self)', prec: PREFIX, ty: memberType(m)};
 				return {code: "self" + LuaNames.field(name), prec: PREFIX, ty: m != null ? memberType(m) : null};
 
 			case EField(o, name):
@@ -745,7 +817,14 @@ class LuaGen {
 					return staticMember(oR, name, e.pos);
 				if (name == "length")
 					return {code: '__mt.len(${oR.code})', prec: PREFIX, ty: TyInt};
+				if (isDynamicMember(oR, name))
+					return {code: '__mt.get(${oR.code}, ${LuaNames.quote(name)}, ${LuaNames.quote("get_" + name)})', prec: PREFIX, ty: null};
 				final ty = memberTypeOf(oR.ty, name, e.pos);
+				switch oR.ty {
+					case TyClass(c) if (isProperty(c.findMember(name))):
+						return {code: '${prefix(oR)}:get_$name()', prec: PREFIX, ty: ty};
+					case _:
+				}
 				return {code: prefix(oR) + LuaNames.field(name), prec: PREFIX, ty: ty};
 
 			case EIndex(o, i):
@@ -757,6 +836,10 @@ class LuaGen {
 
 			case ECall(callee, args):
 				return call(callee, args, e.pos);
+
+			case ENew(type, args) if (t.project.luaClassVar(type, ctx) != null):
+				final v = t.project.luaClassVar(type, ctx);
+				return {code: '${LuaNames.member(v.ctx.ns, v.decl.name)}.new(${argList(args)})', prec: PREFIX, ty: null};
 
 			case ENew(type, args):
 				final ty = t.resolveType(type, ctx, e.pos);
@@ -785,6 +868,12 @@ class LuaGen {
 				final lv = prepareTarget(target, true);
 				final sign = op == "++" ? "+" : "-";
 				final pre = lv.pre.map(p -> p + " ").join("");
+				if (lv.write != null) {
+					final code = postfix
+						? '(function() ${pre}local __old = ${lv.code} ${lv.write('__old $sign 1')} return __old end)()'
+						: '(function() ${pre}local __new = ${lv.code} $sign 1 ${lv.write("__new")} return __new end)()';
+					return {code: code, prec: PREFIX, ty: lv.ty};
+				}
 				final code = postfix
 					? '(function() ${pre}local __old = ${lv.code} ${lv.code} = __old $sign 1 return __old end)()'
 					: '(function() ${pre}${lv.code} = ${lv.code} $sign 1 return ${lv.code} end)()';
@@ -802,6 +891,8 @@ class LuaGen {
 				final v = exprR(value);
 				final rhs = op == "=" ? v : binop(op.substr(0, op.length - 1), {code: lv.code, prec: PREFIX, ty: lv.ty}, v);
 				final pre = lv.pre.map(p -> p + " ").join("");
+				if (lv.write != null)
+					return {code: '(function() ${pre}local __v = ${rhs.code} ${lv.write("__v")} return __v end)()', prec: PREFIX, ty: rhs.ty};
 				return {code: '(function() ${pre}${lv.code} = ${rhs.code} return ${lv.code} end)()', prec: PREFIX, ty: rhs.ty};
 
 			case EIs(x, type):
@@ -853,17 +944,20 @@ class LuaGen {
 			case ESuper:
 				if (cls == null || staticCtx)
 					t.error("super(...) can only be called in a constructor", pos);
-				final owner = cls != null && cls.superClass != null ? LuaNames.cls(cls.superClass) : "__mt.Object";
-				return {code: '$owner.__init(${["self"].concat(args.map(a -> exprR(a).code)).join(", ")})', prec: PREFIX, ty: TyVoid};
+				final sup = cls != null ? superExpr(cls) : null;
+				final owner = sup != null ? sup : "__mt.Object";
+				final initName = cls != null ? ctorName(cls) : "__init";
+				return {code: '$owner.$initName(${["self"].concat(args.map(a -> exprR(a).code)).join(", ")})', prec: PREFIX, ty: TyVoid};
 
 			case EField({expr: ESuper}, name):
 				final sup = cls != null ? cls.superClass : null;
 				if (cls == null || staticCtx)
 					t.error("super.method(...) can only be used in instance methods", pos);
 				final m = sup != null ? sup.findMember(name) : null;
-				if (sup != null && m == null && name != "toString")
+				if (sup != null && m == null && name != "toString" && !sup.hasForeignAncestor())
 					t.warn('Superclass ${sup.name} has no member \'$name\'', pos);
-				final owner = sup != null ? LuaNames.cls(sup) : "__mt.Object";
+				final supCode = cls != null ? superExpr(cls) : null;
+				final owner = supCode == null ? "__mt.Object" : (cls.hasForeignAncestor() ? '$supCode.prototype' : supCode);
 				return {
 					code: '$owner${LuaNames.field(name)}(${["self"].concat(args.map(a -> exprR(a).code)).join(", ")})',
 					prec: PREFIX,
@@ -905,6 +999,12 @@ class LuaGen {
 	}
 
 	function methodCall(oR:R, name:String, args:Array<Expr>, pos:Position):R {
+		switch oR.sym {
+			case SymVar(v) if (moontalk.sema.Project.isRequireVar(v.decl)):
+				// a Lua class (e.g. one of Sunaba's): its functions are static, called without self
+				return {code: '${prefix(oR)}${LuaNames.field(name)}(${argList(args)})', prec: PREFIX, ty: null};
+			case _:
+		}
 		var ret:Null<Ty> = null;
 		switch oR.ty {
 			case TyDict(k, v):
@@ -993,6 +1093,16 @@ class LuaGen {
 
 	// ================================================================== names
 
+	function findLocal(name:String):Dynamic {
+		var i = scopes.length;
+		while (i-- > 0) {
+			final l = scopes[i].get(name);
+			if (l != null)
+				return l;
+		}
+		return null;
+	}
+
 	function resolveIdent(name:String, pos:Position):R {
 		var i = scopes.length;
 		while (i-- > 0) {
@@ -1002,6 +1112,11 @@ class LuaGen {
 		}
 		if (cls != null) {
 			final m = cls.findMember(name);
+			if (m != null && isProperty(m)) {
+				if (!m.isStatic && staticCtx)
+					t.error('Instance member \'$name\' cannot be used in a static context', pos);
+				return {code: m.isStatic ? '${LuaNames.cls(m.owner)}.get_$name()' : 'self:get_$name()', prec: PREFIX, ty: memberType(m)};
+			}
 			if (m != null) {
 				if (m.isStatic)
 					return {code: LuaNames.cls(m.owner) + LuaNames.field(name), prec: PREFIX, ty: memberType(m), ret: memberReturn(m)};
@@ -1052,6 +1167,8 @@ class LuaGen {
 					t.warn('Class ${c.name} has no member \'$name\'', pos);
 				else if (!m.isStatic)
 					t.warn('\'$name\' is an instance member of ${c.name}, not a static one', pos);
+				else if (isProperty(m))
+					return {code: '${LuaNames.cls(m.owner)}.get_$name()', prec: PREFIX, ty: memberType(m)};
 				else
 					return {code: LuaNames.cls(m.owner) + LuaNames.field(name), prec: PREFIX, ty: memberType(m), ret: memberReturn(m)};
 				return {code: LuaNames.cls(c) + LuaNames.field(name), prec: PREFIX, ty: null};
@@ -1078,14 +1195,45 @@ class LuaGen {
 		return switch m.kind {
 			case MField(v): varType(v, m.owner.ctx);
 			case MMethod(_): null;
+			case MProperty(g, s):
+				if (g != null) t.resolveType(g.ret, m.owner.ctx); else if (s != null && s.params.length == 1) t.resolveType(s.params[0].type, m.owner.ctx); else null;
 		}
 	}
 
 	function memberReturn(m:MemberInfo):Null<Ty> {
 		return switch m.kind {
 			case MMethod(f): t.resolveType(f.ret, m.owner.ctx);
-			case MField(_): null;
+			case MField(_) | MProperty(_, _): null;
 		}
+	}
+
+	static function isProperty(m:Null<MemberInfo>):Bool
+		return m != null && m.kind.match(MProperty(_, _));
+
+	/**
+	 * A member whose owner is not known to be a moontalk class: a Lua class or object, or a
+	 * value of unknown type. It may be a Haxe property, so it is read and written with
+	 * __mt.get/__mt.set, which call get_x/set_x when there are such methods.
+	 */
+	function isDynamicMember(oR:R, name:String):Bool {
+		switch oR.sym {
+			case SymVar(v) if (moontalk.sema.Project.isRequireVar(v.decl)):
+				return true; // a Lua class: its statics
+			case _:
+		}
+		return switch oR.ty {
+			case null | TyAny: true;
+			case TyClass(c): c.findMember(name) == null && c.hasForeignAncestor() && name != "toString";
+			case _: false;
+		}
+	}
+
+	/** The table super.get_x/set_x are found in. */
+	function superOwner():String {
+		final sup = cls != null ? superExpr(cls) : null;
+		if (sup == null)
+			return "__mt.Object";
+		return cls.hasForeignAncestor() ? '$sup.prototype' : sup;
 	}
 
 	function varType(v:VarDecl, declCtx:Ctx):Null<Ty> {
@@ -1113,6 +1261,9 @@ class LuaGen {
 	}
 
 	function typeRef(type:TypeHint, pos:Position):String {
+		final luaClass = t.project.luaClassVar(type, ctx);
+		if (luaClass != null)
+			return LuaNames.member(luaClass.ctx.ns, luaClass.decl.name);
 		return switch t.resolveType(type, ctx, pos) {
 			case TyString: '"String"';
 			case TyInt: '"Int"';

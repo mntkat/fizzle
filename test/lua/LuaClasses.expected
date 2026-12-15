@@ -1,0 +1,5 @@
+ready called by the host constructor: app, fields already set: hi
+Player hero with 1 children, health 70
+BOSS Player dragon with 0 children, health 100
+true	true	true	false	false
+caught a Node: thrown

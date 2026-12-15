@@ -138,6 +138,10 @@ class Printer {
 			switch m.kind {
 				case FVar(v):
 					line(varDecl(v));
+				case FFunc(f) if (f.property != null):
+					line(mods(f.modifiers) + f.name.substr(0, 3) + ' ${f.property}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : "") + " {");
+					blockBody(f.body);
+					line("}");
 				case FFunc(f):
 					stmt({stmt: SFunc(f), pos: m.pos});
 				case FConstructor(ms, ps, body):

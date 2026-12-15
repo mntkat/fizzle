@@ -38,6 +38,7 @@ class Project {
 		"Array" => SymBuiltin("Array", null),
 		"Dictionary" => SymBuiltin("Dictionary", null),
 		"Object" => SymBuiltin("Object", null),
+		"require" => SymBuiltin("require", TyAny),
 	];
 
 	static final KNOWN_DIRECTIVES = ["import"];
@@ -156,8 +157,8 @@ class RuntimeError extends Error {
 		if (root == "" || root == ".") {
 			if (Paths.isAbsolute(rel) || StringTools.startsWith(rel, ".."))
 				rel = Paths.withoutDirectory(rel);
-		} else if (StringTools.startsWith(rel.toLowerCase(), (root + "/").toLowerCase())) {
-			rel = rel.substr(root.length + 1);
+		} else if (StringTools.startsWith(rel.toLowerCase(), (StringTools.endsWith(root, "/") ? root : root + "/").toLowerCase())) {
+			rel = rel.substr(StringTools.endsWith(root, "/") ? root.length : root.length + 1);
 		} else {
 			rel = Paths.withoutDirectory(rel);
 		}
@@ -254,6 +255,8 @@ class RuntimeError extends Error {
 							addMember(c, v.name, v.modifiers.contains(MStatic), MField(v), m.pos);
 						case FFunc(f):
 							addMember(c, f.name, f.modifiers.contains(MStatic), MMethod(f), m.pos);
+							if (f.property != null)
+								addProperty(c, f, m.pos);
 						case FConstructor(_, params, body):
 							if (c.ctor != null)
 								report.error('Class ${c.name} has more than one constructor', m.pos);
@@ -269,9 +272,33 @@ class RuntimeError extends Error {
 	}
 
 	function addMember(c:ClassInfo, name:String, isStatic:Bool, kind:MemberKind, pos:Position) {
-		if (c.members.exists(name))
+		if (c.members.exists(name)) {
 			report.error('Duplicate member \'$name\' in class ${c.name}', pos);
+			return; // the first declaration stays
+		}
 		c.members.set(name, {name: name, isStatic: isStatic, kind: kind, owner: c});
+	}
+
+	/** Adds a getter or setter to its property, made by the first of the two. */
+	function addProperty(c:ClassInfo, f:FuncDecl, pos:Position) {
+		final name = f.property;
+		final isGetter = StringTools.startsWith(f.name, "get_");
+		final isStatic = f.modifiers.contains(MStatic);
+		final existing = c.members.get(name);
+		if (existing == null) {
+			c.members.set(name, {name: name, isStatic: isStatic, kind: isGetter ? MProperty(f, null) : MProperty(null, f), owner: c});
+			return;
+		}
+		switch existing.kind {
+			case MProperty(g, s):
+				if ((isGetter ? g : s) != null)
+					return; // reported as a duplicate get_x or set_x
+				if (existing.isStatic != isStatic)
+					report.error('The getter and setter of \'$name\' must both be static, or neither', pos);
+				existing.kind = isGetter ? MProperty(f, s) : MProperty(g, f);
+			case _:
+				report.error('Duplicate member \'$name\' in class ${c.name}', pos);
+		}
 	}
 
 	function resolveUsings(f:FileInfo) {
@@ -303,6 +330,11 @@ class RuntimeError extends Error {
 		switch hint {
 			case TPath(path, _):
 				switch resolvePath(path, c.ctx) {
+					case SymVar(v):
+						// a Lua class, e.g. `var App := require("sunaba.App");`
+						if (!isRequireVar(v.decl))
+							report.error('Class ${c.name} extends variable \'${path.join(".")}\', which must be initialized with require(...) so it is ready before classes are created', c.decl.pos);
+						c.foreignSuper = v;
 					case SymClass(sup):
 						if (sup.isSubclassOf(c))
 							report.error('Class ${c.name} cannot extend ${sup.name}: inheritance cycle', c.decl.pos);
@@ -315,6 +347,26 @@ class RuntimeError extends Error {
 				}
 			case TArray(_):
 				report.error('Class ${c.name} cannot extend an array type', c.decl.pos);
+		}
+	}
+
+	/** `var X := require("...");`: set up before classes, like #import. */
+	public static function isRequireVar(v:VarDecl):Bool {
+		return v.init != null && switch v.init.expr {
+			case ECall({expr: EIdent("require")}, [{expr: EConst(CString(_))}]): true;
+			case _: false;
+		}
+	}
+
+	/** For `new App(...)` and `x is App`: the require variable a type name refers to, or null. */
+	public function luaClassVar(type:Null<TypeHint>, ctx:Ctx):Null<VarInfo> {
+		return switch type {
+			case TPath(path, params) if (params.length == 0):
+				switch resolvePath(path, ctx) {
+					case SymVar(v) if (isRequireVar(v.decl)): v;
+					case _: null;
+				}
+			case _: null;
 		}
 	}
 
@@ -388,6 +440,8 @@ class RuntimeError extends Error {
 				switch resolvePath(path, ctx) {
 					case SymClass(c):
 						return TyClass(c);
+					case SymVar(v) if (path.length > 0 && isRequireVar(v.decl) && p.length == 0):
+						return null; // a Lua class: Any
 					case SymBuiltin(n, _):
 						builtinName = n;
 					case null if (path.length == 1):
@@ -422,7 +476,7 @@ class RuntimeError extends Error {
 			case TPath(path, params):
 				if (!params.foreach(x -> isKnownType(x, ctx)))
 					false;
-				else if (resolveType(TPath(path, []), ctx) != null)
+				else if (resolveType(TPath(path, []), ctx) != null || luaClassVar(TPath(path, []), ctx) != null)
 					true;
 				else
 					path.length == 1 && ["Any", "Object", "Dynamic"].contains(path[0]);

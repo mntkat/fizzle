@@ -3,15 +3,36 @@ package moontalk.sema;
 /**
  * Path helpers using plain string operations only (haxe.io.Path relies on regular
  * expressions, which the dependency-free Lua build of the compiler does not have).
- * Paths are returned with '/' separators.
+ * Paths are returned with '/' separators. URLs such as `app://scripts/Main.mt` (as used by
+ * Sunaba's virtual file system) are supported: the `scheme://` part acts as the root.
  */
 class Paths {
 	public static function isAbsolute(p:String):Bool {
-		return StringTools.startsWith(p, "/") || StringTools.startsWith(p, "\\") || (p.length > 1 && p.charAt(1) == ":");
+		return scheme(p) != null || StringTools.startsWith(p, "/") || StringTools.startsWith(p, "\\") || (p.length > 1 && p.charAt(1) == ":");
+	}
+
+	/** The `scheme://` prefix of a URL, or null. */
+	public static function scheme(p:String):Null<String> {
+		final i = p.indexOf("://");
+		if (i <= 0)
+			return null;
+		for (j in 0...i) {
+			final c = p.charCodeAt(j);
+			final ok = (c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code)
+				|| (j > 0 && ((c >= "0".code && c <= "9".code) || c == "+".code || c == "-".code || c == ".".code));
+			if (!ok)
+				return null;
+		}
+		return p.substr(0, i + 3);
 	}
 
 	/** Uses '/', removes `.` and resolves `..` where possible. */
 	public static function normalize(p:String):String {
+		final url = scheme(p);
+		if (url != null) {
+			final rest = normalize("/" + p.substr(url.length));
+			return url + rest.substr(1);
+		}
 		p = StringTools.replace(p, "\\", "/");
 		final rooted = StringTools.startsWith(p, "/");
 		final out:Array<String> = [];
@@ -41,6 +62,12 @@ class Paths {
 	}
 
 	public static function directory(p:String):String {
+		final url = scheme(p);
+		if (url != null) {
+			final rest = p.substr(url.length);
+			final i = rest.lastIndexOf("/");
+			return i < 0 ? url : url + rest.substr(0, i);
+		}
 		p = StringTools.replace(p, "\\", "/");
 		final i = p.lastIndexOf("/");
 		return i < 0 ? "" : (i == 0 ? "/" : p.substr(0, i));

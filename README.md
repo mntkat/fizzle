@@ -36,6 +36,7 @@ lua bin/mt.lua hello.mt
 - [The language](#the-language)
 - [Tools](#tools)
 - [Using moontalk from Lua](#using-moontalk-from-lua)
+- [moontalk in Sunaba](#moontalk-in-sunaba)
 - [How it compiles](#how-it-compiles)
 - [Repository layout and tests](#repository-layout-and-tests)
 
@@ -278,6 +279,45 @@ print(rex.speak());
 - **Reserved member names:** `new`, `__init`, `__index`, `__name`, `__super` and
   `__tostring` are used by the generated Lua.
 
+#### Getters and setters
+
+A property looks like a field but runs code when it is read or assigned:
+
+```
+class Temperature {
+	private var c : Float = 0;
+
+	get celsius() : Float {
+		return c;
+	}
+	set celsius(value : Float) {
+		c = value < -273.15 ? -273.15 : value;
+	}
+	get fahrenheit() : Float {          // a getter without a setter is read-only
+		return celsius * 9 / 5 + 32;
+	}
+	static get absoluteZero() : Float {
+		return -273.15;
+	}
+}
+
+var t := new Temperature();
+t.celsius = 25;                         // calls the setter
+t.celsius += 1;                         // calls the getter, then the setter
+print(t.fahrenheit);                    // calls the getter
+```
+
+- A getter takes no parameters and returns the value. A setter takes the new value and
+  returns nothing. When a property has both, they must agree on its type, and both must be
+  static or neither.
+- A property with only a getter cannot be assigned, and one with only a setter cannot be
+  read.
+- Subclasses can override a getter or setter. `super.x` uses the superclass's.
+- `get` and `set` are not reserved words: they only start a getter or setter as the first
+  word of a class member.
+- They compile to methods named `get_x` and `set_x`, the names Haxe gives property
+  accessors, so Lua and Haxe code can call them too.
+
 ### Namespaces, `using` and files
 
 ```
@@ -307,11 +347,64 @@ the importing file, and each file is compiled once:
 print(Example.SumClass.add(1, 2));
 ```
 
+### Lua modules and Lua classes
+
+`require("name")` loads a Lua module, as Lua's own `require` does; its value has type `Any`.
+A variable initialized with `require(...)` can also be used as a class, when the module is
+a class compiled from Haxe (such as Sunaba's API) or built the same way: a table with
+`prototype` (instance methods), `new(...)` (creates an instance) and `super(self, ...)`
+(the constructor body). Such a variable can be used with `new`, `is`, `catch` and type
+annotations, and moontalk classes can extend it:
+
+```
+var Node := require("sunaba.Node");
+
+class Player extends Node {
+	var health : Int = 100;
+	constructor(name : String) {
+		super();                   // runs Node's constructor
+		this.name = name;          // members of Node are not checked: they are Any
+	}
+	func ready() {                 // overrides Node.ready
+		print("ready: " + this.name);
+	}
+}
+
+var p := new Player("hero");
+var isNode : Bool = p is Node;   // true
+var n := Node.create();          // static functions are called on the class
+```
+
+A class with a Lua ancestor is created in the same layout (`Player.prototype`,
+`Player.new`), so Lua and Haxe code can use and extend it too. Members inherited from
+the Lua class, and the arguments of its constructor, are not type checked.
+
+**Haxe properties work like moontalk properties.** Haxe compiles a property with a getter or
+setter (`var rootNode(get, default):Node`) to `get_rootNode` and `set_rootNode` methods, and
+leaves the field itself `nil`. So when moontalk does not know an object to be a moontalk
+class (a Lua class, an object it gives, or a value of type `Any`), it reads `o.x` with
+`__mt.get`, which calls `o:get_x()` if there is such a method and reads the field
+otherwise, and assigns `o.x = v` with `__mt.set`, which calls `o:set_x(v)` the same way. On a
+class itself (`App.global`) the static accessors are called, without `self`:
+
+```
+var App := require("sunaba.App");
+
+class Main extends App {
+	func init() {
+		var root := this.rootNode;      // calls get_rootNode()
+		root.name = "Main";             // calls set_name("Main") if Node has it
+		print(App.global == this);      // calls App.get_global()
+	}
+}
+```
+
 ### Built-in functions and methods
 
 | Name | Description |
 |---|---|
 | `print(a, b, ...)` | Prints values separated by tabs. |
+| `require(name)` | Loads a Lua module; see [Lua modules and Lua classes](#lua-modules-and-lua-classes). |
 | `Sys.args()` | The program's command-line arguments, as an `Array<String>`. |
 | `Error`, `RuntimeError` | Built-in error classes; see [Exceptions](#exceptions-try-catch-finally-throw). |
 | `x.toString()` | Text form of any value. |
@@ -419,6 +512,24 @@ if (t.errors.length == 0)
 `moontalk.sema.Project` and `moontalk.sema.TypeChecker` are available on their own for
 analysis, and `moontalk.Printer` turns an AST back into source.
 
+For editors, `moontalk.sema.Completion` works on unsaved text. Files the text imports are
+read from disk, or through the optional `read` function:
+
+```haxe
+import moontalk.sema.Completion;
+
+final report = Completion.check(text, "src/Main.mt");        // report.errors, report.warnings
+final items = Completion.complete(text, "src/Main.mt", caret); // [{ label, kind, detail }]
+```
+
+`complete` lists what can be written at `caret` (an index into `text`):
+- **After a dot:** the members of the value's type, a class's static members, or a namespace's contents.
+- **After `:`, `<`, `new` or `extends`:** type names.
+- **Elsewhere:** the locals, members, names and keywords in scope.
+
+It doesn't filter by the word being typed, because editors narrow the list as you type. Inside
+strings and comments it returns nothing.
+
 ---
 
 ## Using moontalk from Lua
@@ -458,19 +569,59 @@ step, including in debuggers and inside your own `pcall`.
 
 ---
 
+## moontalk in Sunaba
+
+Sunaba runs apps written in moontalk. A project with `"language": "moontalk"` (Studio's
+"Blank - moontalk" template) keeps its `.mt` files in its assets folder and names the main
+one in `luabin`:
+
+```json
+{ "language": "moontalk", "luabin": "Main.mt", "rootUrl": "app://", "type": "executable", ... }
+```
+
+```
+var App := require("sunaba.App");
+
+class Main extends App {
+	func init() {
+		print("Hello, World!");
+	}
+}
+
+new Main();
+```
+
+Gamepak type checks the app when it builds it (when Gamepak is built with `--library
+moontalk`, as Studio is): errors fail the build and appear in Studio's Problems list. It
+packs the `.mt` files as they are, with `"runtime": "moontalk"` in the header. When
+the app starts, the moontalk runtime (`libraries/moontalk.slib`, built from the `moontalk`
+project in Sunaba's repository, which uses this library) compiles it and runs it in
+Sunaba's script environment, the one Lua apps get: `require("sunaba.…")` gives Sunaba's
+classes, and classes extending them are made with Sunaba's `class` function, so the engine
+treats them as its own. Type errors are shown before the app starts; runtime errors
+name `Main.mt` and its line numbers. Studio's code editor checks `.mt` files as you type
+and offers completion, including the members and types of Sunaba's classes
+(`this.rootNode.` lists Node's members).
+
+Building `moontalk.slib` needs this library registered with haxelib:
+`haxelib dev moontalk <path to this folder>`.
+
+---
+
 ## How it compiles
 
 Each `.mt` file becomes one Lua module, required as `require("ModuleName")`.
 
 | moontalk | Lua |
 |---|---|
-| classes | metatables created by `__mt.class(name, super)`, constructor `__init`, instances via `Class.new(...)` |
+| classes | metatables created by `__mt.class(name, super)`, constructor `__init`, instances via `Class.new(...)`; a class with a Lua ancestor uses `__mt.extend(name, base)` instead (Haxe's layout: `prototype`, `super`, `new`) |
 | namespaces | global tables (`Geometry.Point`) |
 | `Array<T>` | tables indexed from 0 with a `length` field |
 | `Dictionary<K, V>` | plain tables; methods live in the runtime |
 | `continue` | a `repeat ... until true` wrapper inside the loop |
 | `try` / `catch` / `finally` | `pcall` around the body and the catch clauses; `throw x` raises `x` with `error(x, 0)`, and catch turns Lua's own error strings into `RuntimeError` |
 | `#import` | `require` of the imported module |
+| getters and setters | methods `get_x` and `set_x`; reading `o.x` calls `o:get_x()`. On objects not known to be moontalk classes, `__mt.get` / `__mt.set` call them when they exist |
 | `a + b` on strings | `..` with `tostring` conversion as needed |
 
 Names that are Lua keywords (`end`, `local`, ...) are renamed automatically. The runtime is
@@ -495,6 +646,7 @@ bin/                   build output (moontalk.lua, mt.lua)
 |---|---|
 | `haxe test.hxml examples/*.mt` | Parser: no errors, and printing and reparsing gives the same program |
 | `haxe check-test.hxml` | Type checker: `test/check/*.mt` with `// ERR:` / `// WARN:` markers |
+| `haxe completion-test.hxml` | Completion and checking of unsaved text (`test/CompletionTest.hx`) |
 | `haxe lua-test.hxml` | Runs `test/lua/*.mt` and compares with `.expected`, then runs the Lua API tests (`test/lua/api_test.lua`) |
 
 `lua-test.hxml` needs the `LUA` environment variable set to your Lua 5.1 executable, and

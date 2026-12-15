@@ -32,7 +32,9 @@ class LuaTest {
 			}
 			final bundle = Path.join([tmp, base + ".lua"]);
 			File.saveContent(bundle, LuaTranspiler.bundle(out, [f.module]));
-			final p = new sys.io.Process(lua, [bundle]);
+			// <Name>.host.lua, if present, is run first (e.g. a stand-in for a host's classes)
+			final host = "test/lua/" + base + ".host.lua";
+			final p = new sys.io.Process(lua, FileSystem.exists(host) ? ["-e", 'dofile("$host")', bundle] : [bundle]);
 			final actual = StringTools.replace(p.stdout.readAll().toString(), "\r\n", "\n");
 			final err = p.stderr.readAll().toString();
 			final code = p.exitCode();

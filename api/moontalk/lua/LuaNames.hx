@@ -45,6 +45,7 @@ class LuaNames {
 		return switch name {
 			case "Long": "__mt.Int";
 			case "Double" | "Number": "__mt.Float";
+			case "require": "require"; // the host's (Lua's or Sunaba's) module loader
 			case _: "__mt." + name;
 		}
 	}

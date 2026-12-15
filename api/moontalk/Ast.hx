@@ -77,7 +77,13 @@ typedef VarDecl = {
 
 typedef FuncDecl = {
 	var modifiers:Array<Modifier>;
+	/** For a getter or setter, its method name: `get_x` or `set_x`. */
 	var name:String;
+	/**
+	 * Set for a getter (`get x() : T { }`) or setter (`set x(value : T) { }`) in a class: the
+	 * property's name, "x". The method is named `get_x` or `set_x`, as Haxe names them.
+	 */
+	var ?property:String;
 	var params:Array<Param>;
 	var ret:Null<TypeHint>;
 	var body:Array<Stmt>;

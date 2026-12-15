@@ -82,6 +82,11 @@ typedef FuncInfo = {
 enum MemberKind {
 	MField(v:VarDecl);
 	MMethod(f:FuncDecl);
+	/**
+	 * A property: reading it calls the getter, assigning it calls the setter. Either may be
+	 * missing. The getter and setter are members too, as methods named get_x and set_x.
+	 */
+	MProperty(getter:Null<FuncDecl>, setter:Null<FuncDecl>);
 }
 
 typedef MemberInfo = {
@@ -101,6 +106,23 @@ class ClassInfo {
 	public var ctor:Null<{params:Array<Param>, body:Array<Stmt>, pos:Position}> = null;
 	/** Declared in Project.PRELUDE and implemented by the runtime (e.g. Error). */
 	public var isBuiltin = false;
+	/**
+	 * Set when the superclass is a variable holding a Lua class (`class Main extends App`,
+	 * with `var App := require("sunaba.App");`). Its members are unknown, so they are Any.
+	 */
+	public var foreignSuper:Null<VarInfo> = null;
+
+	/** Does this class, or a superclass, extend a Lua class? */
+	public function hasForeignAncestor():Bool {
+		var c = this;
+		var guard = 0;
+		while (c != null && guard++ < 100) {
+			if (c.foreignSuper != null)
+				return true;
+			c = c.superClass;
+		}
+		return false;
+	}
 
 	public function new(decl:ClassDecl, ns:NsInfo, file:FileInfo) {
 		this.decl = decl;
@@ -139,6 +161,7 @@ class MemberTools {
 		return switch m.kind {
 			case MField(v): v.modifiers;
 			case MMethod(f): f.modifiers;
+			case MProperty(g, s): g != null ? g.modifiers : s.modifiers;
 		}
 	}
 
@@ -146,6 +169,7 @@ class MemberTools {
 		return switch m.kind {
 			case MField(v): v.pos;
 			case MMethod(f): f.pos;
+			case MProperty(g, s): g != null ? g.pos : s.pos;
 		}
 	}
 }

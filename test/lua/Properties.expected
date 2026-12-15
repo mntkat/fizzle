@@ -1,0 +1,18 @@
+celsius 100, fahrenheit 212
+after fahrenheit = 32: celsius 0
+clamped: -273.15
+after += 10: -263.15
+made 2
+value 8, old 7, reads 4
+assigned 42, value 42
+loud 30
+as Counter 30
+label <widget>
+label <HELLO>, plain 1
+plain 2
+parent <widget>
+current <HELLO>
+made 7
+<FANCY> plain 1
+any <DYNAMIC>
+caught: true

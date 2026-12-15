@@ -89,6 +89,62 @@ function M.caught(e)
 	return e
 end
 
+--------------------------------------------------------------- classes extending Lua/host classes
+
+-- A moontalk class whose superclass is a Lua value (e.g. `var App := require("sunaba.App");`
+-- then `class Main extends App`) uses prototype-style classes, the layout Haxe's Lua output uses:
+--   cls.prototype        instance methods (instances look them up through it)
+--   cls.super(self, ...) the constructor
+--   cls.new(...)         creates an instance and runs cls.super on it
+-- so such classes can extend classes compiled from Haxe (Sunaba's API) and be used by them.
+
+--- Optional host hook: function(name, base) returning a new prototype-style class. Sunaba sets
+--- it to its `class` function, so the engine sees moontalk classes as its own.
+M.hostclass = nil
+
+local function protoOf(c)
+	if c == nil then return nil end
+	return rawget(c, "prototype") or c
+end
+
+--- Creates a prototype-style class named `name` extending `base`.
+function M.extend(name, base)
+	if M.hostclass ~= nil then
+		return M.hostclass(name, base)
+	end
+	local cls = { __name__ = name, __super__ = base }
+	local proto = { __class__ = cls }
+	cls.prototype = proto
+	if base ~= nil then
+		setmetatable(proto, { __index = protoOf(base) })
+	end
+	local instanceMeta = { __index = proto, __tostring = function(o) return M.str(o) end }
+	cls.super = function(self, ...)
+		if base ~= nil then
+			local init = rawget(base, "super") or base.__init
+			if init ~= nil then init(self, ...) end
+		end
+	end
+	cls.new = function(...)
+		local o = setmetatable({}, instanceMeta)
+		cls.super(o, ...)
+		return o
+	end
+	return cls
+end
+
+--- Table holding the instance methods of a class of either kind.
+M.proto = protoOf
+
+local function superOf(c)
+	local s = rawget(c, "__super__")
+	if s == nil then
+		local p = rawget(c, "prototype")
+		if type(p) == "table" then s = rawget(p, "__super__") end
+	end
+	return s
+end
+
 local function isInt(v) return type(v) == "number" and v == floor(v) and v - v == 0 end
 local function isNumber(v) return type(v) == "number" end
 
@@ -106,7 +162,18 @@ function M.is(v, t)
 		local check = primitiveChecks[t]
 		return check ~= nil and check(v)
 	end
-	if type(v) ~= "table" then return false end
+	if type(v) ~= "table" or type(t) ~= "table" then return false end
+	if rawget(t, "prototype") ~= nil then
+		-- prototype-style class (Haxe's, or a moontalk class extending one)
+		local c = v.__class__
+		local guard = 0
+		while c ~= nil and guard < 100 do
+			if c == t then return true end
+			c = superOf(c)
+			guard = guard + 1
+		end
+		return false
+	end
 	local c = getmetatable(v)
 	while c ~= nil do
 		if c == t then return true end
@@ -231,17 +298,35 @@ function Dictionary.toString(d)
 end
 
 --- Method call on a receiver whose type was unknown at compile time.
+--- `o.name(...)` when the type of `o` was unknown at compile time.
 function M.invoke(o, name, ...)
 	if getmetatable(o) == Dictionary then return Dictionary[name](o, ...) end
 	local f = o[name]
 	if f == nil then error("no method '" .. name .. "' on " .. M.str(o), 2) end
+	-- a function stored on a class itself (as Haxe compiles statics) takes no `self`
+	if type(o) == "table" and rawget(o, "prototype") ~= nil and rawget(o, name) ~= nil then
+		return f(...)
+	end
 	return f(o, ...)
 end
 
 ---------------------------------------------------------------------------- strings
 
-local StringMethods = setmetatable({}, { __index = string })
-getmetatable("").__index = StringMethods
+-- Chains to whatever indexed strings before (normally the `string` table), so a host that
+-- already added string methods keeps them.
+local stringMeta = getmetatable("")
+local oldStringIndex = stringMeta.__index or string
+local StringMethods = {}
+if type(oldStringIndex) == "function" then
+	stringMeta.__index = function(str, k)
+		local m = StringMethods[k]
+		if m ~= nil then return m end
+		return oldStringIndex(str, k)
+	end
+else
+	setmetatable(StringMethods, { __index = oldStringIndex })
+	stringMeta.__index = StringMethods
+end
 
 function StringMethods.toUpper(s) return supper(s) end
 function StringMethods.toLower(s) return slower(s) end
@@ -299,6 +384,37 @@ function M.charAt(s, i) return ssub(s, i + 1, i + 1) end
 ---------------------------------------------------------------------------- operators
 
 --- Converts any value to its moontalk string form.
+-- `o.name` where o is not known to be a moontalk object (a Lua or Haxe object, or a value of
+-- unknown type). Haxe compiles a property with a getter to a get_name method, and its field is
+-- nil, so the getter is called when there is one. A class table (with a `prototype`) has static
+-- getters, called without `self`.
+function M.get(o, name, getter)
+	if type(o) == "table" then
+		local f = o[getter]
+		if type(f) == "function" then
+			if rawget(o, "prototype") ~= nil and rawget(o, getter) ~= nil then return f() end
+			return f(o)
+		end
+	elseif o == nil then
+		error("attempt to index a nil value (reading '" .. name .. "')", 2)
+	end
+	return o[name]
+end
+
+-- `o.name = value`, the same way: through a set_name method when there is one.
+function M.set(o, name, setter, value)
+	if type(o) == "table" then
+		local f = o[setter]
+		if type(f) == "function" then
+			if rawget(o, "prototype") ~= nil and rawget(o, setter) ~= nil then f(value) else f(o, value) end
+			return
+		end
+	elseif o == nil then
+		error("attempt to index a nil value (setting '" .. name .. "')", 2)
+	end
+	o[name] = value
+end
+
 function M.str(v)
 	local t = type(v)
 	if t == "string" then return v end

@@ -223,6 +223,8 @@ __moontalk_lua_LuaGen = _hx_e()
 __moontalk_lua_LuaNames = _hx_e()
 __moontalk_lua_LuaRuntime = _hx_e()
 __moontalk_lua_LuaTranspiler = _hx_e()
+__moontalk_sema_CompletionList = _hx_e()
+__moontalk_sema_Completion = _hx_e()
 __moontalk_sema_FileIO = _hx_e()
 __moontalk_sema_Paths = _hx_e()
 __moontalk_sema_Sym = _hx_e()
@@ -941,9 +943,24 @@ Type.enumEq = function(a,b)
   end;
   do return true end;
 end
+Type.allEnums = function(e) 
+  local _g = _hx_tab_array({}, 0);
+  local _g1 = 0;
+  local _g2 = e.__empty_constructs__;
+  while (_g1 < _g2.length) do _hx_do_first_1 = false;
+    
+    local i = _g2[_g1];
+    _g1 = _g1 + 1;
+    _g:push(i);
+  end;
+  do return _g end;
+end
 
 __haxe_IMap.new = {}
 __haxe_IMap.__name__ = true
+__haxe_IMap.prototype = _hx_e();
+
+__haxe_IMap.prototype.__class__ =  __haxe_IMap
 
 __haxe_Exception.new = function(message,previous,native) 
   local self = _hx_new(__haxe_Exception.prototype)
@@ -1038,9 +1055,38 @@ __haxe_ValueException.prototype.__class__ =  __haxe_ValueException
 __haxe_ValueException.__super__ = __haxe_Exception
 setmetatable(__haxe_ValueException.prototype,{__index=__haxe_Exception.prototype})
 
-__haxe_ds_IntMap.new = {}
+__haxe_ds_IntMap.new = function() 
+  local self = _hx_new(__haxe_ds_IntMap.prototype)
+  __haxe_ds_IntMap.super(self)
+  return self
+end
+__haxe_ds_IntMap.super = function(self) 
+  self.h = ({});
+end
 __haxe_ds_IntMap.__name__ = true
 __haxe_ds_IntMap.__interfaces__ = {__haxe_IMap}
+__haxe_ds_IntMap.prototype = _hx_e();
+__haxe_ds_IntMap.prototype.get = function(self,key) 
+  local ret = self.h[key];
+  if (ret == __haxe_ds_IntMap.tnull) then 
+    ret = nil;
+  end;
+  do return ret end
+end
+__haxe_ds_IntMap.prototype.keys = function(self) 
+  local _gthis = self;
+  local next = _G.next;
+  local cur = next(self.h, nil);
+  do return _hx_o({__fields__={next=true,hasNext=true},next=function(self) 
+    local ret = cur;
+    cur = next(_gthis.h, cur);
+    do return ret end;
+  end,hasNext=function(self) 
+    do return cur ~= nil end;
+  end}) end
+end
+
+__haxe_ds_IntMap.prototype.__class__ =  __haxe_ds_IntMap
 
 __haxe_ds_ObjectMap.new = function() 
   local self = _hx_new(__haxe_ds_ObjectMap.prototype)
@@ -1054,6 +1100,9 @@ end
 __haxe_ds_ObjectMap.__name__ = true
 __haxe_ds_ObjectMap.__interfaces__ = {__haxe_IMap}
 __haxe_ds_ObjectMap.prototype = _hx_e();
+__haxe_ds_ObjectMap.prototype.get = function(self,key) 
+  do return self.h[key] end
+end
 __haxe_ds_ObjectMap.prototype.remove = function(self,key) 
   if (self.k[key] == nil) then 
     do return false end;
@@ -1061,6 +1110,17 @@ __haxe_ds_ObjectMap.prototype.remove = function(self,key)
   self.k[key] = nil;
   self.h[key] = nil;
   do return true end
+end
+__haxe_ds_ObjectMap.prototype.keys = function(self) 
+  local _gthis = self;
+  local cur = next(self.h, nil);
+  do return _hx_o({__fields__={next=true,hasNext=true},next=function(self) 
+    local ret = cur;
+    cur = next(_gthis.k, cur);
+    do return ret end;
+  end,hasNext=function(self) 
+    do return cur ~= nil end;
+  end}) end
 end
 
 __haxe_ds_ObjectMap.prototype.__class__ =  __haxe_ds_ObjectMap
@@ -1076,6 +1136,13 @@ end
 __haxe_ds_StringMap.__name__ = true
 __haxe_ds_StringMap.__interfaces__ = {__haxe_IMap}
 __haxe_ds_StringMap.prototype = _hx_e();
+__haxe_ds_StringMap.prototype.get = function(self,key) 
+  local ret = self.h[key];
+  if (ret == __haxe_ds_StringMap.tnull) then 
+    do return nil end;
+  end;
+  do return ret end
+end
 __haxe_ds_StringMap.prototype.keys = function(self) 
   local _gthis = self;
   local next = _G.next;
@@ -1298,6 +1365,7 @@ _hxClasses["moontalk.TypeHint"] = { __ename__ = true, __constructs__ = _hx_tab_a
 __moontalk_TypeHint = _hxClasses["moontalk.TypeHint"];
 __moontalk_TypeHint.TPath = function(path,params) local _x = _hx_tab_array({[0]="TPath",0,path,params,__enum__=__moontalk_TypeHint}, 4); return _x; end 
 __moontalk_TypeHint.TArray = function(of) local _x = _hx_tab_array({[0]="TArray",1,of,__enum__=__moontalk_TypeHint}, 3); return _x; end 
+__moontalk_TypeHint.__empty_constructs__ = _hx_tab_array({}, 0)
 _hxClasses["moontalk.Modifier"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="MPublic","MPrivate","MProtected","MStatic"},4)}
 __moontalk_Modifier = _hxClasses["moontalk.Modifier"];
 __moontalk_Modifier.MPublic = _hx_tab_array({[0]="MPublic",0,__enum__ = __moontalk_Modifier},2)
@@ -1308,6 +1376,7 @@ __moontalk_Modifier.MProtected = _hx_tab_array({[0]="MProtected",2,__enum__ = __
 
 __moontalk_Modifier.MStatic = _hx_tab_array({[0]="MStatic",3,__enum__ = __moontalk_Modifier},2)
 
+__moontalk_Modifier.__empty_constructs__ = _hx_tab_array({[0] = __moontalk_Modifier.MPublic,__moontalk_Modifier.MPrivate,__moontalk_Modifier.MProtected,__moontalk_Modifier.MStatic}, 4)
 _hxClasses["moontalk.Constant"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="CInt","CFloat","CString","CBool","CNull"},5)}
 __moontalk_Constant = _hxClasses["moontalk.Constant"];
 __moontalk_Constant.CInt = function(raw,suffix) local _x = _hx_tab_array({[0]="CInt",0,raw,suffix,__enum__=__moontalk_Constant}, 4); return _x; end 
@@ -1316,6 +1385,7 @@ __moontalk_Constant.CString = function(value) local _x = _hx_tab_array({[0]="CSt
 __moontalk_Constant.CBool = function(value) local _x = _hx_tab_array({[0]="CBool",3,value,__enum__=__moontalk_Constant}, 3); return _x; end 
 __moontalk_Constant.CNull = _hx_tab_array({[0]="CNull",4,__enum__ = __moontalk_Constant},2)
 
+__moontalk_Constant.__empty_constructs__ = _hx_tab_array({[0] = __moontalk_Constant.CNull}, 1)
 _hxClasses["moontalk.ExprDef"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="EConst","EIdent","EThis","ESuper","EField","EIndex","ECall","ENew","EUnop","EBinop","EAssign","EIs","ETernary","EArrayLit","EDictLit"},15)}
 __moontalk_ExprDef = _hxClasses["moontalk.ExprDef"];
 __moontalk_ExprDef.EConst = function(c) local _x = _hx_tab_array({[0]="EConst",0,c,__enum__=__moontalk_ExprDef}, 3); return _x; end 
@@ -1335,12 +1405,14 @@ __moontalk_ExprDef.EIs = function(e,type) local _x = _hx_tab_array({[0]="EIs",11
 __moontalk_ExprDef.ETernary = function(cond,_then,otherwise) local _x = _hx_tab_array({[0]="ETernary",12,cond,_then,otherwise,__enum__=__moontalk_ExprDef}, 5); return _x; end 
 __moontalk_ExprDef.EArrayLit = function(values) local _x = _hx_tab_array({[0]="EArrayLit",13,values,__enum__=__moontalk_ExprDef}, 3); return _x; end 
 __moontalk_ExprDef.EDictLit = function(entries) local _x = _hx_tab_array({[0]="EDictLit",14,entries,__enum__=__moontalk_ExprDef}, 3); return _x; end 
+__moontalk_ExprDef.__empty_constructs__ = _hx_tab_array({[0] = __moontalk_ExprDef.EThis,__moontalk_ExprDef.ESuper}, 2)
 _hxClasses["moontalk.ClassMemberKind"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="FVar","FFunc","FConstructor","FClass"},4)}
 __moontalk_ClassMemberKind = _hxClasses["moontalk.ClassMemberKind"];
 __moontalk_ClassMemberKind.FVar = function(v) local _x = _hx_tab_array({[0]="FVar",0,v,__enum__=__moontalk_ClassMemberKind}, 3); return _x; end 
 __moontalk_ClassMemberKind.FFunc = function(f) local _x = _hx_tab_array({[0]="FFunc",1,f,__enum__=__moontalk_ClassMemberKind}, 3); return _x; end 
 __moontalk_ClassMemberKind.FConstructor = function(modifiers,params,body) local _x = _hx_tab_array({[0]="FConstructor",2,modifiers,params,body,__enum__=__moontalk_ClassMemberKind}, 5); return _x; end 
 __moontalk_ClassMemberKind.FClass = function(c) local _x = _hx_tab_array({[0]="FClass",3,c,__enum__=__moontalk_ClassMemberKind}, 3); return _x; end 
+__moontalk_ClassMemberKind.__empty_constructs__ = _hx_tab_array({}, 0)
 _hxClasses["moontalk.StmtDef"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="SUsing","SNamespace","SDirective","SVar","SFunc","SClass","SExpr","SBlock","SIf","SFor","SForeach","SWhile","SReturn","SBreak","SContinue","STry","SThrow"},17)}
 __moontalk_StmtDef = _hxClasses["moontalk.StmtDef"];
 __moontalk_StmtDef.SUsing = function(path) local _x = _hx_tab_array({[0]="SUsing",0,path,__enum__=__moontalk_StmtDef}, 3); return _x; end 
@@ -1362,6 +1434,7 @@ __moontalk_StmtDef.SContinue = _hx_tab_array({[0]="SContinue",14,__enum__ = __mo
 
 __moontalk_StmtDef.STry = function(body,catches,finally_) local _x = _hx_tab_array({[0]="STry",15,body,catches,finally_,__enum__=__moontalk_StmtDef}, 5); return _x; end 
 __moontalk_StmtDef.SThrow = function(e) local _x = _hx_tab_array({[0]="SThrow",16,e,__enum__=__moontalk_StmtDef}, 3); return _x; end 
+__moontalk_StmtDef.__empty_constructs__ = _hx_tab_array({[0] = __moontalk_StmtDef.SBreak,__moontalk_StmtDef.SContinue}, 2)
 _hxClasses["moontalk.Keyword"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="KUsing","KNamespace","KVar","KFunc","KClass","KExtends","KConstructor","KPublic","KPrivate","KProtected","KStatic","KReturn","KIf","KElse","KFor","KForeach","KIn","KWhile","KBreak","KContinue","KNew","KThis","KSuper","KTrue","KFalse","KNull","KIs","KTry","KCatch","KFinally","KThrow"},31)}
 __moontalk_Keyword = _hxClasses["moontalk.Keyword"];
 __moontalk_Keyword.KUsing = _hx_tab_array({[0]="KUsing",0,__enum__ = __moontalk_Keyword},2)
@@ -1426,6 +1499,7 @@ __moontalk_Keyword.KFinally = _hx_tab_array({[0]="KFinally",29,__enum__ = __moon
 
 __moontalk_Keyword.KThrow = _hx_tab_array({[0]="KThrow",30,__enum__ = __moontalk_Keyword},2)
 
+__moontalk_Keyword.__empty_constructs__ = _hx_tab_array({[0] = __moontalk_Keyword.KUsing,__moontalk_Keyword.KNamespace,__moontalk_Keyword.KVar,__moontalk_Keyword.KFunc,__moontalk_Keyword.KClass,__moontalk_Keyword.KExtends,__moontalk_Keyword.KConstructor,__moontalk_Keyword.KPublic,__moontalk_Keyword.KPrivate,__moontalk_Keyword.KProtected,__moontalk_Keyword.KStatic,__moontalk_Keyword.KReturn,__moontalk_Keyword.KIf,__moontalk_Keyword.KElse,__moontalk_Keyword.KFor,__moontalk_Keyword.KForeach,__moontalk_Keyword.KIn,__moontalk_Keyword.KWhile,__moontalk_Keyword.KBreak,__moontalk_Keyword.KContinue,__moontalk_Keyword.KNew,__moontalk_Keyword.KThis,__moontalk_Keyword.KSuper,__moontalk_Keyword.KTrue,__moontalk_Keyword.KFalse,__moontalk_Keyword.KNull,__moontalk_Keyword.KIs,__moontalk_Keyword.KTry,__moontalk_Keyword.KCatch,__moontalk_Keyword.KFinally,__moontalk_Keyword.KThrow}, 31)
 
 __moontalk_Lexer.new = function(src,file) 
   local self = _hx_new(__moontalk_Lexer.prototype)
@@ -2640,6 +2714,20 @@ __moontalk_Parser.prototype.parseFunc = function(self,mods,start)
   local body = self:parseBlock();
   do return _hx_o({__fields__={modifiers=true,name=true,params=true,ret=true,body=true,pos=true},modifiers=mods,name=name,params=params,ret=ret,body=body,pos=self:span(start)}) end
 end
+__moontalk_Parser.prototype.parseAccessor = function(self,accessor,mods,start) 
+  self.pos = self.pos + 1;
+  local name = self:expectIdent("property name");
+  local params = self:parseParams();
+  local ret = (function() 
+    local _hx_1
+    if (self:acceptOp(":")) then 
+    _hx_1 = self:parseType(); else 
+    _hx_1 = nil; end
+    return _hx_1
+  end )();
+  local body = self:parseBlock();
+  do return _hx_o({__fields__={modifiers=true,name=true,property=true,params=true,ret=true,body=true,pos=true},modifiers=mods,name=Std.string(Std.string(accessor) .. Std.string("_")) .. Std.string(name),property=name,params=params,ret=ret,body=body,pos=self:span(start)}) end
+end
 __moontalk_Parser.prototype.parseParams = function(self) 
   self:expectOp("(", "to start parameter list");
   local params = _hx_tab_array({}, 0);
@@ -2690,7 +2778,31 @@ __moontalk_Parser.prototype.parseMember = function(self)
   local mods = self:parseModifiers();
   local kind;
   local _g = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].def;
-  if (_g[1] == 1) then 
+  local kind1 = _g[1];
+  if (kind1) == 0 then 
+    local _g = _g[2];
+    local _g1 = _g;
+    if (_g1) == "get" or (_g1) == "set" then 
+      local accessor = _g;
+      local offset = 1;
+      if (offset == nil) then 
+        offset = 0;
+      end;
+      local _g = self.tokens[Std.int(Math.min(self.pos + offset, self.tokens.length - 1))].def;
+      local kind1;
+      if (_g[1] == 0) then 
+        local _g = _g[2];
+        kind1 = true;
+      else
+        kind1 = false;
+      end;
+      if (kind1 and self:checkOp("(", 2)) then 
+        kind = __moontalk_ClassMemberKind.FFunc(self:parseAccessor(accessor, mods, start));
+      else
+        _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0);
+      end;else
+    _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0); end;
+  elseif (kind1) == 1 then 
     local kind1 = _g[2][1];
     if (kind1) == 2 then 
       kind = __moontalk_ClassMemberKind.FVar(self:parseVar(mods, start));
@@ -2702,10 +2814,8 @@ __moontalk_Parser.prototype.parseMember = function(self)
       self.pos = self.pos + 1;
       local params = self:parseParams();
       kind = __moontalk_ClassMemberKind.FConstructor(mods, params, self:parseBlock());else
-    _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0); end;
-  else
-    _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0);
-  end;
+    _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0); end;else
+  _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0); end;
   do return _hx_o({__fields__={kind=true,pos=true},kind=kind,pos=self:span(start)}) end
 end
 __moontalk_Parser.prototype.parseType = function(self) 
@@ -3302,8 +3412,22 @@ __moontalk_Printer.prototype.classDecl = function(self,c)
       local v = _g[2];
       self:line(self:varDecl(v));
     elseif (tmp) == 1 then 
-      local f = _g[2];
-      self:stmt(_hx_o({__fields__={stmt=true,pos=true},stmt=__moontalk_StmtDef.SFunc(f),pos=m.pos}));
+      local _g = _g[2];
+      local f = _g;
+      if (f.property ~= nil) then 
+        self:line(Std.string(Std.string(Std.string(Std.string(self:mods(f.modifiers)) .. Std.string(String.prototype.substr(f.name, 0, 3))) .. Std.string((Std.string(Std.string(Std.string(Std.string(" ") .. Std.string(f.property)) .. Std.string("(")) .. Std.string(self:params(f.params))) .. Std.string(")")))) .. Std.string(((function() 
+          local _hx_2
+          if (f.ret ~= nil) then 
+          _hx_2 = Std.string(" : ") .. Std.string(__moontalk_Printer.type(f.ret)); else 
+          _hx_2 = ""; end
+          return _hx_2
+        end )()))) .. Std.string(" {"));
+        self:blockBody(f.body);
+        self:line("}");
+      else
+        local f = _g;
+        self:stmt(_hx_o({__fields__={stmt=true,pos=true},stmt=__moontalk_StmtDef.SFunc(f),pos=m.pos}));
+      end;
     elseif (tmp) == 2 then 
       local ms = _g[2];
       local ps = _g[3];
@@ -3546,6 +3670,7 @@ __moontalk_TokenDef.TDirective = function(name) local _x = _hx_tab_array({[0]="T
 __moontalk_TokenDef.TOp = function(op) local _x = _hx_tab_array({[0]="TOp",6,op,__enum__=__moontalk_TokenDef}, 3); return _x; end 
 __moontalk_TokenDef.TEof = _hx_tab_array({[0]="TEof",7,__enum__ = __moontalk_TokenDef},2)
 
+__moontalk_TokenDef.__empty_constructs__ = _hx_tab_array({[0] = __moontalk_TokenDef.TEof}, 1)
 
 __moontalk_ParseError.new = function(message,pos) 
   local self = _hx_new(__moontalk_ParseError.prototype)
@@ -3801,6 +3926,13 @@ __moontalk_lua_LuaGen.super = function(self,t,file)
   self.ctx = _hx_o({__fields__={file=true,ns=true},file=file,ns=t.project.rootNs});
 end
 __moontalk_lua_LuaGen.__name__ = true
+__moontalk_lua_LuaGen.ctorName = function(c) 
+  if (c:hasForeignAncestor()) then 
+    do return "super" end;
+  else
+    do return "__init" end;
+  end;
+end
 __moontalk_lua_LuaGen.isStaticSym = function(sym) 
   if (sym ~= nil) then 
     if (sym == nil) then 
@@ -3818,6 +3950,20 @@ __moontalk_lua_LuaGen.isStaticSym = function(sym)
         local _g = sym[3];
         do return true end;else
       do return false end; end;
+    end;
+  else
+    do return false end;
+  end;
+end
+__moontalk_lua_LuaGen.isProperty = function(m) 
+  if (m ~= nil) then 
+    local _g = m.kind;
+    if (_g[1] == 2) then 
+      local _g1 = _g[2];
+      local _g = _g[3];
+      do return true end;
+    else
+      do return false end;
     end;
   else
     do return false end;
@@ -4281,15 +4427,21 @@ __moontalk_lua_LuaGen.prototype.generate = function(self)
         tmp = nil;
       end;
     elseif (tmp1) == 3 then 
-      local v = _g[2];
-      self.ctx = _hx_o({__fields__={file=true,ns=true},file=self.file,ns=it.ns});
-      tmp = (function() 
-        local _hx_2
-        if ((v.init ~= nil) or (__moontalk_lua_LuaGen.defaultValue(self.t:resolveType(v.type, self.ctx)) ~= nil)) then 
-        _hx_2 = 3; else 
-        _hx_2 = nil; end
-        return _hx_2
-      end )();
+      local _g = _g[2];
+      local v = _g;
+      if (__moontalk_sema_Project.isRequireVar(v)) then 
+        tmp = 0;
+      else
+        local v = _g;
+        self.ctx = _hx_o({__fields__={file=true,ns=true},file=self.file,ns=it.ns});
+        tmp = (function() 
+          local _hx_2
+          if ((v.init ~= nil) or (__moontalk_lua_LuaGen.defaultValue(self.t:resolveType(v.type, self.ctx)) ~= nil)) then 
+          _hx_2 = 3; else 
+          _hx_2 = nil; end
+          return _hx_2
+        end )();
+      end;
     elseif (tmp1) == 4 then 
       local _g = _g[2];
       tmp = 2;
@@ -4518,6 +4670,15 @@ __moontalk_lua_LuaGen.prototype.directive = function(self,name,arg,pos)
     self:line(Std.string(Std.string("require(") .. Std.string(__moontalk_lua_LuaNames.quote(module))) .. Std.string(")"));
   end;
 end
+__moontalk_lua_LuaGen.prototype.superExpr = function(self,c) 
+  if (c.superClass ~= nil) then 
+    do return __moontalk_lua_LuaNames.cls(c.superClass) end;
+  end;
+  if (c.foreignSuper ~= nil) then 
+    do return __moontalk_lua_LuaNames.member(c.foreignSuper.ctx.ns, c.foreignSuper.decl.name) end;
+  end;
+  do return nil end
+end
 __moontalk_lua_LuaGen.prototype.emitClass = function(self,c) 
   local _gthis = self;
   local prevCls = self.cls;
@@ -4526,15 +4687,28 @@ __moontalk_lua_LuaGen.prototype.emitClass = function(self,c)
   self.cls = c;
   self.ctx = c.ctx;
   local name = __moontalk_lua_LuaNames.cls(c);
-  self.target = c.decl.pos.line;
-  local sup = (function() 
+  local foreign = c:hasForeignAncestor();
+  local base = self:superExpr(c);
+  local init = __moontalk_lua_LuaGen.ctorName(c);
+  local methods = (function() 
     local _hx_1
-    if (c.superClass ~= nil) then 
-    _hx_1 = Std.string(", ") .. Std.string(__moontalk_lua_LuaNames.cls(c.superClass)); else 
-    _hx_1 = ""; end
+    if (foreign) then 
+    _hx_1 = "__p"; else 
+    _hx_1 = name; end
     return _hx_1
   end )();
-  self:line(Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(name)) .. Std.string(" = __mt.class(")) .. Std.string(__moontalk_lua_LuaNames.quote(c.qualifiedName))) .. Std.string(sup)) .. Std.string(")"));
+  self.target = c.decl.pos.line;
+  if (foreign) then 
+    self:line(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(name)) .. Std.string(" = __mt.extend(")) .. Std.string(__moontalk_lua_LuaNames.quote(c.qualifiedName))) .. Std.string(", ")) .. Std.string(base)) .. Std.string(") local __p = ")) .. Std.string(name)) .. Std.string(".prototype"));
+  else
+    self:line(Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(name)) .. Std.string(" = __mt.class(")) .. Std.string(__moontalk_lua_LuaNames.quote(c.qualifiedName))) .. Std.string(((function() 
+      local _hx_2
+      if (base ~= nil) then 
+      _hx_2 = Std.string(", ") .. Std.string(base); else 
+      _hx_2 = ""; end
+      return _hx_2
+    end )()))) .. Std.string(")"));
+  end;
   local hasFields = Lambda.exists(c.decl.members, function(m) 
     local _g = m.kind;
     if (_g[1] == 0) then 
@@ -4558,11 +4732,16 @@ __moontalk_lua_LuaGen.prototype.emitClass = function(self,c)
   end;
   if ((c.ctor == nil) and hasFields) then 
     self.staticCtx = false;
-    self:emitFunctionWith(name, "__init", true, _hx_tab_array({}, 0), true, function() 
-      if (c.superClass ~= nil) then 
-        _gthis:line(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaNames.cls(c.superClass))) .. Std.string(".__init(self, ...)"));
+    self:emitFunctionWith(name, init, true, _hx_tab_array({}, 0), true, function() 
+      if (foreign) then 
+        _gthis:line(initFields);
       end;
-      _gthis:line(initFields);
+      if (base ~= nil) then 
+        _gthis:line(Std.string(Std.string(Std.string(Std.string("") .. Std.string(base)) .. Std.string(".")) .. Std.string(init)) .. Std.string("(self, ...)"));
+      end;
+      if (not foreign) then 
+        _gthis:line(initFields);
+      end;
     end);
   end;
   local _g = 0;
@@ -4581,11 +4760,11 @@ __moontalk_lua_LuaGen.prototype.emitClass = function(self,c)
       self.staticCtx = isStatic;
       local ty = self.t:resolveType(v.type, self.ctx, v.pos);
       local value = (function() 
-        local _hx_2
+        local _hx_3
         if (v.init ~= nil) then 
-        _hx_2 = self:exprR(v.init).code; else 
-        _hx_2 = __moontalk_lua_LuaGen.defaultValue(ty); end
-        return _hx_2
+        _hx_3 = self:exprR(v.init).code; else 
+        _hx_3 = __moontalk_lua_LuaGen.defaultValue(ty); end
+        return _hx_3
       end )();
       if (value == nil) then 
         break;
@@ -4599,7 +4778,13 @@ __moontalk_lua_LuaGen.prototype.emitClass = function(self,c)
       local f = _hx_tab_array({[0]=_g[2]}, 1);
       self.staticCtx = f[0].modifiers:contains(__moontalk_Modifier.MStatic);
       self.t:resolveType(f[0].ret, self.ctx, f[0].pos);
-      self:emitFunctionWith(name, f[0].name, not self.staticCtx, f[0].params, false, (function(f) 
+      self:emitFunctionWith((function() 
+        local _hx_4
+        if (self.staticCtx) then 
+        _hx_4 = name; else 
+        _hx_4 = methods; end
+        return _hx_4
+      end )(), f[0].name, not self.staticCtx, f[0].params, false, (function(f) 
         do return function() 
           _gthis:statements(f[0].body);
         end end;
@@ -4609,13 +4794,16 @@ __moontalk_lua_LuaGen.prototype.emitClass = function(self,c)
       local params = _g[3];
       local body = _hx_tab_array({[0]=_g[4]}, 1);
       self.staticCtx = false;
-      local callSuper = _hx_tab_array({[0]=(c.superClass ~= nil) and not Lambda.exists(body[0], __moontalk_lua_LuaGen.stmtHasSuperCall)}, 1);
-      self:emitFunctionWith(name, "__init", true, params, false, (function(callSuper,body) 
+      local callSuper = _hx_tab_array({[0]=(base ~= nil) and not Lambda.exists(body[0], __moontalk_lua_LuaGen.stmtHasSuperCall)}, 1);
+      self:emitFunctionWith(name, init, true, params, false, (function(callSuper,body) 
         do return function() 
-          if (callSuper[0]) then 
-            _gthis:line(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaNames.cls(c.superClass))) .. Std.string(".__init(self)"));
+          if (hasFields and foreign) then 
+            _gthis:line(initFields);
           end;
-          if (hasFields) then 
+          if (callSuper[0]) then 
+            _gthis:line(Std.string(Std.string(Std.string(Std.string("") .. Std.string(base)) .. Std.string(".")) .. Std.string(init)) .. Std.string("(self)"));
+          end;
+          if (hasFields and not foreign) then 
             _gthis:line(initFields);
           end;
           _gthis:statements(body[0]);
@@ -5057,7 +5245,7 @@ __moontalk_lua_LuaGen.prototype.tryStatement = function(self,body,catches,fin)
         _hx_1 = nil; end
         return _hx_1
       end )();
-      catchAll = (ty == nil) or (ty == __moontalk_sema_Ty.TyAny);
+      catchAll = ((ty == nil) or (ty == __moontalk_sema_Ty.TyAny)) and (self.t.project:luaClassVar(c.type, self.ctx) == nil);
       local head = (function() 
         local _hx_2
         if (catchAll) then 
@@ -5259,8 +5447,15 @@ __moontalk_lua_LuaGen.prototype.assignStatement = function(self,op,target,value,
     _hx_1 = self:binop(String.prototype.substr(op, 0, #op - 1), _hx_o({__fields__={code=true,prec=true,ty=true},code=lv.code,prec=10,ty=lv.ty}), v); end
     return _hx_1
   end )();
+  local write = (function() 
+    local _hx_2
+    if (lv.write ~= nil) then 
+    _hx_2 = lv:write(rhs.code); else 
+    _hx_2 = Std.string(Std.string(Std.string("") .. Std.string(lv.code)) .. Std.string(" = ")) .. Std.string(rhs.code); end
+    return _hx_2
+  end )();
   if (lv.pre.length == 0) then 
-    self:line(Std.string(Std.string(Std.string("") .. Std.string(lv.code)) .. Std.string(" = ")) .. Std.string(rhs.code));
+    self:line(write);
   else
     self:line("do");
     self.indent = self.indent + 1;
@@ -5272,7 +5467,7 @@ __moontalk_lua_LuaGen.prototype.assignStatement = function(self,op,target,value,
       _g = _g + 1;
       self:line(p);
     end;
-    self:line(Std.string(Std.string(Std.string("") .. Std.string(lv.code)) .. Std.string(" = ")) .. Std.string(rhs.code));
+    self:line(write);
     self.indent = self.indent - 1;
     self:line("end");
   end;
@@ -5295,36 +5490,68 @@ __moontalk_lua_LuaGen.prototype.prepareTarget = function(self,target,useTemps)
   local _g = target.expr;
   local tmp = _g[1];
   if (tmp) == 1 then 
-    local name = _g[2];
-    local r = self:resolveIdent(name, target.pos);
-    local tmp;
-    if (r.sym ~= nil) then 
-      local _g = r.sym;
-      local tmp1;
-      if (_g == nil) then 
-        tmp1 = false;
-      else
-        if (_g[1] == 2) then 
-          local _g = _g[2];
-          tmp1 = true;
-        else
-          tmp1 = false;
-        end;
+    local _g = _g[2];
+    local name = _g;
+    if (((self:findLocal(name) == nil) and (self.cls ~= nil)) and __moontalk_lua_LuaGen.isProperty(self.cls:findMember(name))) then 
+      local m = self.cls:findMember(name);
+      local r = self:resolveIdent(name, target.pos);
+      local owner = (function() 
+        local _hx_1
+        if (m.isStatic) then 
+        _hx_1 = Std.string(__moontalk_lua_LuaNames.cls(m.owner)) .. Std.string("."); else 
+        _hx_1 = "self:"; end
+        return _hx_1
+      end )();
+      local write = function(v) 
+        do return Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(owner)) .. Std.string("set_")) .. Std.string(name)) .. Std.string("(")) .. Std.string(v)) .. Std.string(")") end;
       end;
-      tmp = not tmp1;
+      do return _hx_o({__fields__={code=true,ty=true,pre=true,write=true},code=r.code,ty=r.ty,pre=pre,write=function(_,...) return write(...) end}) end;
     else
-      tmp = false;
+      local name = _g;
+      local r = self:resolveIdent(name, target.pos);
+      local tmp;
+      if (r.sym ~= nil) then 
+        local _g = r.sym;
+        local tmp1;
+        if (_g == nil) then 
+          tmp1 = false;
+        else
+          if (_g[1] == 2) then 
+            local _g = _g[2];
+            tmp1 = true;
+          else
+            tmp1 = false;
+          end;
+        end;
+        tmp = not tmp1;
+      else
+        tmp = false;
+      end;
+      if (tmp) then 
+        self.t:error(Std.string(Std.string("Cannot assign to '") .. Std.string(name)) .. Std.string("'"), target.pos);
+      end;
+      do return _hx_o({__fields__={code=true,ty=true,pre=true},code=r.code,ty=r.ty,pre=pre}) end;
     end;
-    if (tmp) then 
-      self.t:error(Std.string(Std.string("Cannot assign to '") .. Std.string(name)) .. Std.string("'"), target.pos);
-    end;
-    do return _hx_o({__fields__={code=true,ty=true,pre=true},code=r.code,ty=r.ty,pre=pre}) end;
   elseif (tmp) == 4 then 
     local _g1 = _g[2];
     local _g = _g[3];
     local _g2 = _g1.pos;
     if (_g1.expr[1] == 3) then 
       local name = _g;
+      local sm = (function() 
+        local _hx_2
+        if ((self.cls ~= nil) and (self.cls.superClass ~= nil)) then 
+        _hx_2 = self.cls.superClass:findMember(name); else 
+        _hx_2 = nil; end
+        return _hx_2
+      end )();
+      if (__moontalk_lua_LuaGen.isProperty(sm)) then 
+        local owner = self:superOwner();
+        local write = function(v) 
+          do return Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(owner)) .. Std.string(".set_")) .. Std.string(name)) .. Std.string("(self, ")) .. Std.string(v)) .. Std.string(")") end;
+        end;
+        do return _hx_o({__fields__={code=true,ty=true,pre=true,write=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(owner)) .. Std.string(".get_")) .. Std.string(name)) .. Std.string("(self)"),ty=self:memberType(sm),pre=pre,write=function(_,...) return write(...) end}) end;
+      end;
       do return _hx_o({__fields__={code=true,ty=true,pre=true},code=Std.string("self") .. Std.string(__moontalk_lua_LuaNames.field(name)),ty=nil,pre=pre}) end;
     else
       local o = _g1;
@@ -5332,9 +5559,44 @@ __moontalk_lua_LuaGen.prototype.prepareTarget = function(self,target,useTemps)
       local oR = self:exprR(o);
       if (__moontalk_lua_LuaGen.isStaticSym(oR.sym)) then 
         local m = self:staticMember(oR, name, target.pos);
+        local _g = oR.sym;
+        if (_g ~= nil) then 
+          if (_g[1] == 1) then 
+            local c = _g[2];
+            if (__moontalk_lua_LuaGen.isProperty(c:findMember(name)) and c:findMember(name).isStatic) then 
+              local owner = __moontalk_lua_LuaNames.cls(c:findMember(name).owner);
+              local write = function(v) 
+                do return Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(owner)) .. Std.string(".set_")) .. Std.string(name)) .. Std.string("(")) .. Std.string(v)) .. Std.string(")") end;
+              end;
+              do return _hx_o({__fields__={code=true,ty=true,pre=true,write=true},code=m.code,ty=m.ty,pre=pre,write=function(_,...) return write(...) end}) end;
+            end;
+          end;
+        end;
         do return _hx_o({__fields__={code=true,ty=true,pre=true},code=m.code,ty=m.ty,pre=pre}) end;
       end;
+      if (self:isDynamicMember(oR, name)) then 
+        local h = hold(o, oR, false);
+        local q = __moontalk_lua_LuaNames.quote(name);
+        local sq = __moontalk_lua_LuaNames.quote(Std.string("set_") .. Std.string(name));
+        local write = function(v) 
+          do return Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("__mt.set(") .. Std.string(h)) .. Std.string(", ")) .. Std.string(q)) .. Std.string(", ")) .. Std.string(sq)) .. Std.string(", ")) .. Std.string(v)) .. Std.string(")") end;
+        end;
+        do return _hx_o({__fields__={code=true,ty=true,pre=true,write=true},code=Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("__mt.get(") .. Std.string(h)) .. Std.string(", ")) .. Std.string(q)) .. Std.string(", ")) .. Std.string(__moontalk_lua_LuaNames.quote(Std.string("get_") .. Std.string(name)))) .. Std.string(")"),ty=nil,pre=pre,write=function(_,...) return write(...) end}) end;
+      end;
       local ty = self:memberTypeOf(oR.ty, name, target.pos);
+      local _g = oR.ty;
+      if (_g ~= nil) then 
+        if (_g[1] == 7) then 
+          local c = _g[2];
+          if (__moontalk_lua_LuaGen.isProperty(c:findMember(name))) then 
+            local h = hold(o, oR, true);
+            local write = function(v) 
+              do return Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(h)) .. Std.string(":set_")) .. Std.string(name)) .. Std.string("(")) .. Std.string(v)) .. Std.string(")") end;
+            end;
+            do return _hx_o({__fields__={code=true,ty=true,pre=true,write=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(h)) .. Std.string(":get_")) .. Std.string(name)) .. Std.string("()"),ty=ty,pre=pre,write=function(_,...) return write(...) end}) end;
+          end;
+        end;
+      end;
       do return _hx_o({__fields__={code=true,ty=true,pre=true},code=Std.string(hold(o, oR, true)) .. Std.string(__moontalk_lua_LuaNames.field(name)),ty=ty,pre=pre}) end;
     end;
   elseif (tmp) == 5 then 
@@ -5404,6 +5666,9 @@ __moontalk_lua_LuaGen.prototype.exprR = function(self,e)
         _hx_3 = nil; end
         return _hx_3
       end )();
+      if (__moontalk_lua_LuaGen.isProperty(m)) then 
+        do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(self:superOwner())) .. Std.string(".get_")) .. Std.string(name)) .. Std.string("(self)"),prec=10,ty=self:memberType(m)}) end;
+      end;
       do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string("self") .. Std.string(__moontalk_lua_LuaNames.field(name)),prec=10,ty=(function() 
         local _hx_4
         if (m ~= nil) then 
@@ -5421,7 +5686,19 @@ __moontalk_lua_LuaGen.prototype.exprR = function(self,e)
       if (name == "length") then 
         do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string("__mt.len(") .. Std.string(oR.code)) .. Std.string(")"),prec=10,ty=__moontalk_sema_Ty.TyInt}) end;
       end;
+      if (self:isDynamicMember(oR, name)) then 
+        do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("__mt.get(") .. Std.string(oR.code)) .. Std.string(", ")) .. Std.string(__moontalk_lua_LuaNames.quote(name))) .. Std.string(", ")) .. Std.string(__moontalk_lua_LuaNames.quote(Std.string("get_") .. Std.string(name)))) .. Std.string(")"),prec=10,ty=nil}) end;
+      end;
       local ty = self:memberTypeOf(oR.ty, name, e.pos);
+      local _g = oR.ty;
+      if (_g ~= nil) then 
+        if (_g[1] == 7) then 
+          local c = _g[2];
+          if (__moontalk_lua_LuaGen.isProperty(c:findMember(name))) then 
+            do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaGen.prefix(oR))) .. Std.string(":get_")) .. Std.string(name)) .. Std.string("()"),prec=10,ty=ty}) end;
+          end;
+        end;
+      end;
       do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(__moontalk_lua_LuaGen.prefix(oR)) .. Std.string(__moontalk_lua_LuaNames.field(name)),prec=10,ty=ty}) end;
     end;
   elseif (tmp) == 5 then 
@@ -5438,33 +5715,42 @@ __moontalk_lua_LuaGen.prototype.exprR = function(self,e)
     local args = _g[3];
     do return self:call(callee, args, e.pos) end;
   elseif (tmp) == 7 then 
-    local type = _g[2];
-    local args = _g[3];
-    local ty = self.t:resolveType(type, self.ctx, e.pos);
-    local a = self:argList(args);
-    if (ty == nil) then 
-      if (ty ~= nil) then 
-        self.t:error(Std.string("Cannot use 'new' with ") .. Std.string(__moontalk_Printer.type(type)), e.pos);
-      end;
-      do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaGen.typeName(type))) .. Std.string(".new(")) .. Std.string(a)) .. Std.string(")"),prec=10,ty=nil}) end;
+    local _g1 = _g[2];
+    local _g = _g[3];
+    local type = _g1;
+    local args = _g;
+    if (self.t.project:luaClassVar(type, self.ctx) ~= nil) then 
+      local v = self.t.project:luaClassVar(type, self.ctx);
+      do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaNames.member(v.ctx.ns, v.decl.name))) .. Std.string(".new(")) .. Std.string(self:argList(args))) .. Std.string(")"),prec=10,ty=nil}) end;
     else
-      local tmp = ty[1];
-      if (tmp) == 0 then 
-        do return _hx_o({__fields__={code=true,prec=true,ty=true},code="\"\"",prec=9,ty=ty}) end;
-      elseif (tmp) == 5 then 
-        local _g = ty[2];
-        do return _hx_o({__fields__={code=true,prec=true,ty=true},code="__mt.Array.new()",prec=10,ty=ty}) end;
-      elseif (tmp) == 6 then 
-        local _g = ty[2];
-        local _g = ty[3];
-        do return _hx_o({__fields__={code=true,prec=true,ty=true},code="__mt.Dictionary.new()",prec=10,ty=ty}) end;
-      elseif (tmp) == 7 then 
-        local c = ty[2];
-        do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaNames.cls(c))) .. Std.string(".new(")) .. Std.string(a)) .. Std.string(")"),prec=10,ty=ty}) end;else
-      if (ty ~= nil) then 
-        self.t:error(Std.string("Cannot use 'new' with ") .. Std.string(__moontalk_Printer.type(type)), e.pos);
+      local type = _g1;
+      local args = _g;
+      local ty = self.t:resolveType(type, self.ctx, e.pos);
+      local a = self:argList(args);
+      if (ty == nil) then 
+        if (ty ~= nil) then 
+          self.t:error(Std.string("Cannot use 'new' with ") .. Std.string(__moontalk_Printer.type(type)), e.pos);
+        end;
+        do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaGen.typeName(type))) .. Std.string(".new(")) .. Std.string(a)) .. Std.string(")"),prec=10,ty=nil}) end;
+      else
+        local tmp = ty[1];
+        if (tmp) == 0 then 
+          do return _hx_o({__fields__={code=true,prec=true,ty=true},code="\"\"",prec=9,ty=ty}) end;
+        elseif (tmp) == 5 then 
+          local _g = ty[2];
+          do return _hx_o({__fields__={code=true,prec=true,ty=true},code="__mt.Array.new()",prec=10,ty=ty}) end;
+        elseif (tmp) == 6 then 
+          local _g = ty[2];
+          local _g = ty[3];
+          do return _hx_o({__fields__={code=true,prec=true,ty=true},code="__mt.Dictionary.new()",prec=10,ty=ty}) end;
+        elseif (tmp) == 7 then 
+          local c = ty[2];
+          do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaNames.cls(c))) .. Std.string(".new(")) .. Std.string(a)) .. Std.string(")"),prec=10,ty=ty}) end;else
+        if (ty ~= nil) then 
+          self.t:error(Std.string("Cannot use 'new' with ") .. Std.string(__moontalk_Printer.type(type)), e.pos);
+        end;
+        do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaGen.typeName(type))) .. Std.string(".new(")) .. Std.string(a)) .. Std.string(")"),prec=10,ty=nil}) end; end;
       end;
-      do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaGen.typeName(type))) .. Std.string(".new(")) .. Std.string(a)) .. Std.string(")"),prec=10,ty=nil}) end; end;
     end;
   elseif (tmp) == 8 then 
     local _g1 = _g[2];
@@ -5528,12 +5814,22 @@ __moontalk_lua_LuaGen.prototype.exprR = function(self,e)
         _g:push(Std.string(i) .. Std.string(" "));
       end;
       local pre = _g:join("");
+      if (lv.write ~= nil) then 
+        local code = (function() 
+          local _hx_7
+          if (postfix) then 
+          _hx_7 = Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("(function() ") .. Std.string(pre)) .. Std.string("local __old = ")) .. Std.string(lv.code)) .. Std.string(" ")) .. Std.string(lv:write(Std.string(Std.string("__old ") .. Std.string(sign)) .. Std.string(" 1")))) .. Std.string(" return __old end)()"); else 
+          _hx_7 = Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("(function() ") .. Std.string(pre)) .. Std.string("local __new = ")) .. Std.string(lv.code)) .. Std.string(" ")) .. Std.string(sign)) .. Std.string(" 1 ")) .. Std.string(lv:write("__new"))) .. Std.string(" return __new end)()"); end
+          return _hx_7
+        end )();
+        do return _hx_o({__fields__={code=true,prec=true,ty=true},code=code,prec=10,ty=lv.ty}) end;
+      end;
       local code = (function() 
-        local _hx_7
+        local _hx_8
         if (postfix) then 
-        _hx_7 = Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("(function() ") .. Std.string(pre)) .. Std.string("local __old = ")) .. Std.string(lv.code)) .. Std.string(" ")) .. Std.string(lv.code)) .. Std.string(" = __old ")) .. Std.string(sign)) .. Std.string(" 1 return __old end)()"); else 
-        _hx_7 = Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("(function() ") .. Std.string(pre)) .. Std.string(lv.code)) .. Std.string(" = ")) .. Std.string(lv.code)) .. Std.string(" ")) .. Std.string(sign)) .. Std.string(" 1 return ")) .. Std.string(lv.code)) .. Std.string(" end)()"); end
-        return _hx_7
+        _hx_8 = Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("(function() ") .. Std.string(pre)) .. Std.string("local __old = ")) .. Std.string(lv.code)) .. Std.string(" ")) .. Std.string(lv.code)) .. Std.string(" = __old ")) .. Std.string(sign)) .. Std.string(" 1 return __old end)()"); else 
+        _hx_8 = Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("(function() ") .. Std.string(pre)) .. Std.string(lv.code)) .. Std.string(" = ")) .. Std.string(lv.code)) .. Std.string(" ")) .. Std.string(sign)) .. Std.string(" 1 return ")) .. Std.string(lv.code)) .. Std.string(" end)()"); end
+        return _hx_8
       end )();
       do return _hx_o({__fields__={code=true,prec=true,ty=true},code=code,prec=10,ty=lv.ty}) end;else
     local op = _g1;
@@ -5551,11 +5847,11 @@ __moontalk_lua_LuaGen.prototype.exprR = function(self,e)
     local lv = self:prepareTarget(target, true);
     local v = self:exprR(value);
     local rhs = (function() 
-      local _hx_8
+      local _hx_9
       if (op == "=") then 
-      _hx_8 = v; else 
-      _hx_8 = self:binop(String.prototype.substr(op, 0, #op - 1), _hx_o({__fields__={code=true,prec=true,ty=true},code=lv.code,prec=10,ty=lv.ty}), v); end
-      return _hx_8
+      _hx_9 = v; else 
+      _hx_9 = self:binop(String.prototype.substr(op, 0, #op - 1), _hx_o({__fields__={code=true,prec=true,ty=true},code=lv.code,prec=10,ty=lv.ty}), v); end
+      return _hx_9
     end )();
     local _g = _hx_tab_array({}, 0);
     local _g1 = 0;
@@ -5567,6 +5863,9 @@ __moontalk_lua_LuaGen.prototype.exprR = function(self,e)
       _g:push(Std.string(i) .. Std.string(" "));
     end;
     local pre = _g:join("");
+    if (lv.write ~= nil) then 
+      do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("(function() ") .. Std.string(pre)) .. Std.string("local __v = ")) .. Std.string(rhs.code)) .. Std.string(" ")) .. Std.string(lv:write("__v"))) .. Std.string(" return __v end)()"),prec=10,ty=rhs.ty}) end;
+    end;
     do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("(function() ") .. Std.string(pre)) .. Std.string(lv.code)) .. Std.string(" = ")) .. Std.string(rhs.code)) .. Std.string(" return ")) .. Std.string(lv.code)) .. Std.string(" end)()"),prec=10,ty=rhs.ty}) end;
   elseif (tmp) == 11 then 
     local x = _g[2];
@@ -5581,11 +5880,11 @@ __moontalk_lua_LuaGen.prototype.exprR = function(self,e)
     local ar = self:exprR(a);
     local br = self:exprR(b);
     local ty = (function() 
-      local _hx_9
+      local _hx_10
       if (__moontalk_lua_LuaGen.sameType(ar.ty, br.ty)) then 
-      _hx_9 = ar.ty; else 
-      _hx_9 = nil; end
-      return _hx_9
+      _hx_10 = ar.ty; else 
+      _hx_10 = nil; end
+      return _hx_10
     end )();
     if (__moontalk_lua_LuaGen.alwaysTruthy(a)) then 
       do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaGen.wrap(c, 2))) .. Std.string(" and ")) .. Std.string(__moontalk_lua_LuaGen.wrap(ar, 3))) .. Std.string(" or ")) .. Std.string(__moontalk_lua_LuaGen.wrap(br, 2)),prec=1,ty=ty}) end;
@@ -5605,13 +5904,13 @@ __moontalk_lua_LuaGen.prototype.exprR = function(self,e)
     end;
     local rs = _g;
     local ty = __moontalk_sema_Ty.TyArray((function() 
-      local _hx_10
+      local _hx_11
       if ((rs.length > 0) and Lambda.foreach(rs, function(r) 
         do return __moontalk_lua_LuaGen.sameType(r.ty, rs[0].ty) end;
       end)) then 
-      _hx_10 = rs[0].ty; else 
-      _hx_10 = nil; end
-      return _hx_10
+      _hx_11 = rs[0].ty; else 
+      _hx_11 = nil; end
+      return _hx_11
     end )());
     if (rs.length == 0) then 
       do return _hx_o({__fields__={code=true,prec=true,ty=true},code="__mt.array({}, 0)",prec=10,ty=ty}) end;
@@ -5624,11 +5923,11 @@ __moontalk_lua_LuaGen.prototype.exprR = function(self,e)
       _g1 = _g1 + 1;
       local i = _g1 - 1;
       _g:push((function() 
-        local _hx_11
+        local _hx_12
         if (i == 0) then 
-        _hx_11 = Std.string("[0] = ") .. Std.string(rs[0].code); else 
-        _hx_11 = rs[i].code; end
-        return _hx_11
+        _hx_12 = Std.string("[0] = ") .. Std.string(rs[0].code); else 
+        _hx_12 = rs[i].code; end
+        return _hx_12
       end )());
     end;
     local items = _g;
@@ -5664,11 +5963,11 @@ __moontalk_lua_LuaGen.prototype.exprR = function(self,e)
         if (_g[1] == 2) then 
           local s = _g[2];
           key = (function() 
-            local _hx_12
+            local _hx_13
             if (__moontalk_sema_Paths.isIdentifier(s) and not __moontalk_lua_LuaNames.isKeyword(s)) then 
-            _hx_12 = s; else 
-            _hx_12 = Std.string(Std.string("[") .. Std.string(k.code)) .. Std.string("]"); end
-            return _hx_12
+            _hx_13 = s; else 
+            _hx_13 = Std.string(Std.string("[") .. Std.string(k.code)) .. Std.string("]"); end
+            return _hx_13
           end )();
         else
           key = Std.string(Std.string("[") .. Std.string(k.code)) .. Std.string("]");
@@ -5716,14 +6015,28 @@ __moontalk_lua_LuaGen.prototype.call = function(self,callee,args,pos)
     if ((self.cls == nil) or self.staticCtx) then 
       self.t:error("super(...) can only be called in a constructor", pos);
     end;
-    local owner = (function() 
+    local sup = (function() 
       local _hx_2
-      if ((self.cls ~= nil) and (self.cls.superClass ~= nil)) then 
-      _hx_2 = __moontalk_lua_LuaNames.cls(self.cls.superClass); else 
-      _hx_2 = "__mt.Object"; end
+      if (self.cls ~= nil) then 
+      _hx_2 = self:superExpr(self.cls); else 
+      _hx_2 = nil; end
       return _hx_2
     end )();
-    local tmp = Std.string(Std.string("") .. Std.string(owner)) .. Std.string(".__init(");
+    local owner = (function() 
+      local _hx_3
+      if (sup ~= nil) then 
+      _hx_3 = sup; else 
+      _hx_3 = "__mt.Object"; end
+      return _hx_3
+    end )();
+    local initName = (function() 
+      local _hx_4
+      if (self.cls ~= nil) then 
+      _hx_4 = __moontalk_lua_LuaGen.ctorName(self.cls); else 
+      _hx_4 = "__init"; end
+      return _hx_4
+    end )();
+    local tmp = Std.string(Std.string(Std.string(Std.string("") .. Std.string(owner)) .. Std.string(".")) .. Std.string(initName)) .. Std.string("(");
     local _g = _hx_tab_array({}, 0);
     local _g1 = 0;
     local _g2 = args;
@@ -5741,31 +6054,39 @@ __moontalk_lua_LuaGen.prototype.call = function(self,callee,args,pos)
     if (_g1.expr[1] == 3) then 
       local name = _g;
       local sup = (function() 
-        local _hx_3
+        local _hx_5
         if (self.cls ~= nil) then 
-        _hx_3 = self.cls.superClass; else 
-        _hx_3 = nil; end
-        return _hx_3
+        _hx_5 = self.cls.superClass; else 
+        _hx_5 = nil; end
+        return _hx_5
       end )();
       if ((self.cls == nil) or self.staticCtx) then 
         self.t:error("super.method(...) can only be used in instance methods", pos);
       end;
       local m = (function() 
-        local _hx_4
+        local _hx_6
         if (sup ~= nil) then 
-        _hx_4 = sup:findMember(name); else 
-        _hx_4 = nil; end
-        return _hx_4
+        _hx_6 = sup:findMember(name); else 
+        _hx_6 = nil; end
+        return _hx_6
       end )();
-      if (((sup ~= nil) and (m == nil)) and (name ~= "toString")) then 
+      if ((((sup ~= nil) and (m == nil)) and (name ~= "toString")) and not sup:hasForeignAncestor()) then 
         self.t:warn(Std.string(Std.string(Std.string(Std.string("Superclass ") .. Std.string(sup.name)) .. Std.string(" has no member '")) .. Std.string(name)) .. Std.string("'"), pos);
       end;
+      local supCode = (function() 
+        local _hx_7
+        if (self.cls ~= nil) then 
+        _hx_7 = self:superExpr(self.cls); else 
+        _hx_7 = nil; end
+        return _hx_7
+      end )();
       local owner = (function() 
-        local _hx_5
-        if (sup ~= nil) then 
-        _hx_5 = __moontalk_lua_LuaNames.cls(sup); else 
-        _hx_5 = "__mt.Object"; end
-        return _hx_5
+        local _hx_8
+        if (supCode == nil) then 
+        _hx_8 = "__mt.Object"; elseif (self.cls:hasForeignAncestor()) then 
+        _hx_8 = Std.string(Std.string("") .. Std.string(supCode)) .. Std.string(".prototype"); else 
+        _hx_8 = supCode; end
+        return _hx_8
       end )();
       local tmp = Std.string(Std.string(Std.string("") .. Std.string(owner)) .. Std.string(__moontalk_lua_LuaNames.field(name))) .. Std.string("(");
       local _g = _hx_tab_array({}, 0);
@@ -5778,11 +6099,11 @@ __moontalk_lua_LuaGen.prototype.call = function(self,callee,args,pos)
         _g:push(_gthis:exprR(i).code);
       end;
       do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(tmp) .. Std.string(_hx_tab_array({[0]="self"}, 1):concat(_g):join(", "))) .. Std.string(")"),prec=10,ty=(function() 
-        local _hx_6
+        local _hx_9
         if (m ~= nil) then 
-        _hx_6 = self:memberReturn(m); else 
-        _hx_6 = nil; end
-        return _hx_6
+        _hx_9 = self:memberReturn(m); else 
+        _hx_9 = nil; end
+        return _hx_9
       end )()}) end;
     else
       local o = _g1;
@@ -5802,6 +6123,15 @@ __moontalk_lua_LuaGen.prototype.call = function(self,callee,args,pos)
 end
 __moontalk_lua_LuaGen.prototype.methodCall = function(self,oR,name,args,pos) 
   local _gthis = self;
+  local _g = oR.sym;
+  if (_g ~= nil) then 
+    if (_g[1] == 2) then 
+      local v = _g[2];
+      if (__moontalk_sema_Project.isRequireVar(v.decl)) then 
+        do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaGen.prefix(oR))) .. Std.string(__moontalk_lua_LuaNames.field(name))) .. Std.string("(")) .. Std.string(self:argList(args))) .. Std.string(")"),prec=10,ty=nil}) end;
+      end;
+    end;
+  end;
   local ret = nil;
   local _g = oR.ty;
   if (_g == nil) then 
@@ -5973,6 +6303,28 @@ __moontalk_lua_LuaGen.prototype.concatOperand = function(self,r)
     do return Std.string(Std.string("__mt.str(") .. Std.string(r.code)) .. Std.string(")") end;
   end;
 end
+__moontalk_lua_LuaGen.prototype.findLocal = function(self,name) 
+  local i = self.scopes.length;
+  while (true) do _hx_do_first_1 = false;
+    
+    i = i - 1;
+    if (not ((i + 1) > 0)) then 
+      break;
+    end;
+    local ret = self.scopes[i].h[name];
+    local l = (function() 
+      local _hx_1
+      if (ret == __haxe_ds_StringMap.tnull) then 
+      _hx_1 = nil; else 
+      _hx_1 = ret; end
+      return _hx_1
+    end )();
+    if (l ~= nil) then 
+      do return l end;
+    end;
+  end;
+  do return nil end
+end
 __moontalk_lua_LuaGen.prototype.resolveIdent = function(self,name,pos) 
   local i = self.scopes.length;
   while (true) do _hx_do_first_1 = false;
@@ -5995,6 +6347,18 @@ __moontalk_lua_LuaGen.prototype.resolveIdent = function(self,name,pos)
   end;
   if (self.cls ~= nil) then 
     local m = self.cls:findMember(name);
+    if ((m ~= nil) and __moontalk_lua_LuaGen.isProperty(m)) then 
+      if (not m.isStatic and self.staticCtx) then 
+        self.t:error(Std.string(Std.string("Instance member '") .. Std.string(name)) .. Std.string("' cannot be used in a static context"), pos);
+      end;
+      do return _hx_o({__fields__={code=true,prec=true,ty=true},code=(function() 
+        local _hx_2
+        if (m.isStatic) then 
+        _hx_2 = Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaNames.cls(m.owner))) .. Std.string(".get_")) .. Std.string(name)) .. Std.string("()"); else 
+        _hx_2 = Std.string(Std.string("self:get_") .. Std.string(name)) .. Std.string("()"); end
+        return _hx_2
+      end )(),prec=10,ty=self:memberType(m)}) end;
+    end;
     if (m ~= nil) then 
       if (m.isStatic) then 
         do return _hx_o({__fields__={code=true,prec=true,ty=true,ret=true},code=Std.string(__moontalk_lua_LuaNames.cls(m.owner)) .. Std.string(__moontalk_lua_LuaNames.field(name)),prec=10,ty=self:memberType(m),ret=self:memberReturn(m)}) end;
@@ -6022,11 +6386,11 @@ __moontalk_lua_LuaGen.prototype.resolveIdent = function(self,name,pos)
   end;
   self.t:warn(Std.string(Std.string("Unknown identifier '") .. Std.string(name)) .. Std.string("'"), pos);
   do return _hx_o({__fields__={code=true,prec=true,ty=true},code=(function() 
-    local _hx_2
+    local _hx_3
     if (__moontalk_lua_LuaNames.isKeyword(name)) then 
-    _hx_2 = Std.string(Std.string("_G[\"") .. Std.string(name)) .. Std.string("\"]"); else 
-    _hx_2 = name; end
-    return _hx_2
+    _hx_3 = Std.string(Std.string("_G[\"") .. Std.string(name)) .. Std.string("\"]"); else 
+    _hx_3 = name; end
+    return _hx_3
   end )(),prec=10,ty=nil}) end
 end
 __moontalk_lua_LuaGen.prototype.symR = function(self,sym) 
@@ -6078,7 +6442,11 @@ __moontalk_lua_LuaGen.prototype.staticMember = function(self,owner,name,pos)
         if (not m.isStatic) then 
           self.t:warn(Std.string(Std.string(Std.string(Std.string("'") .. Std.string(name)) .. Std.string("' is an instance member of ")) .. Std.string(c.name)) .. Std.string(", not a static one"), pos);
         else
-          do return _hx_o({__fields__={code=true,prec=true,ty=true,ret=true},code=Std.string(__moontalk_lua_LuaNames.cls(m.owner)) .. Std.string(__moontalk_lua_LuaNames.field(name)),prec=10,ty=self:memberType(m),ret=self:memberReturn(m)}) end;
+          if (__moontalk_lua_LuaGen.isProperty(m)) then 
+            do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(__moontalk_lua_LuaNames.cls(m.owner))) .. Std.string(".get_")) .. Std.string(name)) .. Std.string("()"),prec=10,ty=self:memberType(m)}) end;
+          else
+            do return _hx_o({__fields__={code=true,prec=true,ty=true,ret=true},code=Std.string(__moontalk_lua_LuaNames.cls(m.owner)) .. Std.string(__moontalk_lua_LuaNames.field(name)),prec=10,ty=self:memberType(m),ret=self:memberReturn(m)}) end;
+          end;
         end;
       end;
       do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(__moontalk_lua_LuaNames.cls(c)) .. Std.string(__moontalk_lua_LuaNames.field(name)),prec=10,ty=nil}) end;else
@@ -6110,7 +6478,19 @@ __moontalk_lua_LuaGen.prototype.memberType = function(self,m)
     do return self:varType(v, m.owner.ctx) end;
   elseif (tmp) == 1 then 
     local _g = _g[2];
-    do return nil end; end;
+    do return nil end;
+  elseif (tmp) == 2 then 
+    local g = _g[2];
+    local s = _g[3];
+    if (g ~= nil) then 
+      do return self.t:resolveType(g.ret, m.owner.ctx) end;
+    else
+      if ((s ~= nil) and (s.params.length == 1)) then 
+        do return self.t:resolveType(s.params[0].type, m.owner.ctx) end;
+      else
+        do return nil end;
+      end;
+    end; end;
 end
 __moontalk_lua_LuaGen.prototype.memberReturn = function(self,m) 
   local _g = m.kind;
@@ -6120,7 +6500,55 @@ __moontalk_lua_LuaGen.prototype.memberReturn = function(self,m)
     do return nil end;
   elseif (tmp) == 1 then 
     local f = _g[2];
-    do return self.t:resolveType(f.ret, m.owner.ctx) end; end;
+    do return self.t:resolveType(f.ret, m.owner.ctx) end;
+  elseif (tmp) == 2 then 
+    local _g1 = _g[2];
+    local _g = _g[3];
+    do return nil end; end;
+end
+__moontalk_lua_LuaGen.prototype.isDynamicMember = function(self,oR,name) 
+  local _g = oR.sym;
+  if (_g ~= nil) then 
+    if (_g[1] == 2) then 
+      local v = _g[2];
+      if (__moontalk_sema_Project.isRequireVar(v.decl)) then 
+        do return true end;
+      end;
+    end;
+  end;
+  local _g = oR.ty;
+  if (_g == nil) then 
+    do return true end;
+  else
+    local tmp = _g[1];
+    if (tmp) == 7 then 
+      local c = _g[2];
+      if ((c:findMember(name) == nil) and c:hasForeignAncestor()) then 
+        do return name ~= "toString" end;
+      else
+        do return false end;
+      end;
+    elseif (tmp) == 8 then 
+      do return true end;else
+    do return false end; end;
+  end;
+end
+__moontalk_lua_LuaGen.prototype.superOwner = function(self) 
+  local sup = (function() 
+    local _hx_1
+    if (self.cls ~= nil) then 
+    _hx_1 = self:superExpr(self.cls); else 
+    _hx_1 = nil; end
+    return _hx_1
+  end )();
+  if (sup == nil) then 
+    do return "__mt.Object" end;
+  end;
+  if (self.cls:hasForeignAncestor()) then 
+    do return Std.string(Std.string("") .. Std.string(sup)) .. Std.string(".prototype") end;
+  else
+    do return sup end;
+  end;
 end
 __moontalk_lua_LuaGen.prototype.varType = function(self,v,declCtx) 
   if (v.type ~= nil) then 
@@ -6186,6 +6614,10 @@ __moontalk_lua_LuaGen.prototype.varType = function(self,v,declCtx)
   do return nil end; end;
 end
 __moontalk_lua_LuaGen.prototype.typeRef = function(self,type,pos) 
+  local luaClass = self.t.project:luaClassVar(type, self.ctx);
+  if (luaClass ~= nil) then 
+    do return __moontalk_lua_LuaNames.member(luaClass.ctx.ns, luaClass.decl.name) end;
+  end;
   local _g = self.t:resolveType(type, self.ctx, pos);
   if (_g == nil) then 
     if (type[1] == 0) then 
@@ -6344,7 +6776,9 @@ __moontalk_lua_LuaNames.builtin = function(name)
   if (name1) == "Long" then 
     do return "__mt.Int" end;
   elseif (name1) == "Double" or (name1) == "Number" then 
-    do return "__mt.Float" end;else
+    do return "__mt.Float" end;
+  elseif (name1) == "require" then 
+    do return "require" end;else
   do return Std.string("__mt.") .. Std.string(name) end; end;
 end
 __moontalk_lua_LuaNames.isNamePath = function(s) 
@@ -6543,6 +6977,391 @@ end
 
 __moontalk_lua_LuaTranspiler.prototype.__class__ =  __moontalk_lua_LuaTranspiler
 
+__moontalk_sema_CompletionList.new = function() 
+  local self = _hx_new(__moontalk_sema_CompletionList.prototype)
+  __moontalk_sema_CompletionList.super(self)
+  return self
+end
+__moontalk_sema_CompletionList.super = function(self) 
+  self.seen = __haxe_ds_StringMap.new();
+  self.items = _hx_tab_array({}, 0);
+end
+__moontalk_sema_CompletionList.__name__ = true
+__moontalk_sema_CompletionList.prototype = _hx_e();
+__moontalk_sema_CompletionList.prototype.add = function(self,label,kind,detail) 
+  self:push(_hx_o({__fields__={label=true,kind=true,detail=true},label=label,kind=kind,detail=detail}));
+end
+__moontalk_sema_CompletionList.prototype.push = function(self,item) 
+  if ((item.label == "__mt_complete__") or (self.seen.h[item.label] ~= nil)) then 
+    do return end;
+  end;
+  local _this = self.seen;
+  _this.h[item.label] = true;
+  self.items:push(item);
+end
+
+__moontalk_sema_CompletionList.prototype.__class__ =  __moontalk_sema_CompletionList
+
+__moontalk_sema_Completion.new = {}
+__moontalk_sema_Completion.__name__ = true
+__moontalk_sema_Completion.check = function(source,path,rootDir,read) 
+  local project = __moontalk_sema_Completion.withSource(source, path, read, function() 
+    local p = __moontalk_sema_Project.new((function() 
+      local _hx_1
+      if (rootDir ~= nil) then 
+      _hx_1 = rootDir; else 
+      _hx_1 = __moontalk_sema_Paths.directory(path); end
+      return _hx_1
+    end )());
+    p:addFile(path);
+    __moontalk_sema_TypeChecker.new(p):check();
+    do return p end;
+  end);
+  do return project.report end;
+end
+__moontalk_sema_Completion.complete = function(source,path,offset,rootDir,read,foreignMembers) 
+  if (offset < 0) then 
+    offset = 0;
+  end;
+  if (offset > #source) then 
+    offset = #source;
+  end;
+  if (__moontalk_sema_Completion.inStringOrComment(source, offset)) then 
+    do return _hx_tab_array({}, 0) end;
+  end;
+  local start = offset;
+  while (true) do _hx_do_first_1 = false;
+    
+    local tmp;
+    if (start > 0) then 
+      local c = _G.string.byte(source, (start - 1) + 1);
+      tmp = (c ~= nil) and (((((c >= 97) and (c <= 122)) or ((c >= 65) and (c <= 90))) or ((c >= 48) and (c <= 57))) or (c == 95));
+    else
+      tmp = false;
+    end;
+    if (not tmp) then 
+      break;
+    end;
+    start = start - 1;
+  end;
+  local _end = offset;
+  while (true) do _hx_do_first_1 = false;
+    
+    local tmp;
+    if (_end < #source) then 
+      local c = _G.string.byte(source, _end + 1);
+      tmp = (c ~= nil) and (((((c >= 97) and (c <= 122)) or ((c >= 65) and (c <= 90))) or ((c >= 48) and (c <= 57))) or (c == 95));
+    else
+      tmp = false;
+    end;
+    if (not tmp) then 
+      break;
+    end;
+    _end = _end + 1;
+  end;
+  local tmp;
+  if (start < offset) then 
+    local c = _G.string.byte(source, start + 1);
+    tmp = ((c ~= nil) and (c >= 48)) and (c <= 57);
+  else
+    tmp = false;
+  end;
+  if (tmp) then 
+    do return _hx_tab_array({}, 0) end;
+  end;
+  local before = __moontalk_sema_Completion.previousToken(source, start);
+  local typeContext = (((((before == ":") or (before == "<")) or (before == "new")) or (before == "extends")) or (before == "is")) or (before == "catch");
+  if (((before == ".") and (start > 0)) and __moontalk_sema_Completion.isDigitBeforeDot(source, start)) then 
+    do return _hx_tab_array({}, 0) end;
+  end;
+  local _g = 0;
+  local _g1 = _hx_tab_array({[0]="", ";", ");", "));", ")));", "];", "]);", "}"}, 8);
+  while (_g < _g1.length) do _hx_do_first_1 = false;
+    
+    local ending = _hx_tab_array({[0]=_g1[_g]}, 1);
+    _g = _g + 1;
+    local text = Std.string(Std.string(Std.string(String.prototype.substring(source, 0, start)) .. Std.string("__mt_complete__")) .. Std.string(ending[0])) .. Std.string(String.prototype.substring(source, _end));
+    local found = _hx_tab_array({[0]=nil}, 1);
+    __moontalk_sema_Completion.withSource(text, path, read, (function(found,ending) 
+      do return function() 
+        local p = __moontalk_sema_Project.new((function() 
+          local _hx_1
+          if (rootDir ~= nil) then 
+          _hx_1 = rootDir; else 
+          _hx_1 = __moontalk_sema_Paths.directory(path); end
+          return _hx_1
+        end )());
+        p:addFile(path);
+        local checker = __moontalk_sema_TypeChecker.new(p);
+        checker.onCompletion = (function(found) 
+          do return function(items) 
+            if (found[0] == nil) then 
+              found[0] = items;
+            end;
+          end end;
+        end)(found);
+        checker.foreignMembers = foreignMembers;
+        checker:check();
+        if ((found[0] == nil) and (typeContext or (ending[0] == "}"))) then 
+          local file = (function() 
+            local _hx_2
+            if (p.files.length > 0) then 
+            _hx_2 = p.files[0]; else 
+            _hx_2 = nil; end
+            return _hx_2
+          end )();
+          if (file ~= nil) then 
+            local all = checker:globalCompletions(_hx_o({__fields__={file=true,ns=true},file=file,ns=p.rootNs}));
+            local found = found;
+            local tmp;
+            if (typeContext) then 
+              local _g = _hx_tab_array({}, 0);
+              local _g1 = 0;
+              local _g2 = all;
+              while (_g1 < _g2.length) do _hx_do_first_2 = false;
+                
+                local i = _g2[_g1];
+                _g1 = _g1 + 1;
+                if ((((i.kind == "class") or (i.kind == "namespace")) or (i.kind == "type")) or ((i.kind == "variable") and (before ~= ":"))) then 
+                  _g:push(i);
+                end;
+              end;
+              tmp = _g:concat((function() 
+                local _hx_3
+                if ((before == ":") or (before == "<")) then 
+                _hx_3 = _hx_tab_array({[0]=_hx_o({__fields__={label=true,kind=true,detail=true},label="Any",kind="type",detail=""})}, 1); else 
+                _hx_3 = _hx_tab_array({}, 0); end
+                return _hx_3
+              end )());
+            else
+              tmp = all;
+            end;
+            found[0] = tmp;
+          end;
+        end;
+        do return p end;
+      end end;
+    end)(found, ending));
+    if (found[0] ~= nil) then 
+      do return found[0] end;
+    end;
+  end;
+  do return _hx_tab_array({}, 0) end;
+end
+__moontalk_sema_Completion.withSource = function(source,path,read,fn) 
+  local target = __moontalk_sema_Paths.normalize(path);
+  local previous = __moontalk_sema_FileIO.reader;
+  local fallback = (function() 
+    local _hx_1
+    if (read ~= nil) then 
+    _hx_1 = read; else 
+    _hx_1 = previous; end
+    return _hx_1
+  end )();
+  __moontalk_sema_FileIO.reader = function(p) 
+    if (__moontalk_sema_Paths.normalize(p) == target) then 
+      do return source end;
+    else
+      if (fallback ~= nil) then 
+        do return fallback(p) end;
+      else
+        do return __moontalk_sema_Completion.readDefault(p) end;
+      end;
+    end;
+  end;
+  local _hx_status, _hx_result = pcall(function() 
+  
+      local result = fn();
+      __moontalk_sema_FileIO.reader = previous;
+      do return result end;
+    return _hx_pcall_default
+  end)
+  if not _hx_status and _hx_result == "_hx_pcall_break" then
+  elseif not _hx_status then 
+    local _g = _hx_result;
+    local e = __haxe_Exception.caught(_g):unwrap();
+    __moontalk_sema_FileIO.reader = previous;
+    _G.error(__haxe_Exception.thrown(e),0);
+  elseif _hx_result ~= _hx_pcall_default then
+    return _hx_result
+  end;
+end
+__moontalk_sema_Completion.readDefault = function(path) 
+  local saved = __moontalk_sema_FileIO.reader;
+  __moontalk_sema_FileIO.reader = nil;
+  local s = __moontalk_sema_FileIO.read(path);
+  __moontalk_sema_FileIO.reader = saved;
+  do return s end;
+end
+__moontalk_sema_Completion.previousToken = function(src,pos) 
+  local i = pos;
+  while (true) do _hx_do_first_1 = false;
+    
+    local tmp;
+    if (i > 0) then 
+      local c = _G.string.byte(src, (i - 1) + 1);
+      tmp = (((c == 32) or (c == 9)) or (c == 10)) or (c == 13);
+    else
+      tmp = false;
+    end;
+    if (not tmp) then 
+      break;
+    end;
+    i = i - 1;
+  end;
+  if (i == 0) then 
+    do return "" end;
+  end;
+  local c = _G.string.byte(src, (i - 1) + 1);
+  if (not ((c ~= nil) and (((((c >= 97) and (c <= 122)) or ((c >= 65) and (c <= 90))) or ((c >= 48) and (c <= 57))) or (c == 95)))) then 
+    do return _G.string.char(c) end;
+  end;
+  local j = i;
+  while (true) do _hx_do_first_1 = false;
+    
+    local tmp;
+    if (j > 0) then 
+      local c = _G.string.byte(src, (j - 1) + 1);
+      tmp = (c ~= nil) and (((((c >= 97) and (c <= 122)) or ((c >= 65) and (c <= 90))) or ((c >= 48) and (c <= 57))) or (c == 95));
+    else
+      tmp = false;
+    end;
+    if (not tmp) then 
+      break;
+    end;
+    j = j - 1;
+  end;
+  do return String.prototype.substring(src, j, i) end;
+end
+__moontalk_sema_Completion.isDigitBeforeDot = function(src,start) 
+  local i = start;
+  while (true) do _hx_do_first_1 = false;
+    
+    local tmp;
+    if (i > 0) then 
+      local c = _G.string.byte(src, (i - 1) + 1);
+      tmp = (((c == 32) or (c == 9)) or (c == 10)) or (c == 13);
+    else
+      tmp = false;
+    end;
+    if (not tmp) then 
+      break;
+    end;
+    i = i - 1;
+  end;
+  local j = i - 1;
+  local k = j;
+  while (true) do _hx_do_first_1 = false;
+    
+    local tmp;
+    if (k > 0) then 
+      local c = _G.string.byte(src, (k - 1) + 1);
+      tmp = (c ~= nil) and (((((c >= 97) and (c <= 122)) or ((c >= 65) and (c <= 90))) or ((c >= 48) and (c <= 57))) or (c == 95));
+    else
+      tmp = false;
+    end;
+    if (not tmp) then 
+      break;
+    end;
+    k = k - 1;
+  end;
+  if (k < j) then 
+    local c = _G.string.byte(src, k + 1);
+    if ((c ~= nil) and (c >= 48)) then 
+      do return c <= 57 end;
+    else
+      do return false end;
+    end;
+  else
+    do return false end;
+  end;
+end
+__moontalk_sema_Completion.inStringOrComment = function(src,offset) 
+  local i = 0;
+  local _hx_continue_1 = false;
+  while (i < offset) do _hx_do_first_1 = false;
+    repeat 
+    local c = _G.string.byte(src, i + 1);
+    if ((c == 47) and (_G.string.byte(src, (i + 1) + 1) == 47)) then 
+      while ((i < #src) and (_G.string.byte(src, i + 1) ~= 10)) do _hx_do_first_2 = false;
+        
+        if (i >= offset) then 
+          do return true end;
+        end;
+        i = i + 1;
+      end;
+      if (i >= offset) then 
+        do return true end;
+      end;
+    else
+      if ((c == 47) and (_G.string.byte(src, (i + 1) + 1) == 42)) then 
+        i = i + 2;
+        while ((i < #src) and not ((_G.string.byte(src, i + 1) == 42) and (_G.string.byte(src, (i + 1) + 1) == 47))) do _hx_do_first_2 = false;
+          
+          if (i >= offset) then 
+            do return true end;
+          end;
+          i = i + 1;
+        end;
+        if (i >= offset) then 
+          do return true end;
+        end;
+        i = i + 2;
+        break;
+      else
+        if ((c == 34) or (c == 39)) then 
+          i = i + 1;
+          while (((i < #src) and (_G.string.byte(src, i + 1) ~= c)) and (_G.string.byte(src, i + 1) ~= 10)) do _hx_do_first_2 = false;
+            
+            if (i >= offset) then 
+              do return true end;
+            end;
+            if (_G.string.byte(src, i + 1) == 92) then 
+              i = i + 1;
+            end;
+            i = i + 1;
+          end;
+          if (i >= offset) then 
+            do return true end;
+          end;
+        end;
+      end;
+    end;
+    i = i + 1;until true
+    if _hx_continue_1 then 
+    _hx_continue_1 = false;
+    break;
+    end;
+    
+  end;
+  do return false end;
+end
+__moontalk_sema_Completion.isIdentChar = function(c) 
+  if (c ~= nil) then 
+    if (not ((((c >= 97) and (c <= 122)) or ((c >= 65) and (c <= 90))) or ((c >= 48) and (c <= 57)))) then 
+      do return c == 95 end;
+    else
+      do return true end;
+    end;
+  else
+    do return false end;
+  end;
+end
+__moontalk_sema_Completion.isDigit = function(c) 
+  if ((c ~= nil) and (c >= 48)) then 
+    do return c <= 57 end;
+  else
+    do return false end;
+  end;
+end
+__moontalk_sema_Completion.isSpace = function(c) 
+  if (not (((c == 32) or (c == 9)) or (c == 10))) then 
+    do return c == 13 end;
+  else
+    do return true end;
+  end;
+end
+
 __moontalk_sema_FileIO.new = {}
 __moontalk_sema_FileIO.__name__ = true
 __moontalk_sema_FileIO.read = function(path) 
@@ -6561,7 +7380,7 @@ end
 __moontalk_sema_Paths.new = {}
 __moontalk_sema_Paths.__name__ = true
 __moontalk_sema_Paths.isAbsolute = function(p) 
-  if (not (StringTools.startsWith(p, "/") or StringTools.startsWith(p, "\\"))) then 
+  if (not (((__moontalk_sema_Paths.scheme(p) ~= nil) or StringTools.startsWith(p, "/")) or StringTools.startsWith(p, "\\"))) then 
     if (#p > 1) then 
       do return _G.string.sub(p, 2, 2) == ":" end;
     else
@@ -6571,7 +7390,31 @@ __moontalk_sema_Paths.isAbsolute = function(p)
     do return true end;
   end;
 end
+__moontalk_sema_Paths.scheme = function(p) 
+  local i = String.prototype.indexOf(p, "://");
+  if (i <= 0) then 
+    do return nil end;
+  end;
+  local _g = 0;
+  local _g1 = i;
+  while (_g < _g1) do _hx_do_first_1 = false;
+    
+    _g = _g + 1;
+    local j = _g - 1;
+    local c = _G.string.byte(p, j + 1);
+    local ok = (((c >= 97) and (c <= 122)) or ((c >= 65) and (c <= 90))) or ((j > 0) and (((((c >= 48) and (c <= 57)) or (c == 43)) or (c == 45)) or (c == 46)));
+    if (not ok) then 
+      do return nil end;
+    end;
+  end;
+  do return String.prototype.substr(p, 0, i + 3) end;
+end
 __moontalk_sema_Paths.normalize = function(p) 
+  local url = __moontalk_sema_Paths.scheme(p);
+  if (url ~= nil) then 
+    local rest = __moontalk_sema_Paths.normalize(Std.string("/") .. Std.string(String.prototype.substr(p, #url)));
+    do return Std.string(url) .. Std.string(String.prototype.substr(rest, 1)) end;
+  end;
   p = StringTools.replace(p, "\\", "/");
   local rooted = StringTools.startsWith(p, "/");
   local out = _hx_tab_array({}, 0);
@@ -6618,6 +7461,16 @@ __moontalk_sema_Paths.join = function(dir,rel)
   do return __moontalk_sema_Paths.normalize(Std.string(Std.string(dir) .. Std.string("/")) .. Std.string(rel)) end;
 end
 __moontalk_sema_Paths.directory = function(p) 
+  local url = __moontalk_sema_Paths.scheme(p);
+  if (url ~= nil) then 
+    local rest = String.prototype.substr(p, #url);
+    local i = String.prototype.lastIndexOf(rest, "/");
+    if (i < 0) then 
+      do return url end;
+    else
+      do return Std.string(url) .. Std.string(String.prototype.substr(rest, 0, i)) end;
+    end;
+  end;
   p = StringTools.replace(p, "\\", "/");
   local i = String.prototype.lastIndexOf(p, "/");
   if (i < 0) then 
@@ -6668,6 +7521,7 @@ __moontalk_sema_Sym.SymClass = function(c) local _x = _hx_tab_array({[0]="SymCla
 __moontalk_sema_Sym.SymVar = function(v) local _x = _hx_tab_array({[0]="SymVar",2,v,__enum__=__moontalk_sema_Sym}, 3); return _x; end 
 __moontalk_sema_Sym.SymFunc = function(f) local _x = _hx_tab_array({[0]="SymFunc",3,f,__enum__=__moontalk_sema_Sym}, 3); return _x; end 
 __moontalk_sema_Sym.SymBuiltin = function(name,ret) local _x = _hx_tab_array({[0]="SymBuiltin",4,name,ret,__enum__=__moontalk_sema_Sym}, 4); return _x; end 
+__moontalk_sema_Sym.__empty_constructs__ = _hx_tab_array({}, 0)
 _hxClasses["moontalk.sema.Ty"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="TyString","TyInt","TyFloat","TyBool","TyVoid","TyArray","TyDict","TyClass","TyAny","TyNull","TyFun"},11)}
 __moontalk_sema_Ty = _hxClasses["moontalk.sema.Ty"];
 __moontalk_sema_Ty.TyString = _hx_tab_array({[0]="TyString",0,__enum__ = __moontalk_sema_Ty},2)
@@ -6688,6 +7542,7 @@ __moontalk_sema_Ty.TyAny = _hx_tab_array({[0]="TyAny",8,__enum__ = __moontalk_se
 __moontalk_sema_Ty.TyNull = _hx_tab_array({[0]="TyNull",9,__enum__ = __moontalk_sema_Ty},2)
 
 __moontalk_sema_Ty.TyFun = function(params,minArgs,ret,variadic) local _x = _hx_tab_array({[0]="TyFun",10,params,minArgs,ret,variadic,__enum__=__moontalk_sema_Ty}, 6); return _x; end 
+__moontalk_sema_Ty.__empty_constructs__ = _hx_tab_array({[0] = __moontalk_sema_Ty.TyString,__moontalk_sema_Ty.TyInt,__moontalk_sema_Ty.TyFloat,__moontalk_sema_Ty.TyBool,__moontalk_sema_Ty.TyVoid,__moontalk_sema_Ty.TyAny,__moontalk_sema_Ty.TyNull}, 7)
 
 __moontalk_sema_Project.new = function(rootDir) 
   local self = _hx_new(__moontalk_sema_Project.prototype)
@@ -6973,6 +7828,47 @@ __moontalk_sema_Project.directives = function(body)
   end;
   do return out end;
 end
+__moontalk_sema_Project.isRequireVar = function(v) 
+  if (v.init ~= nil) then 
+    local _g = v.init.expr;
+    if (_g[1] == 6) then 
+      local _g1 = _g[2];
+      local _g = _g[3];
+      local _g2 = _g1.expr;
+      local _g1 = _g1.pos;
+      if (_g2[1] == 1) then 
+        if (_g2[2] == "require") then 
+          if (_g.length == 1) then 
+            local _g = _g[0];
+            local _g1 = _g.expr;
+            local _g = _g.pos;
+            if (_g1[1] == 0) then 
+              local _g = _g1[2];
+              if (_g[1] == 2) then 
+                local _g = _g[2];
+                do return true end;
+              else
+                do return false end;
+              end;
+            else
+              do return false end;
+            end;
+          else
+            do return false end;
+          end;
+        else
+          do return false end;
+        end;
+      else
+        do return false end;
+      end;
+    else
+      do return false end;
+    end;
+  else
+    do return false end;
+  end;
+end
 __moontalk_sema_Project.memberOf = function(sym,name) 
   if (sym[1] == 0) then 
     local ns = sym[2];
@@ -7154,8 +8050,20 @@ __moontalk_sema_Project.prototype.moduleNameFor = function(self,full)
       rel = __moontalk_sema_Paths.withoutDirectory(rel);
     end;
   else
-    if (StringTools.startsWith(_G.string.lower(rel), _G.string.lower(Std.string(root) .. Std.string("/")))) then 
-      rel = String.prototype.substr(rel, #root + 1);
+    if (StringTools.startsWith(_G.string.lower(rel), _G.string.lower((function() 
+      local _hx_2
+      if (StringTools.endsWith(root, "/")) then 
+      _hx_2 = root; else 
+      _hx_2 = Std.string(root) .. Std.string("/"); end
+      return _hx_2
+    end )()))) then 
+      rel = String.prototype.substr(rel, (function() 
+        local _hx_3
+        if (StringTools.endsWith(root, "/")) then 
+        _hx_3 = #root; else 
+        _hx_3 = #root + 1; end
+        return _hx_3
+      end )());
     else
       rel = __moontalk_sema_Paths.withoutDirectory(rel);
     end;
@@ -7339,6 +8247,9 @@ __moontalk_sema_Project.prototype.collect = function(self,s,ns,file)
       elseif (tmp) == 1 then 
         local f = _g[2];
         self:addMember(c, f.name, f.modifiers:contains(__moontalk_Modifier.MStatic), __moontalk_sema_MemberKind.MMethod(f), m.pos);
+        if (f.property ~= nil) then 
+          self:addProperty(c, f, m.pos);
+        end;
       elseif (tmp) == 2 then 
         local _g1 = _g[2];
         local params = _g[3];
@@ -7357,6 +8268,7 @@ end
 __moontalk_sema_Project.prototype.addMember = function(self,c,name,isStatic,kind,pos) 
   if (c.members.h[name] ~= nil) then 
     self.report:error(Std.string(Std.string(Std.string("Duplicate member '") .. Std.string(name)) .. Std.string("' in class ")) .. Std.string(c.name), pos);
+    do return end;
   end;
   local _this = c.members;
   local value = _hx_o({__fields__={name=true,isStatic=true,kind=true,owner=true},name=name,isStatic=isStatic,kind=kind,owner=c});
@@ -7364,6 +8276,61 @@ __moontalk_sema_Project.prototype.addMember = function(self,c,name,isStatic,kind
     _this.h[name] = __haxe_ds_StringMap.tnull;
   else
     _this.h[name] = value;
+  end;
+end
+__moontalk_sema_Project.prototype.addProperty = function(self,c,f,pos) 
+  local name = f.property;
+  local isGetter = StringTools.startsWith(f.name, "get_");
+  local isStatic = f.modifiers:contains(__moontalk_Modifier.MStatic);
+  local ret = c.members.h[name];
+  local existing = (function() 
+    local _hx_1
+    if (ret == __haxe_ds_StringMap.tnull) then 
+    _hx_1 = nil; else 
+    _hx_1 = ret; end
+    return _hx_1
+  end )();
+  if (existing == nil) then 
+    local value = _hx_o({__fields__={name=true,isStatic=true,kind=true,owner=true},name=name,isStatic=isStatic,kind=(function() 
+      local _hx_2
+      if (isGetter) then 
+      _hx_2 = __moontalk_sema_MemberKind.MProperty(f, nil); else 
+      _hx_2 = __moontalk_sema_MemberKind.MProperty(nil, f); end
+      return _hx_2
+    end )(),owner=c});
+    local _this = c.members;
+    if (value == nil) then 
+      _this.h[name] = __haxe_ds_StringMap.tnull;
+    else
+      _this.h[name] = value;
+    end;
+    do return end;
+  end;
+  local _g = existing.kind;
+  if (_g[1] == 2) then 
+    local g = _g[2];
+    local s = _g[3];
+    if ((function() 
+      local _hx_3
+      if (isGetter) then 
+      _hx_3 = g; else 
+      _hx_3 = s; end
+      return _hx_3
+    end )() ~= nil) then 
+      do return end;
+    end;
+    if (existing.isStatic ~= isStatic) then 
+      self.report:error(Std.string(Std.string("The getter and setter of '") .. Std.string(name)) .. Std.string("' must both be static, or neither"), pos);
+    end;
+    existing.kind = (function() 
+      local _hx_4
+      if (isGetter) then 
+      _hx_4 = __moontalk_sema_MemberKind.MProperty(f, s); else 
+      _hx_4 = __moontalk_sema_MemberKind.MProperty(g, f); end
+      return _hx_4
+    end )();
+  else
+    self.report:error(Std.string(Std.string(Std.string("Duplicate member '") .. Std.string(name)) .. Std.string("' in class ")) .. Std.string(c.name), pos);
   end;
 end
 __moontalk_sema_Project.prototype.resolveUsings = function(self,f) 
@@ -7411,20 +8378,56 @@ __moontalk_sema_Project.prototype.resolveSuper = function(self,c)
     if (_g == nil) then 
       self.report:error(Std.string(Std.string(Std.string("Unknown superclass '") .. Std.string(path:join("."))) .. Std.string("' for class ")) .. Std.string(c.name), c.decl.pos);
     else
-      if (_g[1] == 1) then 
+      local tmp = _g[1];
+      if (tmp) == 1 then 
         local sup = _g[2];
         if (sup:isSubclassOf(c)) then 
           self.report:error(Std.string(Std.string(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" cannot extend ")) .. Std.string(sup.name)) .. Std.string(": inheritance cycle"), c.decl.pos);
         else
           c.superClass = sup;
         end;
-      else
-        self.report:error(Std.string(Std.string("'") .. Std.string(path:join("."))) .. Std.string("' is not a class and cannot be extended"), c.decl.pos);
-      end;
+      elseif (tmp) == 2 then 
+        local v = _g[2];
+        if (not __moontalk_sema_Project.isRequireVar(v.decl)) then 
+          self.report:error(Std.string(Std.string(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" extends variable '")) .. Std.string(path:join("."))) .. Std.string("', which must be initialized with require(...) so it is ready before classes are created"), c.decl.pos);
+        end;
+        c.foreignSuper = v;else
+      self.report:error(Std.string(Std.string("'") .. Std.string(path:join("."))) .. Std.string("' is not a class and cannot be extended"), c.decl.pos); end;
     end;
   elseif (tmp) == 1 then 
     local _g = hint[2];
     self.report:error(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" cannot extend an array type"), c.decl.pos); end;
+end
+__moontalk_sema_Project.prototype.luaClassVar = function(self,type,ctx) 
+  if (type == nil) then 
+    do return nil end;
+  else
+    if (type[1] == 0) then 
+      local path = type[2];
+      local params = type[3];
+      if (params.length == 0) then 
+        local _g = self:resolvePath(path, ctx);
+        if (_g == nil) then 
+          do return nil end;
+        else
+          if (_g[1] == 2) then 
+            local v = _g[2];
+            if (__moontalk_sema_Project.isRequireVar(v.decl)) then 
+              do return v end;
+            else
+              do return nil end;
+            end;
+          else
+            do return nil end;
+          end;
+        end;
+      else
+        do return nil end;
+      end;
+    else
+      do return nil end;
+    end;
+  end;
 end
 __moontalk_sema_Project.prototype.resolvePathFrom = function(self,start,path) 
   local ret = start.members.h[path[0]];
@@ -7550,6 +8553,11 @@ __moontalk_sema_Project.prototype.resolveType = function(self,t,ctx,reportPos,as
       if (tmp) == 1 then 
         local c = _g[2];
         do return __moontalk_sema_Ty.TyClass(c) end;
+      elseif (tmp) == 2 then 
+        local v = _g[2];
+        if (((path.length > 0) and __moontalk_sema_Project.isRequireVar(v.decl)) and (p.length == 0)) then 
+          do return nil end;
+        end;
       elseif (tmp) == 4 then 
         local _g1 = _g[3];
         local n = _g[2];
@@ -7600,7 +8608,7 @@ __moontalk_sema_Project.prototype.isKnownType = function(self,t,ctx)
     end)) then 
       do return false end;
     else
-      if (self:resolveType(__moontalk_TypeHint.TPath(path, _hx_tab_array({}, 0)), ctx) ~= nil) then 
+      if ((self:resolveType(__moontalk_TypeHint.TPath(path, _hx_tab_array({}, 0)), ctx) ~= nil) or (self:luaClassVar(__moontalk_TypeHint.TPath(path, _hx_tab_array({}, 0)), ctx) ~= nil)) then 
         do return true end;
       else
         if (path.length == 1) then 
@@ -7717,10 +8725,12 @@ __moontalk_sema_NsInfo.__name__ = true
 __moontalk_sema_NsInfo.prototype = _hx_e();
 
 __moontalk_sema_NsInfo.prototype.__class__ =  __moontalk_sema_NsInfo
-_hxClasses["moontalk.sema.MemberKind"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="MField","MMethod"},2)}
+_hxClasses["moontalk.sema.MemberKind"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="MField","MMethod","MProperty"},3)}
 __moontalk_sema_MemberKind = _hxClasses["moontalk.sema.MemberKind"];
 __moontalk_sema_MemberKind.MField = function(v) local _x = _hx_tab_array({[0]="MField",0,v,__enum__=__moontalk_sema_MemberKind}, 3); return _x; end 
 __moontalk_sema_MemberKind.MMethod = function(f) local _x = _hx_tab_array({[0]="MMethod",1,f,__enum__=__moontalk_sema_MemberKind}, 3); return _x; end 
+__moontalk_sema_MemberKind.MProperty = function(getter,setter) local _x = _hx_tab_array({[0]="MProperty",2,getter,setter,__enum__=__moontalk_sema_MemberKind}, 4); return _x; end 
+__moontalk_sema_MemberKind.__empty_constructs__ = _hx_tab_array({}, 0)
 
 __moontalk_sema_ClassInfo.new = function(decl,ns,file) 
   local self = _hx_new(__moontalk_sema_ClassInfo.prototype)
@@ -7728,6 +8738,7 @@ __moontalk_sema_ClassInfo.new = function(decl,ns,file)
   return self
 end
 __moontalk_sema_ClassInfo.super = function(self,decl,ns,file) 
+  self.foreignSuper = nil;
   self.isBuiltin = false;
   self.ctor = nil;
   self.superClass = nil;
@@ -7745,6 +8756,28 @@ __moontalk_sema_ClassInfo.super = function(self,decl,ns,file)
 end
 __moontalk_sema_ClassInfo.__name__ = true
 __moontalk_sema_ClassInfo.prototype = _hx_e();
+__moontalk_sema_ClassInfo.prototype.hasForeignAncestor = function(self) 
+  local c = self;
+  local guard = 0;
+  while (true) do _hx_do_first_1 = false;
+    
+    local tmp;
+    if (c ~= nil) then 
+      guard = guard + 1;
+      tmp = (guard - 1) < 100;
+    else
+      tmp = false;
+    end;
+    if (not tmp) then 
+      break;
+    end;
+    if (c.foreignSuper ~= nil) then 
+      do return true end;
+    end;
+    c = c.superClass;
+  end;
+  do return false end
+end
 __moontalk_sema_ClassInfo.prototype.findMember = function(self,name) 
   local c = self;
   local guard = 0;
@@ -7810,7 +8843,15 @@ __moontalk_sema_MemberTools.modifiers = function(m)
     do return v.modifiers end;
   elseif (tmp) == 1 then 
     local f = _g[2];
-    do return f.modifiers end; end;
+    do return f.modifiers end;
+  elseif (tmp) == 2 then 
+    local g = _g[2];
+    local s = _g[3];
+    if (g ~= nil) then 
+      do return g.modifiers end;
+    else
+      do return s.modifiers end;
+    end; end;
 end
 __moontalk_sema_MemberTools.pos = function(m) 
   local _g = m.kind;
@@ -7820,7 +8861,15 @@ __moontalk_sema_MemberTools.pos = function(m)
     do return v.pos end;
   elseif (tmp) == 1 then 
     local f = _g[2];
-    do return f.pos end; end;
+    do return f.pos end;
+  elseif (tmp) == 2 then 
+    local g = _g[2];
+    local s = _g[3];
+    if (g ~= nil) then 
+      do return g.pos end;
+    else
+      do return s.pos end;
+    end; end;
 end
 
 __moontalk_sema_TypeChecker.new = function(project) 
@@ -7832,6 +8881,8 @@ __moontalk_sema_TypeChecker.super = function(self,project)
   self.checkedInits = __haxe_ds_ObjectMap.new();
   self.inferring = __haxe_ds_ObjectMap.new();
   self.varTypes = __haxe_ds_ObjectMap.new();
+  self.foreignMembers = nil;
+  self.onCompletion = nil;
   self.funcLabel = "";
   self.retTy = nil;
   self.loopDepth = 0;
@@ -7889,7 +8940,9 @@ __moontalk_sema_TypeChecker.builtinType = function(name)
   elseif (name) == "args" then 
     do return __moontalk_sema_Ty.TyFun(_hx_tab_array({}, 0), 0, __moontalk_sema_Ty.TyArray(__moontalk_sema_Ty.TyString), false) end;
   elseif (name) == "print" then 
-    do return __moontalk_sema_Ty.TyFun(_hx_tab_array({}, 0), 0, __moontalk_sema_Ty.TyVoid, true) end;else
+    do return __moontalk_sema_Ty.TyFun(_hx_tab_array({}, 0), 0, __moontalk_sema_Ty.TyVoid, true) end;
+  elseif (name) == "require" then 
+    do return __moontalk_sema_Ty.TyFun(_hx_tab_array({[0]=__moontalk_sema_Ty.TyString}, 1), 1, __moontalk_sema_Ty.TyAny, false) end;else
   do return nil end; end;
 end
 __moontalk_sema_TypeChecker.builtinMember = function(t,name) 
@@ -8419,6 +9472,95 @@ __moontalk_sema_TypeChecker.typeName = function(t)
       return _hx_1
     end )()))) .. Std.string(") -> ")) .. Std.string(__moontalk_sema_TypeChecker.typeName(r)) end; end;
 end
+__moontalk_sema_TypeChecker.isAccessorMethod = function(m) 
+  local _g = m.kind;
+  if (_g[1] == 1) then 
+    local f = _g[2];
+    do return f.property ~= nil end;
+  else
+    do return false end;
+  end;
+end
+__moontalk_sema_TypeChecker.requireModule = function(v) 
+  if (v == nil) then 
+    do return nil end;
+  end;
+  local _g = v.decl.init;
+  if (_g == nil) then 
+    do return nil end;
+  else
+    local _g1 = _g.expr;
+    local _g = _g.pos;
+    if (_g1[1] == 6) then 
+      local _g = _g1[2];
+      local _g = _g1[3];
+      if (_g.length == 1) then 
+        local _g = _g[0];
+        local _g1 = _g.expr;
+        local _g = _g.pos;
+        if (_g1[1] == 0) then 
+          local _g = _g1[2];
+          if (_g[1] == 2) then 
+            local module = _g[2];
+            do return module end;
+          else
+            do return nil end;
+          end;
+        else
+          do return nil end;
+        end;
+      else
+        do return nil end;
+      end;
+    else
+      do return nil end;
+    end;
+  end;
+end
+__moontalk_sema_TypeChecker.foreignBase = function(c) 
+  local k = c;
+  local guard = 0;
+  while (true) do _hx_do_first_1 = false;
+    
+    local tmp;
+    if (k ~= nil) then 
+      guard = guard + 1;
+      tmp = (guard - 1) < 100;
+    else
+      tmp = false;
+    end;
+    if (not tmp) then 
+      break;
+    end;
+    if (k.foreignSuper ~= nil) then 
+      do return __moontalk_sema_TypeChecker.requireModule(k.foreignSuper) end;
+    end;
+    k = k.superClass;
+  end;
+  do return nil end;
+end
+__moontalk_sema_TypeChecker.symKind = function(s) 
+  local tmp = s[1];
+  if (tmp) == 0 then 
+    local _g = s[2];
+    do return "namespace" end;
+  elseif (tmp) == 1 then 
+    local _g = s[2];
+    do return "class" end;
+  elseif (tmp) == 2 then 
+    local _g = s[2];
+    do return "variable" end;
+  elseif (tmp) == 3 then 
+    local _g = s[2];
+    do return "function" end;
+  elseif (tmp) == 4 then 
+    local _g = s[3];
+    local n = s[2];
+    local n = n;
+    if (n) == "print" or (n) == "require" then 
+      do return "function" end;else
+    do return "type" end; end; end;
+end
 __moontalk_sema_TypeChecker.returns = function(stmts) 
   do return Lambda.exists(stmts, __moontalk_sema_TypeChecker.stmtReturns) end;
 end
@@ -8904,6 +10046,78 @@ __moontalk_sema_TypeChecker.prototype.checkNsVar = function(self,v)
     end;
   end;
 end
+__moontalk_sema_TypeChecker.prototype.checkAccessor = function(self,c,f) 
+  local name = f.property;
+  if (StringTools.startsWith(f.name, "get_")) then 
+    if (f.params.length ~= 0) then 
+      self.report:error(Std.string(Std.string("Getter '") .. Std.string(name)) .. Std.string("' cannot take parameters"), f.pos);
+    end;
+    if ((f.ret ~= nil) and (self:annotation(f.ret, f.pos) == __moontalk_sema_Ty.TyVoid)) then 
+      self.report:error(Std.string(Std.string("Getter '") .. Std.string(name)) .. Std.string("' must return a value"), f.pos);
+    end;
+  else
+    if (f.params.length ~= 1) then 
+      self.report:error(Std.string(Std.string("Setter '") .. Std.string(name)) .. Std.string("' must take exactly one parameter, the new value"), f.pos);
+    else
+      if (f.params[0].defaultValue ~= nil) then 
+        self.report:error(Std.string(Std.string("The parameter of setter '") .. Std.string(name)) .. Std.string("' cannot have a default value"), f.pos);
+      end;
+    end;
+    if ((f.ret ~= nil) and (self:annotation(f.ret, f.pos) ~= __moontalk_sema_Ty.TyVoid)) then 
+      self.report:error(Std.string(Std.string("Setter '") .. Std.string(name)) .. Std.string("' cannot return a value"), f.pos);
+    end;
+    local ret = c.members.h[name];
+    local _g = (function() 
+      local _hx_1
+      if (ret == __haxe_ds_StringMap.tnull) then 
+      _hx_1 = nil; else 
+      _hx_1 = ret; end
+      return _hx_1
+    end )();
+    if (_g ~= nil) then 
+      local _g1 = _g.isStatic;
+      local _g1 = _g.kind;
+      local _g2 = _g.name;
+      local _g = _g.owner;
+      if (_g1[1] == 2) then 
+        local g = _g1[2];
+        local s = _g1[3];
+        if ((((g ~= nil) and (s == f)) and (f.params.length == 1)) and (f.params[0].type ~= nil)) then 
+          local gt = self:propertyType(g, nil, c.ctx);
+          local st = self:typeOfHint(f.params[0].type, c.ctx);
+          if ((gt ~= __moontalk_sema_Ty.TyAny) and not (__moontalk_sema_TypeChecker.assignable(gt, st) and __moontalk_sema_TypeChecker.assignable(st, gt))) then 
+            self.report:error(Std.string(Std.string(Std.string(Std.string(Std.string("Setter '") .. Std.string(name)) .. Std.string("' takes ")) .. Std.string(__moontalk_sema_TypeChecker.typeName(st))) .. Std.string(" but its getter returns ")) .. Std.string(__moontalk_sema_TypeChecker.typeName(gt)), f.pos);
+          end;
+        end;
+      end;
+    end;
+  end;
+  local sm = (function() 
+    local _hx_2
+    if (c.superClass ~= nil) then 
+    _hx_2 = c.superClass:findMember(name); else 
+    _hx_2 = nil; end
+    return _hx_2
+  end )();
+  local tmp;
+  if (sm ~= nil) then 
+    local _g = sm.kind;
+    local tmp1;
+    if (_g[1] == 2) then 
+      local _g1 = _g[2];
+      local _g = _g[3];
+      tmp1 = true;
+    else
+      tmp1 = false;
+    end;
+    tmp = not tmp1;
+  else
+    tmp = false;
+  end;
+  if (tmp) then 
+    self.report:error(Std.string(Std.string(Std.string("'") .. Std.string(name)) .. Std.string("' is already declared in superclass ")) .. Std.string(sm.owner.name), f.pos);
+  end;
+end
 __moontalk_sema_TypeChecker.prototype.checkClass = function(self,c) 
   local _gthis = self;
   local prevCls = self.cls;
@@ -8976,7 +10190,14 @@ __moontalk_sema_TypeChecker.prototype.checkClass = function(self,c)
                 self.report:error(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("Method '") .. Std.string(f[0].name)) .. Std.string("' must have the same signature as ")) .. Std.string(sm.owner.name)) .. Std.string(".")) .. Std.string(f[0].name)) .. Std.string(": ")) .. Std.string(__moontalk_sema_TypeChecker.typeName(theirs)), f[0].pos);
               end;
             end;
-          end; end;
+          end;
+        elseif (tmp) == 2 then 
+          local _g1 = _g[2];
+          local _g = _g[3];
+          self.report:error(Std.string(Std.string(Std.string(Std.string(Std.string("Method '") .. Std.string(f[0].name)) .. Std.string("' hides property '")) .. Std.string(f[0].name)) .. Std.string("' of ")) .. Std.string(sm.owner.name), f[0].pos); end;
+      end;
+      if (f[0].property ~= nil) then 
+        self:checkAccessor(c, f[0]);
       end;
       local ret = _hx_tab_array({[0]=(function() 
         local _hx_3
@@ -8985,11 +10206,24 @@ __moontalk_sema_TypeChecker.prototype.checkClass = function(self,c)
         _hx_3 = __moontalk_sema_TypeChecker.implicitReturn(f[0].body); end
         return _hx_3
       end )()}, 1);
-      self:withScopes((function(ret,f) 
+      local what = _hx_tab_array({[0]=(function() 
+        local _hx_4
+        if (f[0].property == nil) then 
+        _hx_4 = Std.string(Std.string(Std.string(Std.string("Method '") .. Std.string(label)) .. Std.string(".")) .. Std.string(f[0].name)) .. Std.string("'"); else 
+        _hx_4 = Std.string(((function() 
+          local _hx_5
+          if (StringTools.startsWith(f[0].name, "get_")) then 
+          _hx_5 = "Getter"; else 
+          _hx_5 = "Setter"; end
+          return _hx_5
+        end )())) .. Std.string((Std.string(Std.string(Std.string(Std.string(" '") .. Std.string(label)) .. Std.string(".")) .. Std.string(f[0].property)) .. Std.string("'"))); end
+        return _hx_4
+      end )()}, 1);
+      self:withScopes((function(what,ret,f) 
         do return function() 
-          _gthis:checkFunction(f[0].params, f[0].body, ret[0], Std.string(Std.string(Std.string(Std.string("Method '") .. Std.string(label)) .. Std.string(".")) .. Std.string(f[0].name)) .. Std.string("'"), false, f[0].pos);
+          _gthis:checkFunction(f[0].params, f[0].body, ret[0], what[0], false, f[0].pos);
         end end;
-      end)(ret, f));
+      end)(what, ret, f));
     elseif (tmp) == 2 then 
       local _g1 = _g[2];
       local params = _hx_tab_array({[0]=_g[3]}, 1);
@@ -9056,6 +10290,12 @@ __moontalk_sema_TypeChecker.prototype.checkFunction = function(self,params,body,
       end;
     end;
     self:declare(prm.name, pty, false, prm.pos);
+    if (self.foreignMembers ~= nil) then 
+      local v = self.p:luaClassVar(prm.type, self.ctx);
+      if (v ~= nil) then 
+        self:noteForeign(prm.name, __moontalk_sema_TypeChecker.requireModule(v));
+      end;
+    end;
   end;
   self:checkBlock(body);
   if (((ret ~= __moontalk_sema_Ty.TyVoid) and (ret ~= __moontalk_sema_Ty.TyAny)) and not __moontalk_sema_TypeChecker.returns(body)) then 
@@ -9131,15 +10371,25 @@ __moontalk_sema_TypeChecker.prototype.checkStmt = function(self,s)
       end;
     end;
     self:declare(v.name, ty, false, v.pos);
+    if ((self.foreignMembers ~= nil) and (ty == __moontalk_sema_Ty.TyAny)) then 
+      self:noteForeign(v.name, (function() 
+        local _hx_1
+        if (v.type ~= nil) then 
+        _hx_1 = __moontalk_sema_TypeChecker.requireModule(self.p:luaClassVar(v.type, self.ctx)); elseif (v.init ~= nil) then 
+        _hx_1 = self:foreignType(v.init); else 
+        _hx_1 = nil; end
+        return _hx_1
+      end )());
+    end;
   elseif (tmp) == 4 then 
     local f = _g[2];
     self:declare(f.name, self:funcType(f, self.ctx), true, f.pos);
     local ret = (function() 
-      local _hx_1
+      local _hx_2
       if (f.ret ~= nil) then 
-      _hx_1 = self:annotation(f.ret, f.pos); else 
-      _hx_1 = __moontalk_sema_TypeChecker.implicitReturn(f.body); end
-      return _hx_1
+      _hx_2 = self:annotation(f.ret, f.pos); else 
+      _hx_2 = __moontalk_sema_TypeChecker.implicitReturn(f.body); end
+      return _hx_2
     end )();
     self:checkFunction(f.params, f.body, ret, Std.string(Std.string("Function '") .. Std.string(f.name)) .. Std.string("'"), false, f.pos);
   elseif (tmp) == 5 then 
@@ -9285,18 +10535,20 @@ __moontalk_sema_TypeChecker.prototype.checkStmt = function(self,s)
         self.report:warn("This catch clause is never reached; an earlier clause catches everything", c.pos);
       end;
       local ty = (function() 
-        local _hx_2
+        local _hx_3
         if (c.type ~= nil) then 
-        _hx_2 = self:annotation(c.type, c.pos); else 
-        _hx_2 = __moontalk_sema_Ty.TyAny; end
-        return _hx_2
+        _hx_3 = self:annotation(c.type, c.pos); else 
+        _hx_3 = __moontalk_sema_Ty.TyAny; end
+        return _hx_3
       end )();
       local tmp = ty[1];
       if (tmp) == 0 or (tmp) == 1 or (tmp) == 2 or (tmp) == 3 then 
       elseif (tmp) == 7 then 
         local _g = ty[2];
       elseif (tmp) == 8 then 
-        caughtAll = true;else
+        if (self.p:luaClassVar(c.type, self.ctx) == nil) then 
+          caughtAll = true;
+        end;else
       self.report:error(Std.string(Std.string("Cannot catch ") .. Std.string(__moontalk_sema_TypeChecker.typeName(ty))) .. Std.string("; use a class, String or Any"), c.pos); end;
       self.scopes:push(__haxe_ds_StringMap.new());
       self:declare(c.name, ty, false, c.pos);
@@ -9336,8 +10588,15 @@ __moontalk_sema_TypeChecker.prototype.typeOf = function(self,e,expected)
     elseif (tmp) == 4 then 
       do return __moontalk_sema_Ty.TyNull end; end;
   elseif (tmp) == 1 then 
-    local name = _g[2];
-    do return self:identType(name, e.pos) end;
+    local _g = _g[2];
+    local name = _g;
+    if ((name == "__mt_complete__") and (self.onCompletion ~= nil)) then 
+      self.onCompletion(self:scopeCompletions());
+      do return __moontalk_sema_Ty.TyAny end;
+    else
+      local name = _g;
+      do return self:identType(name, e.pos) end;
+    end;
   elseif (tmp) == 2 then 
     if ((self.cls == nil) or self.staticCtx) then 
       self.report:error("'this' can only be used in instance methods and constructors", e.pos);
@@ -9350,18 +10609,67 @@ __moontalk_sema_TypeChecker.prototype.typeOf = function(self,e,expected)
   elseif (tmp) == 4 then 
     local _g1 = _g[2];
     local _g = _g[3];
-    local _g2 = _g1.pos;
-    if (_g1.expr[1] == 3) then 
-      local name = _g;
-      do return self:superMember(name, e.pos) end;
-    else
-      local o = _g1;
-      local name = _g;
-      local s = self:staticTarget(o);
-      if (s ~= nil) then 
-        do return self:staticMember(s, name, e.pos) end;
+    local o = _g1;
+    local name = _g;
+    if ((name == "__mt_complete__") and (self.onCompletion ~= nil)) then 
+      if (o.expr[1] == 3) then 
+        self.onCompletion((function() 
+          local _hx_1
+          if ((self.cls == nil) or self.staticCtx) then 
+          _hx_1 = _hx_tab_array({}, 0); elseif (self.cls.superClass ~= nil) then 
+          _hx_1 = self:classCompletions(self.cls.superClass, false); elseif (self.cls.foreignSuper ~= nil) then 
+          _hx_1 = self:foreignCompletions(self.cls.foreignSuper, false); else 
+          _hx_1 = _hx_tab_array({}, 0); end
+          return _hx_1
+        end )());
+      else
+        local s = self:staticTarget(o);
+        local lua = (function() 
+          local _hx_2
+          if (s == nil) then 
+          _hx_2 = self:requireVarNamed(o); else 
+          _hx_2 = nil; end
+          return _hx_2
+        end )();
+        if (s ~= nil) then 
+          self.onCompletion(self:staticCompletions(s));
+        else
+          if (lua ~= nil) then 
+            self.onCompletion(self:foreignCompletions(lua, true));
+          else
+            local t = self:value(self:typeOf(o), o.pos);
+            local ft = (function() 
+              local _hx_3
+              if ((t == __moontalk_sema_Ty.TyAny) and (self.foreignMembers ~= nil)) then 
+              _hx_3 = self:foreignType(o); else 
+              _hx_3 = nil; end
+              return _hx_3
+            end )();
+            self.onCompletion((function() 
+              local _hx_4
+              if (ft ~= nil) then 
+              _hx_4 = self:namedTypeCompletions(ft); else 
+              _hx_4 = self:typeCompletions(t); end
+              return _hx_4
+            end )());
+          end;
+        end;
       end;
-      do return self:memberType(self:value(self:typeOf(o), o.pos), name, e.pos) end;
+      do return __moontalk_sema_Ty.TyAny end;
+    else
+      local _g2 = _g1.pos;
+      if (_g1.expr[1] == 3) then 
+        local name = _g;
+        do return self:superMember(name, e.pos) end;
+      else
+        local o = _g1;
+        local name = _g;
+        local s = self:staticTarget(o);
+        if (s ~= nil) then 
+          do return self:staticMember(s, name, e.pos) end;
+        end;
+        do return self:memberType(self:value(self:typeOf(o), o.pos), name, e.pos) end;
+      end;
     end;
   elseif (tmp) == 5 then 
     local o = _g[2];
@@ -9391,27 +10699,28 @@ __moontalk_sema_TypeChecker.prototype.typeOf = function(self,e,expected)
     local args = _g[3];
     do return self:callType(callee, args, e.pos) end;
   elseif (tmp) == 7 then 
-    local type = _g[2];
-    local args = _g[3];
-    local resolved = self.p:resolveType(type, self.ctx, e.pos, true);
-    if (resolved == nil) then 
-      local _g = 0;
-      while (_g < args.length) do _hx_do_first_1 = false;
-        
-        local a = args[_g];
-        _g = _g + 1;
-        self:typeOf(a);
-      end;
-      if ((resolved ~= nil) or self.p:isKnownType(type, self.ctx)) then 
-        self.report:error(Std.string("Cannot create an instance of ") .. Std.string(__moontalk_Printer.type(type)), e.pos);
+    local _g1 = _g[2];
+    local _g = _g[3];
+    local type = _g1;
+    if (self.p:luaClassVar(type, self.ctx) ~= nil) then 
+      local _g = e.expr;
+      if (_g[1] == 7) then 
+        local _g1 = _g[2];
+        local args = _g[3];
+        local _g = 0;
+        while (_g < args.length) do _hx_do_first_1 = false;
+          
+          local a = args[_g];
+          _g = _g + 1;
+          self:typeOf(a);
+        end;
       end;
       do return __moontalk_sema_Ty.TyAny end;
     else
-      local tmp = resolved[1];
-      if (tmp) == 0 then 
-        if (args.length > 0) then 
-          self.report:error(Std.string(Std.string("new ") .. Std.string(__moontalk_sema_TypeChecker.typeName(__moontalk_sema_TypeChecker.fix(resolved)))) .. Std.string("() takes no arguments"), e.pos);
-        end;
+      local type = _g1;
+      local args = _g;
+      local resolved = self.p:resolveType(type, self.ctx, e.pos, true);
+      if (resolved == nil) then 
         local _g = 0;
         while (_g < args.length) do _hx_do_first_1 = false;
           
@@ -9419,12 +10728,55 @@ __moontalk_sema_TypeChecker.prototype.typeOf = function(self,e,expected)
           _g = _g + 1;
           self:typeOf(a);
         end;
-        do return __moontalk_sema_TypeChecker.fix(resolved) end;
-      elseif (tmp) == 5 then 
-        local _g = resolved[2];
-        if (args.length > 0) then 
-          self.report:error(Std.string(Std.string("new ") .. Std.string(__moontalk_sema_TypeChecker.typeName(__moontalk_sema_TypeChecker.fix(resolved)))) .. Std.string("() takes no arguments"), e.pos);
+        if ((resolved ~= nil) or self.p:isKnownType(type, self.ctx)) then 
+          self.report:error(Std.string("Cannot create an instance of ") .. Std.string(__moontalk_Printer.type(type)), e.pos);
         end;
+        do return __moontalk_sema_Ty.TyAny end;
+      else
+        local tmp = resolved[1];
+        if (tmp) == 0 then 
+          if (args.length > 0) then 
+            self.report:error(Std.string(Std.string("new ") .. Std.string(__moontalk_sema_TypeChecker.typeName(__moontalk_sema_TypeChecker.fix(resolved)))) .. Std.string("() takes no arguments"), e.pos);
+          end;
+          local _g = 0;
+          while (_g < args.length) do _hx_do_first_1 = false;
+            
+            local a = args[_g];
+            _g = _g + 1;
+            self:typeOf(a);
+          end;
+          do return __moontalk_sema_TypeChecker.fix(resolved) end;
+        elseif (tmp) == 5 then 
+          local _g = resolved[2];
+          if (args.length > 0) then 
+            self.report:error(Std.string(Std.string("new ") .. Std.string(__moontalk_sema_TypeChecker.typeName(__moontalk_sema_TypeChecker.fix(resolved)))) .. Std.string("() takes no arguments"), e.pos);
+          end;
+          local _g = 0;
+          while (_g < args.length) do _hx_do_first_1 = false;
+            
+            local a = args[_g];
+            _g = _g + 1;
+            self:typeOf(a);
+          end;
+          do return __moontalk_sema_TypeChecker.fix(resolved) end;
+        elseif (tmp) == 6 then 
+          local _g = resolved[2];
+          local _g = resolved[3];
+          if (args.length > 0) then 
+            self.report:error(Std.string(Std.string("new ") .. Std.string(__moontalk_sema_TypeChecker.typeName(__moontalk_sema_TypeChecker.fix(resolved)))) .. Std.string("() takes no arguments"), e.pos);
+          end;
+          local _g = 0;
+          while (_g < args.length) do _hx_do_first_1 = false;
+            
+            local a = args[_g];
+            _g = _g + 1;
+            self:typeOf(a);
+          end;
+          do return __moontalk_sema_TypeChecker.fix(resolved) end;
+        elseif (tmp) == 7 then 
+          local c = resolved[2];
+          self:applyCall(self:ctorType(c), args, e.pos, Std.string("new ") .. Std.string(c.name));
+          do return resolved end;else
         local _g = 0;
         while (_g < args.length) do _hx_do_first_1 = false;
           
@@ -9432,36 +10784,11 @@ __moontalk_sema_TypeChecker.prototype.typeOf = function(self,e,expected)
           _g = _g + 1;
           self:typeOf(a);
         end;
-        do return __moontalk_sema_TypeChecker.fix(resolved) end;
-      elseif (tmp) == 6 then 
-        local _g = resolved[2];
-        local _g = resolved[3];
-        if (args.length > 0) then 
-          self.report:error(Std.string(Std.string("new ") .. Std.string(__moontalk_sema_TypeChecker.typeName(__moontalk_sema_TypeChecker.fix(resolved)))) .. Std.string("() takes no arguments"), e.pos);
+        if ((resolved ~= nil) or self.p:isKnownType(type, self.ctx)) then 
+          self.report:error(Std.string("Cannot create an instance of ") .. Std.string(__moontalk_Printer.type(type)), e.pos);
         end;
-        local _g = 0;
-        while (_g < args.length) do _hx_do_first_1 = false;
-          
-          local a = args[_g];
-          _g = _g + 1;
-          self:typeOf(a);
-        end;
-        do return __moontalk_sema_TypeChecker.fix(resolved) end;
-      elseif (tmp) == 7 then 
-        local c = resolved[2];
-        self:applyCall(self:ctorType(c), args, e.pos, Std.string("new ") .. Std.string(c.name));
-        do return resolved end;else
-      local _g = 0;
-      while (_g < args.length) do _hx_do_first_1 = false;
-        
-        local a = args[_g];
-        _g = _g + 1;
-        self:typeOf(a);
+        do return __moontalk_sema_Ty.TyAny end; end;
       end;
-      if ((resolved ~= nil) or self.p:isKnownType(type, self.ctx)) then 
-        self.report:error(Std.string("Cannot create an instance of ") .. Std.string(__moontalk_Printer.type(type)), e.pos);
-      end;
-      do return __moontalk_sema_Ty.TyAny end; end;
     end;
   elseif (tmp) == 8 then 
     local _g1 = _g[2];
@@ -9530,14 +10857,23 @@ __moontalk_sema_TypeChecker.prototype.typeOf = function(self,e,expected)
     end;
     do return tt end;
   elseif (tmp) == 11 then 
-    local x = _g[2];
-    local type = _g[3];
-    local xt = self:value(self:typeOf(x), x.pos);
-    local tt = __moontalk_sema_TypeChecker.fix(self.p:resolveType(type, self.ctx, e.pos, true));
-    if (((((xt ~= __moontalk_sema_Ty.TyAny) and (xt ~= __moontalk_sema_Ty.TyNull)) and (tt ~= __moontalk_sema_Ty.TyAny)) and not __moontalk_sema_TypeChecker.assignable(xt, tt)) and not __moontalk_sema_TypeChecker.assignable(tt, xt)) then 
-      self.report:warn(Std.string(Std.string(Std.string("This is always false: a ") .. Std.string(__moontalk_sema_TypeChecker.typeName(xt))) .. Std.string(" is never a ")) .. Std.string(__moontalk_sema_TypeChecker.typeName(tt)), e.pos);
+    local _g1 = _g[2];
+    local _g = _g[3];
+    local x = _g1;
+    local type = _g;
+    if (self.p:luaClassVar(type, self.ctx) ~= nil) then 
+      self:typeOf(x);
+      do return __moontalk_sema_Ty.TyBool end;
+    else
+      local x = _g1;
+      local type = _g;
+      local xt = self:value(self:typeOf(x), x.pos);
+      local tt = __moontalk_sema_TypeChecker.fix(self.p:resolveType(type, self.ctx, e.pos, true));
+      if (((((xt ~= __moontalk_sema_Ty.TyAny) and (xt ~= __moontalk_sema_Ty.TyNull)) and (tt ~= __moontalk_sema_Ty.TyAny)) and not __moontalk_sema_TypeChecker.assignable(xt, tt)) and not __moontalk_sema_TypeChecker.assignable(tt, xt)) then 
+        self.report:warn(Std.string(Std.string(Std.string("This is always false: a ") .. Std.string(__moontalk_sema_TypeChecker.typeName(xt))) .. Std.string(" is never a ")) .. Std.string(__moontalk_sema_TypeChecker.typeName(tt)), e.pos);
+      end;
+      do return __moontalk_sema_Ty.TyBool end;
     end;
-    do return __moontalk_sema_Ty.TyBool end;
   elseif (tmp) == 12 then 
     local c = _g[2];
     local a = _g[3];
@@ -9770,17 +11106,19 @@ __moontalk_sema_TypeChecker.prototype.callType = function(self,callee,args,pos)
     if (not self.inCtor) then 
       self.report:error("super(...) can only be called in a constructor", pos);
     else
-      if ((self.cls == nil) or (self.cls.superClass == nil)) then 
-        self.report:error(Std.string(Std.string("Class ") .. Std.string(((function() 
-          local _hx_1
-          if (self.cls ~= nil) then 
-          _hx_1 = self.cls.name; else 
-          _hx_1 = ""; end
-          return _hx_1
-        end )()))) .. Std.string(" has no superclass to call"), pos);
-      else
-        self:applyCall(self:ctorType(self.cls.superClass), args, pos, "super");
-        do return __moontalk_sema_Ty.TyVoid end;
+      if (not (((self.cls ~= nil) and (self.cls.superClass == nil)) and (self.cls.foreignSuper ~= nil))) then 
+        if ((self.cls == nil) or (self.cls.superClass == nil)) then 
+          self.report:error(Std.string(Std.string("Class ") .. Std.string(((function() 
+            local _hx_1
+            if (self.cls ~= nil) then 
+            _hx_1 = self.cls.name; else 
+            _hx_1 = ""; end
+            return _hx_1
+          end )()))) .. Std.string(" has no superclass to call"), pos);
+        else
+          self:applyCall(self:ctorType(self.cls.superClass), args, pos, "super");
+          do return __moontalk_sema_Ty.TyVoid end;
+        end;
       end;
     end;
     local _g = 0;
@@ -9890,7 +11228,7 @@ __moontalk_sema_TypeChecker.prototype.identType = function(self,name,pos)
       if (not m.isStatic and self.staticCtx) then 
         self.report:error(Std.string(Std.string("Instance member '") .. Std.string(name)) .. Std.string("' cannot be used in a static context"), pos);
       end;
-      do return self:memberValueType(m) end;
+      do return self:memberRead(m, pos) end;
     end;
   end;
   local _g = self.p:lookup(name, self.ctx);
@@ -10044,7 +11382,7 @@ __moontalk_sema_TypeChecker.prototype.staticMember = function(self,s,name,pos)
       do return __moontalk_sema_Ty.TyAny end;
     end;
     self:checkAccess(m, pos);
-    do return self:memberValueType(m) end;
+    do return self:memberRead(m, pos) end;
   elseif (tmp) == 4 then 
     local _g = s[3];
     local n = s[2];
@@ -10061,6 +11399,9 @@ __moontalk_sema_TypeChecker.prototype.memberType = function(self,t,name,pos)
       if (name == "toString") then 
         do return __moontalk_sema_Ty.TyFun(_hx_tab_array({}, 0), 0, __moontalk_sema_Ty.TyString, false) end;
       end;
+      if (c:hasForeignAncestor()) then 
+        do return __moontalk_sema_Ty.TyAny end;
+      end;
       self.report:error(Std.string(Std.string(Std.string(Std.string("") .. Std.string(c.name)) .. Std.string(" has no member '")) .. Std.string(name)) .. Std.string("'"), pos);
       do return __moontalk_sema_Ty.TyAny end;
     end;
@@ -10068,7 +11409,7 @@ __moontalk_sema_TypeChecker.prototype.memberType = function(self,t,name,pos)
       self.report:error(Std.string(Std.string(Std.string(Std.string(Std.string("'") .. Std.string(name)) .. Std.string("' is static; use ")) .. Std.string(m.owner.name)) .. Std.string(".")) .. Std.string(name), pos);
     end;
     self:checkAccess(m, pos);
-    do return self:memberValueType(m) end;
+    do return self:memberRead(m, pos) end;
   elseif (tmp) == 8 then 
     do return __moontalk_sema_Ty.TyAny end;
   elseif (tmp) == 9 then 
@@ -10097,6 +11438,9 @@ __moontalk_sema_TypeChecker.prototype.superMember = function(self,name,pos)
     if (name == "toString") then 
       do return __moontalk_sema_Ty.TyFun(_hx_tab_array({}, 0), 0, __moontalk_sema_Ty.TyString, false) end;
     end;
+    if (self.cls:hasForeignAncestor()) then 
+      do return __moontalk_sema_Ty.TyAny end;
+    end;
     self.report:error((function() 
       local _hx_2
       if (self.cls.superClass == nil) then 
@@ -10107,9 +11451,38 @@ __moontalk_sema_TypeChecker.prototype.superMember = function(self,name,pos)
     do return __moontalk_sema_Ty.TyAny end;
   end;
   self:checkAccess(m, pos);
-  do return self:memberValueType(m) end
+  do return self:memberRead(m, pos) end
+end
+__moontalk_sema_TypeChecker.prototype.memberRead = function(self,m,pos) 
+  local _g = m.kind;
+  if (_g[1] == 2) then 
+    local _g1 = _g[3];
+    if (_g[2] == nil) then 
+      self.report:error(Std.string(Std.string("'") .. Std.string(m.name)) .. Std.string("' has a setter but no getter, so it cannot be read"), pos);
+      do return __moontalk_sema_Ty.TyAny end;
+    else
+      do return self:memberValueType(m) end;
+    end;
+  else
+    do return self:memberValueType(m) end;
+  end;
 end
 __moontalk_sema_TypeChecker.prototype.lvalueType = function(self,e) 
+  if (self.onCompletion ~= nil) then 
+    local _g = e.expr;
+    local tmp = _g[1];
+    if (tmp) == 1 then 
+      local name = _g[2];
+      if (name == "__mt_complete__") then 
+        do return self:typeOf(e) end;
+      end;
+    elseif (tmp) == 4 then 
+      local _g1 = _g[2];
+      local name = _g[3];
+      if (name == "__mt_complete__") then 
+        do return self:typeOf(e) end;
+      end;else end;
+  end;
   local _g = e.expr;
   local tmp = _g[1];
   if (tmp) == 1 then 
@@ -10228,6 +11601,26 @@ __moontalk_sema_TypeChecker.prototype.lvalueType = function(self,e)
   do return __moontalk_sema_Ty.TyAny end; end;
 end
 __moontalk_sema_TypeChecker.prototype.memberLvalue = function(self,m,pos,viaInstance) 
+  local _g = m.kind;
+  if (_g[1] == 2) then 
+    local _g1 = _g[2];
+    local _g = _g[3];
+    if (_g == nil) then 
+      self.report:error(Std.string(Std.string("'") .. Std.string(m.name)) .. Std.string("' has a getter but no setter, so it cannot be assigned"), pos);
+      do return __moontalk_sema_Ty.TyAny end;
+    else
+      local setter = _g;
+      self:checkAccess(_hx_o({__fields__={name=true,isStatic=true,kind=true,owner=true},name=m.name,isStatic=m.isStatic,kind=__moontalk_sema_MemberKind.MMethod(setter),owner=m.owner}), pos);
+      if ((not m.isStatic and self.staticCtx) and not viaInstance) then 
+        self.report:error(Std.string(Std.string("Instance member '") .. Std.string(m.name)) .. Std.string("' cannot be used in a static context"), pos);
+      end;
+      if (setter.params.length == 1) then 
+        do return self:typeOfHint(setter.params[0].type, m.owner.ctx) end;
+      else
+        do return __moontalk_sema_Ty.TyAny end;
+      end;
+    end;
+  end;
   self:checkAccess(m, pos);
   if ((not m.isStatic and self.staticCtx) and not viaInstance) then 
     self.report:error(Std.string(Std.string("Instance member '") .. Std.string(m.name)) .. Std.string("' cannot be used in a static context"), pos);
@@ -10240,7 +11633,11 @@ __moontalk_sema_TypeChecker.prototype.memberLvalue = function(self,m,pos,viaInst
   elseif (tmp) == 1 then 
     local _g = _g[2];
     self.report:error(Std.string(Std.string("Cannot assign to method '") .. Std.string(m.name)) .. Std.string("'"), pos);
-    do return __moontalk_sema_Ty.TyAny end; end;
+    do return __moontalk_sema_Ty.TyAny end;
+  elseif (tmp) == 2 then 
+    local _g1 = _g[2];
+    local _g = _g[3];
+    do return self:memberValueType(m) end; end;
 end
 __moontalk_sema_TypeChecker.prototype.checkAccess = function(self,m,pos) 
   local mods = __moontalk_sema_MemberTools.modifiers(m);
@@ -10322,7 +11719,24 @@ __moontalk_sema_TypeChecker.prototype.memberValueType = function(self,m)
     do return self:varTypeOf(v, m.owner.ctx, m.owner, m.isStatic) end;
   elseif (tmp) == 1 then 
     local f = _g[2];
-    do return self:funcType(f, m.owner.ctx) end; end;
+    do return self:funcType(f, m.owner.ctx) end;
+  elseif (tmp) == 2 then 
+    local g = _g[2];
+    local s = _g[3];
+    do return self:propertyType(g, s, m.owner.ctx) end; end;
+end
+__moontalk_sema_TypeChecker.prototype.propertyType = function(self,getter,setter,declCtx) 
+  if (getter ~= nil) then 
+    if (getter.ret ~= nil) then 
+      do return self:typeOfHint(getter.ret, declCtx) end;
+    else
+      do return __moontalk_sema_TypeChecker.implicitReturn(getter.body) end;
+    end;
+  end;
+  if ((setter ~= nil) and (setter.params.length == 1)) then 
+    do return self:typeOfHint(setter.params[0].type, declCtx) end;
+  end;
+  do return __moontalk_sema_Ty.TyAny end
 end
 __moontalk_sema_TypeChecker.prototype.funcType = function(self,f,declCtx) 
   local _g = _hx_tab_array({}, 0);
@@ -10369,9 +11783,481 @@ __moontalk_sema_TypeChecker.prototype.ctorType = function(self,c)
       end;
       do return __moontalk_sema_Ty.TyFun(_g, __moontalk_sema_TypeChecker.minArgs(k.ctor.params), __moontalk_sema_Ty.TyVoid, false) end;
     end;
+    if (k.foreignSuper ~= nil) then 
+      do return __moontalk_sema_Ty.TyFun(_hx_tab_array({}, 0), 0, __moontalk_sema_Ty.TyVoid, true) end;
+    end;
     k = k.superClass;
   end;
   do return __moontalk_sema_Ty.TyFun(_hx_tab_array({}, 0), 0, __moontalk_sema_Ty.TyVoid, false) end
+end
+__moontalk_sema_TypeChecker.prototype.scopeCompletions = function(self) 
+  local out = __moontalk_sema_CompletionList.new();
+  local i = self.scopes.length;
+  while (true) do _hx_do_first_1 = false;
+    
+    i = i - 1;
+    if (not ((i + 1) > 0)) then 
+      break;
+    end;
+    local map = self.scopes[i];
+    local _g_map = map;
+    local _g_keys = map:keys();
+    while (_g_keys:hasNext()) do _hx_do_first_2 = false;
+      
+      local key = _g_keys:next();
+      local _g_value = _g_map:get(key);
+      local _g_key = key;
+      local name = _g_key;
+      local l = _g_value;
+      out:add(name, (function() 
+        local _hx_1
+        if (l.isFunc) then 
+        _hx_1 = "function"; else 
+        _hx_1 = "variable"; end
+        return _hx_1
+      end )(), __moontalk_sema_TypeChecker.typeName(l.ty));
+    end;
+  end;
+  if (self.cls ~= nil) then 
+    local _g = 0;
+    local _g1 = self:classCompletions(self.cls, self.staticCtx);
+    while (_g < _g1.length) do _hx_do_first_1 = false;
+      
+      local item = _g1[_g];
+      _g = _g + 1;
+      out:push(item);
+    end;
+    if (not self.staticCtx) then 
+      out:add("this", "keyword", self.cls.qualifiedName);
+      if ((self.cls.superClass ~= nil) or (self.cls.foreignSuper ~= nil)) then 
+        out:add("super", "keyword", (function() 
+          local _hx_2
+          if (self.cls.superClass ~= nil) then 
+          _hx_2 = self.cls.superClass.qualifiedName; else 
+          _hx_2 = ""; end
+          return _hx_2
+        end )());
+      end;
+    end;
+  end;
+  local _g = 0;
+  local _g1 = self:globalCompletions(self.ctx);
+  while (_g < _g1.length) do _hx_do_first_1 = false;
+    
+    local item = _g1[_g];
+    _g = _g + 1;
+    out:push(item);
+  end;
+  do return out.items end
+end
+__moontalk_sema_TypeChecker.prototype.globalCompletions = function(self,ctx) 
+  local out = __moontalk_sema_CompletionList.new();
+  local ns = ctx.ns;
+  while (ns ~= nil) do _hx_do_first_1 = false;
+    
+    local map = ns.members;
+    local _g_map = map;
+    local _g_keys = map:keys();
+    while (_g_keys:hasNext()) do _hx_do_first_2 = false;
+      
+      local key = _g_keys:next();
+      local _g_value = _g_map:get(key);
+      local _g_key = key;
+      local name = _g_key;
+      local s = _g_value;
+      out:add(name, __moontalk_sema_TypeChecker.symKind(s), self:symDetail(s));
+    end;
+    ns = ns.parent;
+  end;
+  local _g = 0;
+  local _g1 = ctx.file.usings;
+  while (_g < _g1.length) do _hx_do_first_1 = false;
+    
+    local u = _g1[_g];
+    _g = _g + 1;
+    local tmp = u[1];
+    if (tmp) == 0 then 
+      local uns = u[2];
+      local map = uns.members;
+      local _g_map = map;
+      local _g_keys = map:keys();
+      while (_g_keys:hasNext()) do _hx_do_first_2 = false;
+        
+        local key = _g_keys:next();
+        local _g_value = _g_map:get(key);
+        local _g_key = key;
+        local name = _g_key;
+        local s = _g_value;
+        out:add(name, __moontalk_sema_TypeChecker.symKind(s), self:symDetail(s));
+      end;
+    elseif (tmp) == 1 then 
+      local c = u[2];
+      out:add(c.name, "class", c.qualifiedName);
+    elseif (tmp) == 4 then 
+      local _g = u[3];
+      local n = u[2];
+      out:add(n, __moontalk_sema_TypeChecker.symKind(u), self:symDetail(u));else end;
+  end;
+  local map = __moontalk_sema_Project.GLOBAL_BUILTINS;
+  local _g_map = map;
+  local _g_keys = map:keys();
+  while (_g_keys:hasNext()) do _hx_do_first_1 = false;
+    
+    local key = _g_keys:next();
+    local _g_value = _g_map:get(key);
+    local _g_key = key;
+    local name = _g_key;
+    local s = _g_value;
+    out:add(name, __moontalk_sema_TypeChecker.symKind(s), self:symDetail(s));
+  end;
+  local _g = 0;
+  local _g1 = Type.allEnums(__moontalk_Keyword);
+  while (_g < _g1.length) do _hx_do_first_1 = false;
+    
+    local k = _g1[_g];
+    _g = _g + 1;
+    local tmp;
+    local tmp1 = k[1];
+    if (tmp1) == 21 or (tmp1) == 22 then 
+      tmp = true;else
+    tmp = false; end;
+    if (not tmp) then 
+      out:add(__moontalk_TokenTools.keywordName(k), "keyword", "");
+    end;
+  end;
+  do return out.items end
+end
+__moontalk_sema_TypeChecker.prototype.classCompletions = function(self,c,statics) 
+  local out = __moontalk_sema_CompletionList.new();
+  local k = c;
+  local guard = 0;
+  while (true) do _hx_do_first_1 = false;
+    
+    local tmp;
+    if (k ~= nil) then 
+      guard = guard + 1;
+      tmp = (guard - 1) < 100;
+    else
+      tmp = false;
+    end;
+    if (not tmp) then 
+      break;
+    end;
+    local m = k.members:iterator();
+    while (m:hasNext()) do _hx_do_first_2 = false;
+      
+      local m = m:next();
+      if ((m.isStatic == statics) and not __moontalk_sema_TypeChecker.isAccessorMethod(m)) then 
+        local _g = m.kind;
+        local tmp;
+        if (_g[1] == 1) then 
+          local _g = _g[2];
+          tmp = true;
+        else
+          tmp = false;
+        end;
+        out:add(m.name, (function() 
+          local _hx_1
+          if (tmp) then 
+          _hx_1 = "method"; else 
+          _hx_1 = "field"; end
+          return _hx_1
+        end )(), __moontalk_sema_TypeChecker.typeName(self:memberValueType(m)));
+      end;
+    end;
+    if ((k.superClass == nil) and (k.foreignSuper ~= nil)) then 
+      local _g = 0;
+      local _g1 = self:foreignCompletions(k.foreignSuper, statics);
+      while (_g < _g1.length) do _hx_do_first_2 = false;
+        
+        local item = _g1[_g];
+        _g = _g + 1;
+        out:push(item);
+      end;
+    end;
+    k = k.superClass;
+  end;
+  if (not statics) then 
+    out:add("toString", "method", "() -> String");
+  end;
+  do return out.items end
+end
+__moontalk_sema_TypeChecker.prototype.foreignCompletions = function(self,v,statics) 
+  if (self.foreignMembers == nil) then 
+    do return _hx_tab_array({}, 0) end;
+  end;
+  local _g = v.decl.init;
+  if (_g == nil) then 
+    do return _hx_tab_array({}, 0) end;
+  else
+    local _g1 = _g.expr;
+    local _g = _g.pos;
+    if (_g1[1] == 6) then 
+      local _g = _g1[2];
+      local _g = _g1[3];
+      if (_g.length == 1) then 
+        local _g = _g[0];
+        local _g1 = _g.expr;
+        local _g = _g.pos;
+        if (_g1[1] == 0) then 
+          local _g = _g1[2];
+          if (_g[1] == 2) then 
+            local module = _g[2];
+            do return self.foreignMembers(module, statics) end;
+          else
+            do return _hx_tab_array({}, 0) end;
+          end;
+        else
+          do return _hx_tab_array({}, 0) end;
+        end;
+      else
+        do return _hx_tab_array({}, 0) end;
+      end;
+    else
+      do return _hx_tab_array({}, 0) end;
+    end;
+  end;
+end
+__moontalk_sema_TypeChecker.prototype.noteForeign = function(self,name,module) 
+  if (module == nil) then 
+    do return end;
+  end;
+  local ret = self.scopes[self.scopes.length - 1].h[name];
+  local l = (function() 
+    local _hx_1
+    if (ret == __haxe_ds_StringMap.tnull) then 
+    _hx_1 = nil; else 
+    _hx_1 = ret; end
+    return _hx_1
+  end )();
+  if (l ~= nil) then 
+    l.lua = module;
+  end;
+end
+__moontalk_sema_TypeChecker.prototype.foreignMemberType = function(self,module,name,statics) 
+  if ((module == nil) or (self.foreignMembers == nil)) then 
+    do return nil end;
+  end;
+  local _g = 0;
+  local _g1 = self.foreignMembers(module, statics);
+  while (_g < _g1.length) do _hx_do_first_1 = false;
+    
+    local item = _g1[_g];
+    _g = _g + 1;
+    if (item.label == name) then 
+      do return item.type end;
+    end;
+  end;
+  do return nil end
+end
+__moontalk_sema_TypeChecker.prototype.foreignType = function(self,e) 
+  local _g = e.expr;
+  local tmp = _g[1];
+  if (tmp) == 1 then 
+    local name = _g[2];
+    local l = self:findLocal(name);
+    if (l ~= nil) then 
+      do return l.lua end;
+    end;
+    if (((self.cls ~= nil) and (self.cls:findMember(name) == nil)) and not self.staticCtx) then 
+      do return self:foreignMemberType(__moontalk_sema_TypeChecker.foreignBase(self.cls), name, false) end;
+    end;
+    do return nil end;
+  elseif (tmp) == 4 then 
+    local o = _g[2];
+    local name = _g[3];
+    local tmp = o.expr[1];
+    if (tmp) == 2 or (tmp) == 3 then 
+      if ((self.cls == nil) or (self.cls:findMember(name) ~= nil)) then 
+        do return nil end;
+      else
+        do return self:foreignMemberType(__moontalk_sema_TypeChecker.foreignBase(self.cls), name, false) end;
+      end;else end;
+    local lua = self:requireVarNamed(o);
+    if (lua ~= nil) then 
+      do return self:foreignMemberType(__moontalk_sema_TypeChecker.requireModule(lua), name, true) end;
+    end;
+    local t = self:value(self:typeOf(o), o.pos);
+    local tmp = t[1];
+    if (tmp) == 7 then 
+      local c = t[2];
+      if (c:findMember(name) == nil) then 
+        do return self:foreignMemberType(__moontalk_sema_TypeChecker.foreignBase(c), name, false) end;
+      else
+        do return nil end;
+      end;
+    elseif (tmp) == 8 then 
+      local ft = self:foreignType(o);
+      if (ft ~= nil) then 
+        do return self:foreignMemberType(ft, name, false) end;
+      else
+        do return nil end;
+      end;else
+    do return nil end; end;
+  elseif (tmp) == 6 then 
+    local _g1 = _g[3];
+    local callee = _g[2];
+    local _g = callee.expr;
+    local tmp = _g[1];
+    if (tmp) == 1 then 
+      local _g = _g[2];
+      do return self:foreignType(callee) end;
+    elseif (tmp) == 4 then 
+      local _g1 = _g[2];
+      local _g = _g[3];
+      do return self:foreignType(callee) end;else
+    do return nil end; end;
+  elseif (tmp) == 7 then 
+    local _g1 = _g[3];
+    local type = _g[2];
+    do return __moontalk_sema_TypeChecker.requireModule(self.p:luaClassVar(type, self.ctx)) end;else
+  do return nil end; end;
+end
+__moontalk_sema_TypeChecker.prototype.namedTypeCompletions = function(self,name) 
+  local name1 = name;
+  if (name1) == "Array" then 
+    do return self:typeCompletions(__moontalk_sema_Ty.TyArray(nil)) end;
+  elseif (name1) == "Bool" then 
+    do return self:typeCompletions(__moontalk_sema_Ty.TyBool) end;
+  elseif (name1) == "Any" or (name1) == "Dynamic" or (name1) == "Void" then 
+    do return _hx_tab_array({}, 0) end;
+  elseif (name1) == "Float" then 
+    do return self:typeCompletions(__moontalk_sema_Ty.TyFloat) end;
+  elseif (name1) == "Int" then 
+    do return self:typeCompletions(__moontalk_sema_Ty.TyInt) end;
+  elseif (name1) == "String" then 
+    do return self:typeCompletions(__moontalk_sema_Ty.TyString) end;else
+  if (self.foreignMembers ~= nil) then 
+    do return self.foreignMembers(name, false) end;
+  else
+    do return _hx_tab_array({}, 0) end;
+  end; end;
+end
+__moontalk_sema_TypeChecker.prototype.requireVarNamed = function(self,e) 
+  local _g = e.expr;
+  if (_g[1] == 1) then 
+    local name = _g[2];
+    if ((self:findLocal(name) ~= nil) or ((self.cls ~= nil) and (self.cls:findMember(name) ~= nil))) then 
+      do return nil end;
+    end;
+    local _g = self.p:lookup(name, self.ctx);
+    if (_g ~= nil) then 
+      if (_g[1] == 2) then 
+        local v = _g[2];
+        if (__moontalk_sema_Project.isRequireVar(v.decl)) then 
+          do return v end;
+        end;
+      end;
+    end;
+  end;
+  do return nil end
+end
+__moontalk_sema_TypeChecker.prototype.typeCompletions = function(self,t) 
+  local names;
+  local names1 = t[1];
+  if (names1) == 0 then 
+    names = __moontalk_sema_TypeChecker.STRING_MEMBERS;
+  elseif (names1) == 1 or (names1) == 2 or (names1) == 3 then 
+    names = _hx_tab_array({[0]="toString"}, 1);
+  elseif (names1) == 5 then 
+    local _g = t[2];
+    names = __moontalk_sema_TypeChecker.ARRAY_MEMBERS;
+  elseif (names1) == 6 then 
+    local _g = t[2];
+    local _g = t[3];
+    names = __moontalk_sema_TypeChecker.DICT_MEMBERS;
+  elseif (names1) == 7 then 
+    local c = t[2];
+    do return self:classCompletions(c, false) end;else
+  names = _hx_tab_array({}, 0); end;
+  local out = __moontalk_sema_CompletionList.new();
+  local _g = 0;
+  while (_g < names.length) do _hx_do_first_1 = false;
+    
+    local n = names[_g];
+    _g = _g + 1;
+    local mt = __moontalk_sema_TypeChecker.builtinMember(t, n);
+    local tmp;
+    if (mt ~= nil) then 
+      if (mt == nil) then 
+        tmp = false;
+      else
+        if (mt[1] == 10) then 
+          local _g = mt[2];
+          local _g = mt[3];
+          local _g = mt[4];
+          local _g = mt[5];
+          tmp = true;
+        else
+          tmp = false;
+        end;
+      end;
+    else
+      tmp = false;
+    end;
+    local tmp1 = (function() 
+      local _hx_1
+      if (mt ~= nil) then 
+      _hx_1 = __moontalk_sema_TypeChecker.typeName(mt); else 
+      _hx_1 = ""; end
+      return _hx_1
+    end )();
+    out:add(n, (function() 
+      local _hx_2
+      if (tmp) then 
+      _hx_2 = "method"; else 
+      _hx_2 = "field"; end
+      return _hx_2
+    end )(), tmp1);
+  end;
+  do return out.items end
+end
+__moontalk_sema_TypeChecker.prototype.staticCompletions = function(self,s) 
+  local tmp = s[1];
+  if (tmp) == 0 then 
+    local ns = s[2];
+    local out = __moontalk_sema_CompletionList.new();
+    local map = ns.members;
+    local _g_map = map;
+    local _g_keys = map:keys();
+    while (_g_keys:hasNext()) do _hx_do_first_1 = false;
+      
+      local key = _g_keys:next();
+      local _g_value = _g_map:get(key);
+      local _g_key = key;
+      local name = _g_key;
+      local m = _g_value;
+      out:add(name, __moontalk_sema_TypeChecker.symKind(m), self:symDetail(m));
+    end;
+    do return out.items end;
+  elseif (tmp) == 1 then 
+    local c = s[2];
+    do return self:classCompletions(c, true) end;else
+  do return _hx_tab_array({}, 0) end; end;
+end
+__moontalk_sema_TypeChecker.prototype.symDetail = function(self,s) 
+  local tmp = s[1];
+  if (tmp) == 0 then 
+    local ns = s[2];
+    do return Std.string("namespace ") .. Std.string(ns.name) end;
+  elseif (tmp) == 1 then 
+    local c = s[2];
+    do return Std.string("class ") .. Std.string(c.qualifiedName) end;
+  elseif (tmp) == 2 then 
+    local v = s[2];
+    do return __moontalk_sema_TypeChecker.typeName(self:varTypeOf(v.decl, v.ctx, nil, true)) end;
+  elseif (tmp) == 3 then 
+    local f = s[2];
+    do return __moontalk_sema_TypeChecker.typeName(self:funcType(f.decl, f.ctx)) end;
+  elseif (tmp) == 4 then 
+    local _g = s[3];
+    local n = s[2];
+    local bt = __moontalk_sema_TypeChecker.builtinType(n);
+    if (bt ~= nil) then 
+      do return __moontalk_sema_TypeChecker.typeName(bt) end;
+    else
+      do return "type" end;
+    end; end;
 end
 __moontalk_sema_TypeChecker.prototype.withScopes = function(self,fn) 
   local saved_scopes = self.scopes;
@@ -10729,7 +12615,9 @@ local _hx_static_init = function()
   
   __moontalk_lua_LuaRuntime.MODULE_NAME = "moontalk_runtime";
   
-  __moontalk_lua_LuaRuntime.SOURCE = "-- moontalk runtime for Lua 5.1.\r\n-- Code produced by the moontalk Lua transpiler loads it with:\r\n--   local __mt = require(\"moontalk_runtime\")\r\n--\r\n-- Representation of moontalk values in Lua:\r\n--   String, Int, Float, Bool, null  -> Lua string, number, boolean, nil\r\n--   Array<T>                         -> table with elements at 0..length-1 and a `length` field\r\n--   Dictionary<K, V>                 -> plain table of key/value pairs (methods live in __mt.Dictionary\r\n--                                       so they can never clash with keys)\r\n--   class instances                  -> tables whose metatable is the class\r\n--\r\n-- Note: loading this module adds moontalk string methods (toUpper, indexOf, split, ...) to the\r\n-- shared string metatable, so `s:toUpper()` works on every Lua string.\r\n\r\nlocal M = {}\r\n\r\nlocal type, tostring, tonumber, setmetatable, getmetatable, rawget, next, select, error =\r\n\ttype, tostring, tonumber, setmetatable, getmetatable, rawget, next, select, error\r\nlocal floor, ceil, fmod = math.floor, math.ceil, math.fmod\r\nlocal concat = table.concat\r\nlocal format, sfind, ssub, supper, slower, smatch = string.format, string.find, string.sub, string.upper, string.lower, string.match\r\nlocal _print = print\r\n\r\n---------------------------------------------------------------------------- classes\r\n\r\nlocal Object = {}\r\nObject.__index = Object\r\nObject.__name = \"Object\"\r\nObject.__tostring = function(o) return M.str(o) end\r\nfunction Object.__init(self) end\r\nfunction Object.toString(self) return getmetatable(self).__name end\r\nfunction Object.new(...)\r\n\tlocal o = setmetatable({}, Object)\r\n\to:__init(...)\r\n\treturn o\r\nend\r\nM.Object = Object\r\n\r\n--- Creates a class. Instances look up methods through the class, the class through its superclass.\r\nfunction M.class(name, super)\r\n\tsuper = super or Object\r\n\tlocal cls = setmetatable({}, { __index = super })\r\n\tcls.__index = cls\r\n\tcls.__name = name\r\n\tcls.__super = super\r\n\tcls.__tostring = Object.__tostring -- metamethods are not inherited through __index\r\n\tcls.new = function(...)\r\n\t\tlocal o = setmetatable({}, cls)\r\n\t\to:__init(...)\r\n\t\treturn o\r\n\tend\r\n\treturn cls\r\nend\r\n\r\n--- The built-in Error class (declared for the type checker in Project.PRELUDE).\r\n--- toString gives \"Name: message\", or just \"Name\" when the message is empty.\r\nlocal Error = M.class(\"Error\")\r\nfunction Error.__init(self, message)\r\n\tif message == nil then message = \"\" end\r\n\tself.message = message\r\nend\r\nfunction Error.toString(self)\r\n\tlocal name = getmetatable(self).__name\r\n\tif self.message == \"\" then return name end\r\n\treturn name .. \": \" .. M.str(self.message)\r\nend\r\nM.Error = Error\r\n\r\n--- Lua's own errors (e.g. indexing nil) as seen by moontalk's catch: message is Lua's message,\r\n--- including the \"file.mt:line:\" it starts with.\r\nlocal RuntimeError = M.class(\"RuntimeError\", Error)\r\nM.RuntimeError = RuntimeError\r\n\r\n-- The value last raised by `throw`, to tell a thrown string from a Lua error message.\r\nlocal lastThrown\r\n\r\n--- `throw v`\r\nfunction M.throw(v)\r\n\tlastThrown = v\r\n\terror(v, 0)\r\nend\r\n\r\n--- What a catch clause sees for error value `e`: thrown values as they are, Lua errors as\r\n--- RuntimeError.\r\nfunction M.caught(e)\r\n\tif type(e) == \"string\" and e ~= lastThrown then\r\n\t\treturn RuntimeError.new(e)\r\n\tend\r\n\treturn e\r\nend\r\n\r\nlocal function isInt(v) return type(v) == \"number\" and v == floor(v) and v - v == 0 end\r\nlocal function isNumber(v) return type(v) == \"number\" end\r\n\r\nlocal primitiveChecks = {\r\n\tString = function(v) return type(v) == \"string\" end,\r\n\tInt = isInt, Long = isInt,\r\n\tFloat = isNumber, Double = isNumber, Number = isNumber,\r\n\tBool = function(v) return type(v) == \"boolean\" end,\r\n\tAny = function(v) return v ~= nil end,\r\n}\r\n\r\n--- `v is T`. T is a class table, or the name of a primitive type.\r\nfunction M.is(v, t)\r\n\tif type(t) == \"string\" then\r\n\t\tlocal check = primitiveChecks[t]\r\n\t\treturn check ~= nil and check(v)\r\n\tend\r\n\tif type(v) ~= \"table\" then return false end\r\n\tlocal c = getmetatable(v)\r\n\twhile c ~= nil do\r\n\t\tif c == t then return true end\r\n\t\tc = rawget(c, \"__super\")\r\n\tend\r\n\treturn false\r\nend\r\n\r\n---------------------------------------------------------------------------- Array\r\n\r\nlocal Array = M.class(\"Array\")\r\nM.Array = Array\r\n\r\nfunction Array.__init(self) self.length = 0 end\r\n\r\n--- Wraps a table holding elements at 0..n-1 (as generated for `[a, b, c]`).\r\nfunction M.array(t, n)\r\n\tt.length = n\r\n\treturn setmetatable(t, Array)\r\nend\r\n\r\nfunction Array.append(self, v)\r\n\tlocal n = self.length\r\n\tself[n] = v\r\n\tself.length = n + 1\r\nend\r\nArray.push = Array.append\r\n\r\nfunction Array.pop(self)\r\n\tlocal n = self.length\r\n\tif n == 0 then return nil end\r\n\tn = n - 1\r\n\tlocal v = self[n]\r\n\tself[n] = nil\r\n\tself.length = n\r\n\treturn v\r\nend\r\n\r\nfunction Array.insert(self, i, v)\r\n\tfor j = self.length - 1, i, -1 do self[j + 1] = self[j] end\r\n\tself[i] = v\r\n\tself.length = self.length + 1\r\nend\r\n\r\nfunction Array.removeAt(self, i)\r\n\tlocal n = self.length\r\n\tif i < 0 or i >= n then return nil end\r\n\tlocal v = self[i]\r\n\tfor j = i, n - 2 do self[j] = self[j + 1] end\r\n\tself[n - 1] = nil\r\n\tself.length = n - 1\r\n\treturn v\r\nend\r\n\r\nfunction Array.indexOf(self, v)\r\n\tfor i = 0, self.length - 1 do\r\n\t\tif self[i] == v then return i end\r\n\tend\r\n\treturn -1\r\nend\r\n\r\nfunction Array.contains(self, v) return Array.indexOf(self, v) >= 0 end\r\n\r\nfunction Array.clear(self)\r\n\tfor i = 0, self.length - 1 do self[i] = nil end\r\n\tself.length = 0\r\nend\r\n\r\nfunction Array.join(self, sep)\r\n\tlocal parts = {}\r\n\tfor i = 0, self.length - 1 do parts[i + 1] = M.str(self[i]) end\r\n\treturn concat(parts, sep or \", \")\r\nend\r\n\r\nfunction Array.toString(self) return \"[\" .. Array.join(self, \", \") .. \"]\" end\r\n\r\n---------------------------------------------------------------------------- Dictionary\r\n\r\n-- Not a class: dictionaries have no __index, so `d[k]` and `d.k` only ever see stored entries.\r\n-- Methods are called as __mt.Dictionary.<name>(d, ...).\r\nlocal Dictionary = { __name = \"Dictionary\", __super = Object }\r\nDictionary.__tostring = Object.__tostring\r\nM.Dictionary = Dictionary\r\n\r\nfunction M.dict(t) return setmetatable(t, Dictionary) end\r\nfunction Dictionary.new() return setmetatable({}, Dictionary) end\r\n\r\nfunction Dictionary.keys(d)\r\n\tlocal a = M.array({}, 0)\r\n\tfor k in next, d do Array.append(a, k) end\r\n\treturn a\r\nend\r\n\r\nfunction Dictionary.values(d)\r\n\tlocal a = M.array({}, 0)\r\n\tfor _, v in next, d do Array.append(a, v) end\r\n\treturn a\r\nend\r\n\r\nfunction Dictionary.count(d)\r\n\tlocal n = 0\r\n\tfor _ in next, d do n = n + 1 end\r\n\treturn n\r\nend\r\n\r\nfunction Dictionary.containsKey(d, k) return rawget(d, k) ~= nil end\r\n\r\nfunction Dictionary.remove(d, k)\r\n\tlocal had = rawget(d, k) ~= nil\r\n\td[k] = nil\r\n\treturn had\r\nend\r\n\r\nfunction Dictionary.clear(d)\r\n\tfor k in next, d do d[k] = nil end\r\nend\r\n\r\nfunction Dictionary.toString(d)\r\n\tlocal parts = {}\r\n\tfor k, v in next, d do parts[#parts + 1] = M.str(k) .. \": \" .. M.str(v) end\r\n\treturn \"{\" .. concat(parts, \", \") .. \"}\"\r\nend\r\n\r\n--- Method call on a receiver whose type was unknown at compile time.\r\nfunction M.invoke(o, name, ...)\r\n\tif getmetatable(o) == Dictionary then return Dictionary[name](o, ...) end\r\n\tlocal f = o[name]\r\n\tif f == nil then error(\"no method '\" .. name .. \"' on \" .. M.str(o), 2) end\r\n\treturn f(o, ...)\r\nend\r\n\r\n---------------------------------------------------------------------------- strings\r\n\r\nlocal StringMethods = setmetatable({}, { __index = string })\r\ngetmetatable(\"\").__index = StringMethods\r\n\r\nfunction StringMethods.toUpper(s) return supper(s) end\r\nfunction StringMethods.toLower(s) return slower(s) end\r\nfunction StringMethods.trim(s) return smatch(s, \"^%s*(.-)%s*$\") end\r\nfunction StringMethods.toString(s) return s end\r\nfunction StringMethods.charAt(s, i) return ssub(s, i + 1, i + 1) end\r\nfunction StringMethods.contains(s, sub) return sfind(s, sub, 1, true) ~= nil end\r\nfunction StringMethods.startsWith(s, prefix) return ssub(s, 1, #prefix) == prefix end\r\nfunction StringMethods.endsWith(s, suffix) return suffix == \"\" or ssub(s, -#suffix) == suffix end\r\n\r\n--- 0-based index of `sub`, or -1.\r\nfunction StringMethods.indexOf(s, sub, from)\r\n\tlocal i = sfind(s, sub, (from or 0) + 1, true)\r\n\treturn i and i - 1 or -1\r\nend\r\n\r\n--- Characters from `first` up to (not including) `last`, 0-based.\r\nfunction StringMethods.substring(s, first, last)\r\n\treturn ssub(s, first + 1, last)\r\nend\r\n\r\nfunction StringMethods.split(s, sep)\r\n\tlocal out = M.array({}, 0)\r\n\tif sep == \"\" then\r\n\t\tfor i = 1, #s do Array.append(out, ssub(s, i, i)) end\r\n\t\treturn out\r\n\tend\r\n\tlocal pos = 1\r\n\twhile true do\r\n\t\tlocal a, b = sfind(s, sep, pos, true)\r\n\t\tif a == nil then break end\r\n\t\tArray.append(out, ssub(s, pos, a - 1))\r\n\t\tpos = b + 1\r\n\tend\r\n\tArray.append(out, ssub(s, pos))\r\n\treturn out\r\nend\r\n\r\nfunction StringMethods.replace(s, from, to)\r\n\tif from == \"\" then return s end\r\n\tlocal parts, pos = {}, 1\r\n\twhile true do\r\n\t\tlocal a, b = sfind(s, from, pos, true)\r\n\t\tif a == nil then break end\r\n\t\tparts[#parts + 1] = ssub(s, pos, a - 1)\r\n\t\tparts[#parts + 1] = to\r\n\t\tpos = b + 1\r\n\tend\r\n\tparts[#parts + 1] = ssub(s, pos)\r\n\treturn concat(parts)\r\nend\r\n\r\nfunction M.charAt(s, i) return ssub(s, i + 1, i + 1) end\r\n\r\n---------------------------------------------------------------------------- operators\r\n\r\n--- Converts any value to its moontalk string form.\r\nfunction M.str(v)\r\n\tlocal t = type(v)\r\n\tif t == \"string\" then return v end\r\n\tif t == \"nil\" then return \"null\" end\r\n\tif t == \"boolean\" then return v and \"true\" or \"false\" end\r\n\tif t == \"number\" then\r\n\t\tif v == floor(v) and v > -1e15 and v < 1e15 then return format(\"%d\", v) end\r\n\t\treturn tostring(v)\r\n\tend\r\n\tif t == \"table\" then\r\n\t\tlocal meta = getmetatable(v)\r\n\t\tif meta == Dictionary then return Dictionary.toString(v) end\r\n\t\tif meta ~= nil then\r\n\t\t\tlocal f = v.toString\r\n\t\t\tif f ~= nil then return f(v) end\r\n\t\tend\r\n\tend\r\n\treturn tostring(v)\r\nend\r\n\r\n--- `a + b` when the operand types were unknown at compile time.\r\nfunction M.add(a, b)\r\n\tif type(a) == \"string\" or type(b) == \"string\" then return M.str(a) .. M.str(b) end\r\n\treturn a + b\r\nend\r\n\r\n--- Integer division, truncating toward zero.\r\nfunction M.idiv(a, b)\r\n\tlocal q = a / b\r\n\tif q >= 0 then return floor(q) end\r\n\treturn ceil(q)\r\nend\r\n\r\n--- `%` with the sign of the dividend, as in C, Java and C#.\r\nM.mod = fmod\r\n\r\n--- `x.length`\r\nfunction M.len(v)\r\n\tlocal t = type(v)\r\n\tif t == \"string\" then return #v end\r\n\tif t == \"table\" then\r\n\t\tif getmetatable(v) == Dictionary then return Dictionary.count(v) end\r\n\t\treturn v.length\r\n\tend\r\n\terror(\"cannot take the length of \" .. M.str(v), 2)\r\nend\r\n\r\n--- Iterator for `foreach`: yields (position, item). Arrays and strings yield their items,\r\n--- dictionaries and plain tables yield their keys.\r\nfunction M.iter(v)\r\n\tlocal t = type(v)\r\n\tif t == \"table\" then\r\n\t\tlocal meta = getmetatable(v)\r\n\t\tif meta ~= Dictionary and meta ~= nil and v.length ~= nil then\r\n\t\t\tlocal i = -1\r\n\t\t\treturn function()\r\n\t\t\t\ti = i + 1\r\n\t\t\t\tif i < v.length then return i, v[i] end\r\n\t\t\tend\r\n\t\tend\r\n\t\tlocal k = nil\r\n\t\treturn function()\r\n\t\t\tk = next(v, k)\r\n\t\t\treturn k, k\r\n\t\tend\r\n\telseif t == \"string\" then\r\n\t\tlocal i = 0\r\n\t\treturn function()\r\n\t\t\ti = i + 1\r\n\t\t\tif i <= #v then return i, ssub(v, i, i) end\r\n\t\tend\r\n\tend\r\n\terror(\"cannot iterate over \" .. M.str(v), 2)\r\nend\r\n\r\n---------------------------------------------------------------------------- Std / Sys\r\n\r\nfunction M.print(...)\r\n\tlocal n = select(\"#\", ...)\r\n\tlocal parts = { ... }\r\n\tfor i = 1, n do parts[i] = M.str(parts[i]) end\r\n\t_print(concat(parts, \"\\t\", 1, n))\r\nend\r\n\r\nM.String = M.str\r\n\r\n-- Sys.args(): the program's command-line arguments (Lua's global `arg`, from index 1)\r\nfunction M.args()\r\n\tlocal a = rawget(_G, \"arg\")\r\n\tlocal out = {}\r\n\tlocal n = 0\r\n\tif type(a) == \"table\" then\r\n\t\tfor i = 1, #a do out[n] = tostring(a[i]) n = n + 1 end\r\n\tend\r\n\treturn M.array(out, n)\r\nend\r\n\r\nfunction M.Int(v)\r\n\tif type(v) == \"string\" then v = tonumber(v) end\r\n\tif type(v) == \"boolean\" then return v and 1 or 0 end\r\n\tif v == nil then return nil end\r\n\tif v >= 0 then return floor(v) end\r\n\treturn ceil(v)\r\nend\r\n\r\nfunction M.Float(v)\r\n\tif type(v) == \"string\" then return tonumber(v) end\r\n\tif type(v) == \"boolean\" then return v and 1 or 0 end\r\n\treturn v\r\nend\r\n\r\nfunction M.Bool(v)\r\n\tif type(v) == \"string\" then return v == \"true\" end\r\n\tif type(v) == \"number\" then return v ~= 0 end\r\n\treturn v == true\r\nend\r\n\r\nreturn M\r\n";
+  __moontalk_lua_LuaRuntime.SOURCE = "-- moontalk runtime for Lua 5.1.\r\n-- Code produced by the moontalk Lua transpiler loads it with:\r\n--   local __mt = require(\"moontalk_runtime\")\r\n--\r\n-- Representation of moontalk values in Lua:\r\n--   String, Int, Float, Bool, null  -> Lua string, number, boolean, nil\r\n--   Array<T>                         -> table with elements at 0..length-1 and a `length` field\r\n--   Dictionary<K, V>                 -> plain table of key/value pairs (methods live in __mt.Dictionary\r\n--                                       so they can never clash with keys)\r\n--   class instances                  -> tables whose metatable is the class\r\n--\r\n-- Note: loading this module adds moontalk string methods (toUpper, indexOf, split, ...) to the\r\n-- shared string metatable, so `s:toUpper()` works on every Lua string.\r\n\r\nlocal M = {}\r\n\r\nlocal type, tostring, tonumber, setmetatable, getmetatable, rawget, next, select, error =\r\n\ttype, tostring, tonumber, setmetatable, getmetatable, rawget, next, select, error\r\nlocal floor, ceil, fmod = math.floor, math.ceil, math.fmod\r\nlocal concat = table.concat\r\nlocal format, sfind, ssub, supper, slower, smatch = string.format, string.find, string.sub, string.upper, string.lower, string.match\r\nlocal _print = print\r\n\r\n---------------------------------------------------------------------------- classes\r\n\r\nlocal Object = {}\r\nObject.__index = Object\r\nObject.__name = \"Object\"\r\nObject.__tostring = function(o) return M.str(o) end\r\nfunction Object.__init(self) end\r\nfunction Object.toString(self) return getmetatable(self).__name end\r\nfunction Object.new(...)\r\n\tlocal o = setmetatable({}, Object)\r\n\to:__init(...)\r\n\treturn o\r\nend\r\nM.Object = Object\r\n\r\n--- Creates a class. Instances look up methods through the class, the class through its superclass.\r\nfunction M.class(name, super)\r\n\tsuper = super or Object\r\n\tlocal cls = setmetatable({}, { __index = super })\r\n\tcls.__index = cls\r\n\tcls.__name = name\r\n\tcls.__super = super\r\n\tcls.__tostring = Object.__tostring -- metamethods are not inherited through __index\r\n\tcls.new = function(...)\r\n\t\tlocal o = setmetatable({}, cls)\r\n\t\to:__init(...)\r\n\t\treturn o\r\n\tend\r\n\treturn cls\r\nend\r\n\r\n--- The built-in Error class (declared for the type checker in Project.PRELUDE).\r\n--- toString gives \"Name: message\", or just \"Name\" when the message is empty.\r\nlocal Error = M.class(\"Error\")\r\nfunction Error.__init(self, message)\r\n\tif message == nil then message = \"\" end\r\n\tself.message = message\r\nend\r\nfunction Error.toString(self)\r\n\tlocal name = getmetatable(self).__name\r\n\tif self.message == \"\" then return name end\r\n\treturn name .. \": \" .. M.str(self.message)\r\nend\r\nM.Error = Error\r\n\r\n--- Lua's own errors (e.g. indexing nil) as seen by moontalk's catch: message is Lua's message,\r\n--- including the \"file.mt:line:\" it starts with.\r\nlocal RuntimeError = M.class(\"RuntimeError\", Error)\r\nM.RuntimeError = RuntimeError\r\n\r\n-- The value last raised by `throw`, to tell a thrown string from a Lua error message.\r\nlocal lastThrown\r\n\r\n--- `throw v`\r\nfunction M.throw(v)\r\n\tlastThrown = v\r\n\terror(v, 0)\r\nend\r\n\r\n--- What a catch clause sees for error value `e`: thrown values as they are, Lua errors as\r\n--- RuntimeError.\r\nfunction M.caught(e)\r\n\tif type(e) == \"string\" and e ~= lastThrown then\r\n\t\treturn RuntimeError.new(e)\r\n\tend\r\n\treturn e\r\nend\r\n\r\n--------------------------------------------------------------- classes extending Lua/host classes\r\n\r\n-- A moontalk class whose superclass is a Lua value (e.g. `var App := require(\"sunaba.App\");`\r\n-- then `class Main extends App`) uses prototype-style classes, the layout Haxe's Lua output uses:\r\n--   cls.prototype        instance methods (instances look them up through it)\r\n--   cls.super(self, ...) the constructor\r\n--   cls.new(...)         creates an instance and runs cls.super on it\r\n-- so such classes can extend classes compiled from Haxe (Sunaba's API) and be used by them.\r\n\r\n--- Optional host hook: function(name, base) returning a new prototype-style class. Sunaba sets\r\n--- it to its `class` function, so the engine sees moontalk classes as its own.\r\nM.hostclass = nil\r\n\r\nlocal function protoOf(c)\r\n\tif c == nil then return nil end\r\n\treturn rawget(c, \"prototype\") or c\r\nend\r\n\r\n--- Creates a prototype-style class named `name` extending `base`.\r\nfunction M.extend(name, base)\r\n\tif M.hostclass ~= nil then\r\n\t\treturn M.hostclass(name, base)\r\n\tend\r\n\tlocal cls = { __name__ = name, __super__ = base }\r\n\tlocal proto = { __class__ = cls }\r\n\tcls.prototype = proto\r\n\tif base ~= nil then\r\n\t\tsetmetatable(proto, { __index = protoOf(base) })\r\n\tend\r\n\tlocal instanceMeta = { __index = proto, __tostring = function(o) return M.str(o) end }\r\n\tcls.super = function(self, ...)\r\n\t\tif base ~= nil then\r\n\t\t\tlocal init = rawget(base, \"super\") or base.__init\r\n\t\t\tif init ~= nil then init(self, ...) end\r\n\t\tend\r\n\tend\r\n\tcls.new = function(...)\r\n\t\tlocal o = setmetatable({}, instanceMeta)\r\n\t\tcls.super(o, ...)\r\n\t\treturn o\r\n\tend\r\n\treturn cls\r\nend\r\n\r\n--- Table holding the instance methods of a class of either kind.\r\nM.proto = protoOf\r\n\r\nlocal function superOf(c)\r\n\tlocal s = rawget(c, \"__super__\")\r\n\tif s == nil then\r\n\t\tlocal p = rawget(c, \"prototype\")\r\n\t\tif type(p) == \"table\" then s = rawget(p, \"__super__\") end\r\n\tend\r\n\treturn s\r\nend\r\n\r\nlocal function isInt(v) return type(v) == \"number\" and v == floor(v) and v - v == 0 end\r\nlocal function isNumber(v) return type(v) == \"number\" end\r\n\r\nlocal primitiveChecks = {\r\n\tString = function(v) return type(v) == \"string\" end,\r\n\tInt = isInt, Long = isInt,\r\n\tFloat = isNumber, Double = isNumber, Number = isNumber,\r\n\tBool = function(v) return type(v) == \"boolean\" end,\r\n\tAny = function(v) return v ~= nil end,\r\n}\r\n\r\n--- `v is T`. T is a class table, or the name of a primitive type.\r\nfunction M.is(v, t)\r\n\tif type(t) == \"string\" then\r\n\t\tlocal check = primitiveChecks[t]\r\n\t\treturn check ~= nil and check(v)\r\n\tend\r\n\tif type(v) ~= \"table\" or type(t) ~= \"table\" then return false end\r\n\tif rawget(t, \"prototype\") ~= nil then\r\n\t\t-- prototype-style class (Haxe's, or a moontalk class extending one)\r\n\t\tlocal c = v.__class__\r\n\t\tlocal guard = 0\r\n\t\twhile c ~= nil and guard < 100 do\r\n\t\t\tif c == t then return true end\r\n\t\t\tc = superOf(c)\r\n\t\t\tguard = guard + 1\r\n\t\tend\r\n\t\treturn false\r\n\tend\r\n\tlocal c = getmetatable(v)\r\n\twhile c ~= nil do\r\n\t\tif c == t then return true end\r\n\t\tc = rawget(c, \"__super\")\r\n\tend\r\n\treturn false\r\nend\r\n\r\n---------------------------------------------------------------------------- Array\r\n\r\nlocal Array = M.class(\"Array\")\r\nM.Array = Array\r\n\r\nfunction Array.__init(self) self.length = 0 end\r\n\r\n--- Wraps a table holding elements at 0..n-1 (as generated for `[a, b, c]`).\r\nfunction M.array(t, n)\r\n\tt.length = n\r\n\treturn setmetatable(t, Array)\r\nend\r\n\r\nfunction Array.append(self, v)\r\n\tlocal n = self.length\r\n\tself[n] = v\r\n\tself.length = n + 1\r\nend\r\nArray.push = Array.append\r\n\r\nfunction Array.pop(self)\r\n\tlocal n = self.length\r\n\tif n == 0 then return nil end\r\n\tn = n - 1\r\n\tlocal v = self[n]\r\n\tself[n] = nil\r\n\tself.length = n\r\n\treturn v\r\nend\r\n\r\nfunction Array.insert(self, i, v)\r\n\tfor j = self.length - 1, i, -1 do self[j + 1] = self[j] end\r\n\tself[i] = v\r\n\tself.length = self.length + 1\r\nend\r\n\r\nfunction Array.removeAt(self, i)\r\n\tlocal n = self.length\r\n\tif i < 0 or i >= n then return nil end\r\n\tlocal v = self[i]\r\n\tfor j = i, n - 2 do self[j] = self[j + 1] end\r\n\tself[n - 1] = nil\r\n\tself.length = n - 1\r\n\treturn v\r\nend\r\n\r\nfunction Array.indexOf(self, v)\r\n\tfor i = 0, self.length - 1 do\r\n\t\tif self[i] == v then return i end\r\n\tend\r\n\treturn -1\r\nend\r\n\r\nfunction Array.contains(self, v) return Array.indexOf(self, v) >= 0 end\r\n\r\nfunction Array.clear(self)\r\n\tfor i = 0, self.length - 1 do self[i] = nil end\r\n\tself.length = 0\r\nend\r\n\r\nfunction Array.join(self, sep)\r\n\tlocal parts = {}\r\n\tfor i = 0, self.length - 1 do parts[i + 1] = M.str(self[i]) end\r\n\treturn concat(parts, sep or \", \")\r\nend\r\n\r\nfunction Array.toString(self) return \"[\" .. Array.join(self, \", \") .. \"]\" end\r\n\r\n---------------------------------------------------------------------------- Dictionary\r\n\r\n-- Not a class: dictionaries have no __index, so `d[k]` and `d.k` only ever see stored entries.\r\n-- Methods are called as __mt.Dictionary.<name>(d, ...).\r\nlocal Dictionary = { __name = \"Dictionary\", __super = Object }\r\nDictionary.__tostring = Object.__tostring\r\nM.Dictionary = Dictionary\r\n\r\nfunction M.dict(t) return setmetatable(t, Dictionary) end\r\nfunction Dictionary.new() return setmetatable({}, Dictionary) end\r\n\r\nfunction Dictionary.keys(d)\r\n\tlocal a = M.array({}, 0)\r\n\tfor k in next, d do Array.append(a, k) end\r\n\treturn a\r\nend\r\n\r\nfunction Dictionary.values(d)\r\n\tlocal a = M.array({}, 0)\r\n\tfor _, v in next, d do Array.append(a, v) end\r\n\treturn a\r\nend\r\n\r\nfunction Dictionary.count(d)\r\n\tlocal n = 0\r\n\tfor _ in next, d do n = n + 1 end\r\n\treturn n\r\nend\r\n\r\nfunction Dictionary.containsKey(d, k) return rawget(d, k) ~= nil end\r\n\r\nfunction Dictionary.remove(d, k)\r\n\tlocal had = rawget(d, k) ~= nil\r\n\td[k] = nil\r\n\treturn had\r\nend\r\n\r\nfunction Dictionary.clear(d)\r\n\tfor k in next, d do d[k] = nil end\r\nend\r\n\r\nfunction Dictionary.toString(d)\r\n\tlocal parts = {}\r\n\tfor k, v in next, d do parts[#parts + 1] = M.str(k) .. \": \" .. M.str(v) end\r\n\treturn \"{\" .. concat(parts, \", \") .. \"}\"\r\nend\r\n\r\n--- Method call on a receiver whose type was unknown at compile time.\r\n--- `o.name(...)` when the type of `o` was unknown at compile time.\r\nfunction M.invoke(o, name, ...)\r\n\tif getmetatable(o) == Dictionary then return Dictionary[name](o, ...) end\r\n\tlocal f = o[name]\r\n\tif f == nil then error(\"no method '\" .. name .. \"' on \" .. M.str(o), 2) end\r\n\t-- a function stored on a class itself (as Haxe compiles statics) takes no `self`\r\n\tif type(o) == \"table\" and rawget(o, \"prototype\") ~= nil and rawget(o, name) ~= nil then\r\n\t\treturn f(...)\r\n\tend\r\n\treturn f(o, ...)\r\nend\r\n\r\n---------------------------------------------------------------------------- strings\r\n\r\n-- Chains to whatever indexed strings before (normally the `string` table), so a host that\r\n-- already added string methods keeps them.\r\nlocal stringMeta = getmetatable(\"\")\r\nlocal oldStringIndex = stringMeta.__index or string\r\nlocal StringMethods = {}\r\nif type(oldStringIndex) == \"function\" then\r\n\tstringMeta.__index = function(str, k)\r\n\t\tlocal m = StringMethods[k]\r\n\t\tif m ~= nil then return m end\r\n\t\treturn oldStringIndex(str, k)\r\n\tend\r\nelse\r\n\tsetmetatable(StringMethods, { __index = oldStringIndex })\r\n\tstringMeta.__index = StringMethods\r\nend\r\n\r\nfunction StringMethods.toUpper(s) return supper(s) end\r\nfunction StringMethods.toLower(s) return slower(s) end\r\nfunction StringMethods.trim(s) return smatch(s, \"^%s*(.-)%s*$\") end\r\nfunction StringMethods.toString(s) return s end\r\nfunction StringMethods.charAt(s, i) return ssub(s, i + 1, i + 1) end\r\nfunction StringMethods.contains(s, sub) return sfind(s, sub, 1, true) ~= nil end\r\nfunction StringMethods.startsWith(s, prefix) return ssub(s, 1, #prefix) == prefix end\r\nfunction StringMethods.endsWith(s, suffix) return suffix == \"\" or ssub(s, -#suffix) == suffix end\r\n\r\n--- 0-based index of `sub`, or -1.\r\nfunction StringMethods.indexOf(s, sub, from)\r\n\tlocal i = sfind(s, sub, (from or 0) + 1, true)\r\n\treturn i and i - 1 or -1\r\nend\r\n\r\n--- Characters from `first` up to (not including) `last`, 0-based.\r\nfunction StringMethods.substring(s, first, last)\r\n\treturn ssub(s, first + 1, last)\r\nend\r\n\r\nfunction StringMethods.split(s, sep)\r\n\tlocal out = M.array({}, 0)\r\n\tif sep == \"\" then\r\n\t\tfor i = 1, #s do Array.append(out, ssub(s, i, i)) end\r\n\t\treturn out\r\n\tend\r\n\tlocal pos = 1\r\n\twhile true do\r\n\t\tlocal a, b = sfind(s, sep, pos, true)\r\n\t\tif a == nil then break end\r\n\t\tArray.append(out, ssub(s, pos, a - 1))\r\n\t\tpos = b + 1\r\n\tend\r\n\tArray.append(out, ssub(s, pos))\r\n\treturn out\r\nend\r\n\r\nfunction StringMethods.replace(s, from, to)\r\n\tif from == \"\" then return s end\r\n\tlocal parts, pos = {}, 1\r\n\twhile true do\r\n\t\tlocal a, b = sfind(s, from, pos, true)\r\n\t\tif a == nil then break end\r\n\t\tparts[#parts + 1] = ssub(s, pos, a - 1)\r\n\t\tparts[#parts + 1] = to\r\n\t\tpos = b + 1\r\n\tend\r\n\tparts[#parts + 1] = ssub(s, pos)\r\n\treturn concat(parts)\r\nend\r\n\r\nfunction M.charAt(s, i) return ssub(s, i + 1, i + 1) end\r\n\r\n---------------------------------------------------------------------------- operators\r\n\r\n--- Converts any value to its moontalk string form.\r\n-- `o.name` where o is not known to be a moontalk object (a Lua or Haxe object, or a value of\r\n-- unknown type). Haxe compiles a property with a getter to a get_name method, and its field is\r\n-- nil, so the getter is called when there is one. A class table (with a `prototype`) has static\r\n-- getters, called without `self`.\r\nfunction M.get(o, name, getter)\r\n\tif type(o) == \"table\" then\r\n\t\tlocal f = o[getter]\r\n\t\tif type(f) == \"function\" then\r\n\t\t\tif rawget(o, \"prototype\") ~= nil and rawget(o, getter) ~= nil then return f() end\r\n\t\t\treturn f(o)\r\n\t\tend\r\n\telseif o == nil then\r\n\t\terror(\"attempt to index a nil value (reading '\" .. name .. \"')\", 2)\r\n\tend\r\n\treturn o[name]\r\nend\r\n\r\n-- `o.name = value`, the same way: through a set_name method when there is one.\r\nfunction M.set(o, name, setter, value)\r\n\tif type(o) == \"table\" then\r\n\t\tlocal f = o[setter]\r\n\t\tif type(f) == \"function\" then\r\n\t\t\tif rawget(o, \"prototype\") ~= nil and rawget(o, setter) ~= nil then f(value) else f(o, value) end\r\n\t\t\treturn\r\n\t\tend\r\n\telseif o == nil then\r\n\t\terror(\"attempt to index a nil value (setting '\" .. name .. \"')\", 2)\r\n\tend\r\n\to[name] = value\r\nend\r\n\r\nfunction M.str(v)\r\n\tlocal t = type(v)\r\n\tif t == \"string\" then return v end\r\n\tif t == \"nil\" then return \"null\" end\r\n\tif t == \"boolean\" then return v and \"true\" or \"false\" end\r\n\tif t == \"number\" then\r\n\t\tif v == floor(v) and v > -1e15 and v < 1e15 then return format(\"%d\", v) end\r\n\t\treturn tostring(v)\r\n\tend\r\n\tif t == \"table\" then\r\n\t\tlocal meta = getmetatable(v)\r\n\t\tif meta == Dictionary then return Dictionary.toString(v) end\r\n\t\tif meta ~= nil then\r\n\t\t\tlocal f = v.toString\r\n\t\t\tif f ~= nil then return f(v) end\r\n\t\tend\r\n\tend\r\n\treturn tostring(v)\r\nend\r\n\r\n--- `a + b` when the operand types were unknown at compile time.\r\nfunction M.add(a, b)\r\n\tif type(a) == \"string\" or type(b) == \"string\" then return M.str(a) .. M.str(b) end\r\n\treturn a + b\r\nend\r\n\r\n--- Integer division, truncating toward zero.\r\nfunction M.idiv(a, b)\r\n\tlocal q = a / b\r\n\tif q >= 0 then return floor(q) end\r\n\treturn ceil(q)\r\nend\r\n\r\n--- `%` with the sign of the dividend, as in C, Java and C#.\r\nM.mod = fmod\r\n\r\n--- `x.length`\r\nfunction M.len(v)\r\n\tlocal t = type(v)\r\n\tif t == \"string\" then return #v end\r\n\tif t == \"table\" then\r\n\t\tif getmetatable(v) == Dictionary then return Dictionary.count(v) end\r\n\t\treturn v.length\r\n\tend\r\n\terror(\"cannot take the length of \" .. M.str(v), 2)\r\nend\r\n\r\n--- Iterator for `foreach`: yields (position, item). Arrays and strings yield their items,\r\n--- dictionaries and plain tables yield their keys.\r\nfunction M.iter(v)\r\n\tlocal t = type(v)\r\n\tif t == \"table\" then\r\n\t\tlocal meta = getmetatable(v)\r\n\t\tif meta ~= Dictionary and meta ~= nil and v.length ~= nil then\r\n\t\t\tlocal i = -1\r\n\t\t\treturn function()\r\n\t\t\t\ti = i + 1\r\n\t\t\t\tif i < v.length then return i, v[i] end\r\n\t\t\tend\r\n\t\tend\r\n\t\tlocal k = nil\r\n\t\treturn function()\r\n\t\t\tk = next(v, k)\r\n\t\t\treturn k, k\r\n\t\tend\r\n\telseif t == \"string\" then\r\n\t\tlocal i = 0\r\n\t\treturn function()\r\n\t\t\ti = i + 1\r\n\t\t\tif i <= #v then return i, ssub(v, i, i) end\r\n\t\tend\r\n\tend\r\n\terror(\"cannot iterate over \" .. M.str(v), 2)\r\nend\r\n\r\n---------------------------------------------------------------------------- Std / Sys\r\n\r\nfunction M.print(...)\r\n\tlocal n = select(\"#\", ...)\r\n\tlocal parts = { ... }\r\n\tfor i = 1, n do parts[i] = M.str(parts[i]) end\r\n\t_print(concat(parts, \"\\t\", 1, n))\r\nend\r\n\r\nM.String = M.str\r\n\r\n-- Sys.args(): the program's command-line arguments (Lua's global `arg`, from index 1)\r\nfunction M.args()\r\n\tlocal a = rawget(_G, \"arg\")\r\n\tlocal out = {}\r\n\tlocal n = 0\r\n\tif type(a) == \"table\" then\r\n\t\tfor i = 1, #a do out[n] = tostring(a[i]) n = n + 1 end\r\n\tend\r\n\treturn M.array(out, n)\r\nend\r\n\r\nfunction M.Int(v)\r\n\tif type(v) == \"string\" then v = tonumber(v) end\r\n\tif type(v) == \"boolean\" then return v and 1 or 0 end\r\n\tif v == nil then return nil end\r\n\tif v >= 0 then return floor(v) end\r\n\treturn ceil(v)\r\nend\r\n\r\nfunction M.Float(v)\r\n\tif type(v) == \"string\" then return tonumber(v) end\r\n\tif type(v) == \"boolean\" then return v and 1 or 0 end\r\n\treturn v\r\nend\r\n\r\nfunction M.Bool(v)\r\n\tif type(v) == \"string\" then return v == \"true\" end\r\n\tif type(v) == \"number\" then return v ~= 0 end\r\n\treturn v == true\r\nend\r\n\r\nreturn M\r\n";
+  
+  __moontalk_sema_Completion.MARKER = "__mt_complete__";
   
   __moontalk_sema_Project.GLOBAL_BUILTINS = (function() 
     local _hx_3
@@ -10813,6 +12701,13 @@ local _hx_static_init = function()
       _g.h.Object = value;
     end;
     
+    local value = __moontalk_sema_Sym.SymBuiltin("require", __moontalk_sema_Ty.TyAny);
+    if (value == nil) then 
+      _g.h.require = __haxe_ds_StringMap.tnull;
+    else
+      _g.h.require = value;
+    end;
+    
     _hx_3 = _g;
     return _hx_3
   end )();
@@ -10820,6 +12715,12 @@ local _hx_static_init = function()
   __moontalk_sema_Project.KNOWN_DIRECTIVES = _hx_tab_array({[0]="import"}, 1);
   
   __moontalk_sema_Project.PRELUDE = "class Error {\r\n\tpublic var message : String;\r\n\tconstructor(message : String = \"\") {\r\n\t\tthis.message = message;\r\n\t}\r\n\tfunc toString() : String { // runtime: \"Name: message\", or \"Name\" if message is empty\r\n\t\treturn message;\r\n\t}\r\n}\r\nclass RuntimeError extends Error {\r\n}\r\n";
+  
+  __moontalk_sema_TypeChecker.ARRAY_MEMBERS = _hx_tab_array({[0]="length", "append", "push", "pop", "insert", "removeAt", "indexOf", "contains", "clear", "join", "toString"}, 11);
+  
+  __moontalk_sema_TypeChecker.DICT_MEMBERS = _hx_tab_array({[0]="length", "count", "keys", "values", "containsKey", "remove", "clear", "toString"}, 8);
+  
+  __moontalk_sema_TypeChecker.STRING_MEMBERS = _hx_tab_array({[0]="length", "toUpper", "toLower", "trim", "charAt", "contains", "startsWith", "endsWith", "indexOf", "substring", "split", "replace", "toString"}, 13);
   
   
 end
