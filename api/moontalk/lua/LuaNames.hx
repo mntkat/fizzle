@@ -1,0 +1,75 @@
+package moontalk.lua;
+
+import moontalk.sema.Symbols;
+
+using Lambda;
+
+/** How moontalk names map to Lua expressions. */
+class LuaNames {
+	static final KEYWORDS = [
+		"and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not", "or", "repeat",
+		"return", "then", "true", "until", "while"
+	];
+
+	public static function isKeyword(name:String):Bool
+		return KEYWORDS.contains(name);
+
+	/** `.name`, or `["name"]` when `name` is a Lua keyword. */
+	public static function field(name:String):String
+		return isKeyword(name) ? '["$name"]' : '.$name';
+
+	/** Lua name for a moontalk local or parameter. */
+	public static function local(name:String):String {
+		return (isKeyword(name) || name == "self" || StringTools.startsWith(name, "__")) ? name + "_" : name;
+	}
+
+	/** Namespaces are global tables: `A.B` -> `A.B`. */
+	public static function ns(ns:NsInfo):String {
+		if (ns.parent == null)
+			return "";
+		return member(ns.parent, ns.shortName);
+	}
+
+	/** A member of a namespace. Members of the root namespace are globals. */
+	public static function member(owner:NsInfo, name:String):String {
+		if (owner.parent == null)
+			return isKeyword(name) ? '_G["$name"]' : name;
+		return ns(owner) + field(name);
+	}
+
+	public static function cls(c:ClassInfo):String
+		return c.isBuiltin ? builtin(c.name) : member(c.ctx.ns, c.name);
+
+	/** Runtime implementation of a builtin. */
+	public static function builtin(name:String):String {
+		return switch name {
+			case "Long": "__mt.Int";
+			case "Double" | "Number": "__mt.Float";
+			case _: "__mt." + name;
+		}
+	}
+
+	/** True for `a.b.c`: usable in `function a.b.c(...)`. */
+	public static function isNamePath(s:String):Bool {
+		return s.split(".").foreach(moontalk.sema.Paths.isIdentifier);
+	}
+
+	public static function quote(s:String):String {
+		final b = new StringBuf();
+		b.add("\"");
+		for (i in 0...s.length) {
+			final c = s.charCodeAt(i);
+			switch c {
+				case "\n".code: b.add("\\n");
+				case "\t".code: b.add("\\t");
+				case "\r".code: b.add("\\r");
+				case "\\".code: b.add("\\\\");
+				case "\"".code: b.add("\\\"");
+				case _ if (c < 32 || c == 127): b.add("\\" + StringTools.lpad(Std.string(c), "0", 3));
+				case _: b.addChar(c);
+			}
+		}
+		b.add("\"");
+		return b.toString();
+	}
+}

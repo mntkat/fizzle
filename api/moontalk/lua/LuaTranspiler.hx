@@ -1,0 +1,144 @@
+package moontalk.lua;
+
+import moontalk.Ast;
+import moontalk.Token;
+import moontalk.sema.Project;
+import moontalk.sema.Symbols;
+import moontalk.sema.TypeChecker;
+
+typedef LuaOutput = {
+	/** Module name, as passed to `require` (e.g. "lib.Vector"). */
+	var module:String;
+	/** Output path relative to the output directory (e.g. "lib/Vector.lua"). */
+	var path:String;
+	var source:String;
+	var lua:String;
+}
+
+/**
+ * Transpiles a set of moontalk files to Lua 5.1.
+ *
+ *   final t = new LuaTranspiler("src");
+ *   t.addFile("src/Main.mt");          // follows #import
+ *   final out = t.transpile();          // type checks first
+ *   if (t.errors.length == 0) for (o in out) File.saveContent(o.path, o.lua);
+ *
+ * Each file becomes one Lua module. Namespaces become global tables; top-level declarations
+ * outside any namespace become globals. Generated modules need the runtime module
+ * (`LuaRuntime.SOURCE`, saved as `moontalk_runtime.lua`), or use `bundle()` for one file.
+ */
+class LuaTranspiler {
+	public final project:Project;
+	public var errors(get, never):Array<ParseError>;
+	public var warnings(get, never):Array<ParseError>;
+	public var files(get, never):Array<FileInfo>;
+	public var rootNs(get, never):NsInfo;
+	public var classes(get, never):Array<ClassInfo>;
+
+	/**
+	 * Run the type checker before generating code (default). When it runs, it is the one
+	 * source of diagnostics; the generator's own, looser checks are only used without it.
+	 */
+	public var typeCheck = true;
+
+	inline function get_errors()
+		return project.report.errors;
+
+	inline function get_warnings()
+		return project.report.warnings;
+
+	inline function get_files()
+		return project.files;
+
+	inline function get_rootNs()
+		return project.rootNs;
+
+	inline function get_classes()
+		return project.classes;
+
+	/** @param rootDir Source root: module names are file paths relative to it. */
+	public function new(?rootDir:String) {
+		project = new Project(rootDir);
+	}
+
+	/** Parses a file and, recursively, the files it `#import`s. */
+	public function addFile(path:String):Null<FileInfo>
+		return project.addFile(path);
+
+	/** Adds source text directly (no file system). `#import`s in it are not followed. */
+	public function addSource(src:String, module:String, ?fileName:String):FileInfo
+		return project.addSource(src, module, fileName);
+
+	/** Checks and generates Lua for every added file. */
+	public function transpile():Array<LuaOutput> {
+		project.analyze();
+		for (c in classes)
+			for (m in c.members)
+				if (["new", "__init", "__index", "__name", "__super", "__tostring"].contains(m.name))
+					project.report.error('\'${m.name}\' is reserved by the Lua runtime and cannot be a member name', MemberTools.pos(m));
+		if (typeCheck)
+			new TypeChecker(project).check();
+
+		final out:Array<LuaOutput> = [];
+		for (f in files) {
+			out.push({
+				module: f.module,
+				path: f.module.split(".").join("/") + ".lua",
+				source: f.path,
+				lua: new LuaGen(this, f).generate()
+			});
+		}
+		project.report.sort();
+		return out;
+	}
+
+	/**
+	 * One self-contained Lua file: the runtime and every module are registered in
+	 * `package.preload`, then the entry modules are required in order. Each module is loaded as
+	 * its own chunk named after its .mt file, so error messages say e.g. `Main.mt:12:`.
+	 */
+	public static function bundle(outputs:Array<LuaOutput>, entryModules:Array<String>):String {
+		final b = new StringBuf();
+		b.add("-- Bundled by the moontalk Lua transpiler.\n");
+		b.add("local __load = loadstring or load\n");
+		b.add('package.preload["${LuaRuntime.MODULE_NAME}"] = assert(__load(${longString(LuaRuntime.SOURCE)}, "@${LuaRuntime.MODULE_NAME}.lua"))\n');
+		for (o in outputs)
+			b.add('package.preload[${LuaNames.quote(o.module)}] = assert(__load(${longString(o.lua)}, ${LuaNames.quote("@" + chunkName(o))}))\n');
+		// Lua 5.1 can't print a thrown object (e.g. an Error), so uncaught ones are turned into text.
+		b.add("local __ok, __err = xpcall(function()\n");
+		for (m in entryModules)
+			b.add('\trequire(${LuaNames.quote(m)})\n');
+		b.add("end, function(e) if type(e) ~= \"string\" then e = tostring(e) end return debug.traceback(e, 2) end)\n");
+		b.add("if not __ok then error(__err, 0) end\n");
+		return b.toString();
+	}
+
+	/** Name a module's chunk should have in Lua error messages: its .mt path relative to the root. */
+	public static function chunkName(o:LuaOutput):String
+		return o.module.split(".").join("/") + ".mt";
+
+	/** A Lua long string holding `s` exactly. */
+	static function longString(s:String):String {
+		var eq = "";
+		while (s.indexOf("]" + eq + "]") >= 0 || StringTools.endsWith(s, "]" + eq))
+			eq += "=";
+		// a newline right after the opening bracket is skipped by Lua
+		return '[$eq[\n$s]$eq]';
+	}
+
+	// ------------------------------------------------------------------ used by LuaGen
+
+	public function warn(msg:String, pos:Position)
+		if (!typeCheck)
+			project.report.warn(msg, pos);
+
+	public function error(msg:String, pos:Position)
+		if (!typeCheck)
+			project.report.error(msg, pos);
+
+	public function lookup(name:String, ctx:Ctx):Null<Sym>
+		return project.lookup(name, ctx);
+
+	public function resolveType(t:Null<TypeHint>, ctx:Ctx, ?warnPos:Position):Null<Ty>
+		return project.resolveType(t, ctx, typeCheck ? null : warnPos);
+}

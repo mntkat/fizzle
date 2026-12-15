@@ -1,0 +1,14 @@
+# Builds bin/moontalk.lua: the compiler (compiled to Lua) plus the runtime, for Lua 5.1+.
+-cp api
+-main moontalk.lua.LuaCore
+-D lua-vanilla
+--lua bin/moontalk_core.lua
+
+--next
+-cp tools
+--run PackLua
+bin/moontalk_core.lua
+api/moontalk/lua/moontalk_api.lua
+bin/moontalk.lua
+cli/mt.lua
+bin/mt.lua

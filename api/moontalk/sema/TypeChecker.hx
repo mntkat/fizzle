@@ -1,0 +1,1299 @@
+package moontalk.sema;
+
+import haxe.ds.ObjectMap;
+import moontalk.Ast;
+import moontalk.Token;
+import moontalk.sema.Symbols;
+
+using Lambda;
+using moontalk.sema.Symbols.MemberTools;
+
+private typedef LocalVar = {
+	var ty:Ty;
+	var isFunc:Bool;
+}
+
+/**
+ * Static type checker for moontalk. Reports into the project's Report.
+ *
+ * The rules, in short:
+ * - Types: String, Int (= Long), Float (= Double, Number), Bool, Void, Any, Array<T>,
+ *   Dictionary<K, V> and classes. `Any` (also `Object`) is dynamic: it converts to and from
+ *   everything and allows any member access. A missing annotation on a parameter means Any.
+ * - Int converts to Float, a subclass to its superclass, `null` to anything but Int, Float
+ *   and Bool. Array and Dictionary type parameters must match exactly (or be Any).
+ * - `var x := e` takes e's type. A function without a return type returns Any when it has
+ *   a `return value;`, otherwise Void.
+ * - `+` with a String operand gives String; arithmetic needs numbers; `!`, `&&`, `||` and
+ *   conditions need Bool.
+ * - `private` class members are visible only in their class, `protected` ones also in
+ *   subclasses. `private` namespace-level declarations are visible only in their file.
+ */
+class TypeChecker {
+	final p:Project;
+	final report:Report;
+
+	var ctx:Ctx;
+	var cls:Null<ClassInfo> = null;
+	var staticCtx = false;
+	var inCtor = false;
+	var scopes:Array<Map<String, LocalVar>> = [];
+	var loopDepth = 0;
+	/** Declared return type of the function being checked; null at the top level of a file. */
+	var retTy:Null<Ty> = null;
+	var funcLabel = "";
+
+	final varTypes = new ObjectMap<VarDecl, Ty>();
+	final inferring = new ObjectMap<VarDecl, Bool>();
+	final checkedInits = new ObjectMap<VarDecl, Bool>();
+
+	public function new(project:Project) {
+		p = project;
+		report = project.report;
+	}
+
+	public function check() {
+		p.analyze();
+		for (f in p.files)
+			checkTopLevel(f.program.body, p.rootNs, f);
+		report.sort();
+	}
+
+	// ================================================================== declarations
+
+	function checkTopLevel(body:Array<Stmt>, ns:NsInfo, f:FileInfo) {
+		ctx = {file: f, ns: ns};
+		cls = null;
+		staticCtx = false;
+		scopes = [new Map()];
+		loopDepth = 0;
+		retTy = null;
+		var dead = false, warned = false;
+		for (s in body) {
+			ctx = {file: f, ns: ns};
+			switch s.stmt {
+				case SNamespace(path, inner, _):
+					var sub = ns;
+					for (part in path)
+						switch sub.members.get(part) {
+							case SymNamespace(n): sub = n;
+							case _:
+						}
+					checkTopLevel(inner, sub, f);
+					ctx = {file: f, ns: ns};
+					scopes = [new Map()];
+				case SVar(v):
+					checkNsVar(v);
+				case SFunc(fd):
+					final ret = fd.ret != null ? annotation(fd.ret, fd.pos) : implicitReturn(fd.body);
+					withScopes(() -> checkFunction(fd.params, fd.body, ret, 'Function \'${fd.name}\'', false, fd.pos));
+				case SClass(cd):
+					final c = p.classes.find(c -> c.decl == cd);
+					if (c != null)
+						checkClass(c);
+				case SUsing(_) | SDirective(_, _):
+				case _:
+					if (dead && !warned) {
+						report.warn("Unreachable code", s.pos);
+						warned = true;
+					}
+					checkStmt(s);
+					if (endsFlow(s))
+						dead = true;
+			}
+		}
+	}
+
+	function checkNsVar(v:VarDecl) {
+		if (v.type != null) {
+			final ty = annotation(v.type, v.pos);
+			if (v.init != null)
+				withScopes(() -> expect(v.init, ty, 'variable \'${v.name}\''));
+		} else if (v.init != null && !checkedInits.exists(v)) {
+			varTypeOf(v, ctx, null, true);
+		}
+	}
+
+	function checkClass(c:ClassInfo) {
+		final prevCls = cls, prevCtx = ctx, prevStatic = staticCtx;
+		cls = c;
+		ctx = c.ctx;
+		final label = c.name;
+		for (m in c.decl.members) {
+			switch m.kind {
+				case FVar(v):
+					final isStatic = v.modifiers.contains(MStatic);
+					staticCtx = isStatic;
+					if (c.superClass != null && c.superClass.findMember(v.name) != null)
+						report.error('\'${v.name}\' is already declared in superclass ${c.superClass.findMember(v.name).owner.name}', v.pos);
+					if (v.type != null) {
+						final ty = annotation(v.type, v.pos);
+						if (v.init != null)
+							withScopes(() -> expect(v.init, ty, 'field \'${v.name}\''));
+					} else if (v.init != null && !checkedInits.exists(v)) {
+						varTypeOf(v, c.ctx, c, isStatic);
+					}
+
+				case FFunc(f):
+					final isStatic = f.modifiers.contains(MStatic);
+					staticCtx = isStatic;
+					final sm = c.superClass != null ? c.superClass.findMember(f.name) : null;
+					if (sm != null) {
+						switch sm.kind {
+							case MField(_):
+								report.error('Method \'${f.name}\' hides field \'${f.name}\' of ${sm.owner.name}', f.pos);
+							case MMethod(sf):
+								if (sm.isStatic != isStatic) {
+									report.error('\'${f.name}\' is ${sm.isStatic ? "static" : "an instance method"} in ${sm.owner.name} and must be here too', f.pos);
+								} else if (!isStatic) {
+									final mine = funcType(f, c.ctx), theirs = funcType(sf, sm.owner.ctx);
+									if (!overrides(mine, theirs))
+										report.error('Method \'${f.name}\' must have the same signature as ${sm.owner.name}.${f.name}: ${typeName(theirs)}', f.pos);
+								}
+						}
+					}
+					final ret = f.ret != null ? annotation(f.ret, f.pos) : implicitReturn(f.body);
+					withScopes(() -> checkFunction(f.params, f.body, ret, 'Method \'$label.${f.name}\'', false, f.pos));
+
+				case FConstructor(_, params, body):
+					staticCtx = false;
+					withScopes(() -> checkFunction(params, body, TyVoid, 'Constructor of $label', true, m.pos));
+					if (c.superClass != null && !body.exists(stmtHasSuperCall)) {
+						switch ctorType(c.superClass) {
+							case TyFun(_, min, _, _) if (min > 0):
+								report.error('Constructor of $label must call super(...): ${c.superClass.name}\'s constructor needs $min argument(s)', m.pos);
+							case _:
+						}
+					}
+
+				case FClass(_): // reported by Project
+			}
+		}
+		cls = prevCls;
+		ctx = prevCtx;
+		staticCtx = prevStatic;
+	}
+
+	function checkFunction(params:Array<Param>, body:Array<Stmt>, ret:Ty, label:String, isCtor:Bool, pos:Position) {
+		final saved = {scopes: scopes, loopDepth: loopDepth, retTy: retTy, funcLabel: funcLabel, inCtor: inCtor};
+		scopes = scopes.copy();
+		scopes.push(new Map());
+		loopDepth = 0;
+		retTy = ret;
+		funcLabel = label;
+		inCtor = isCtor;
+		var sawDefault = false;
+		for (prm in params) {
+			final pty = annotation(prm.type, prm.pos);
+			if (prm.defaultValue != null) {
+				sawDefault = true;
+				expect(prm.defaultValue, pty, 'default value of \'${prm.name}\'');
+			} else if (sawDefault) {
+				report.error('Parameter \'${prm.name}\' needs a default value because an earlier parameter has one', prm.pos);
+			}
+			declare(prm.name, pty, false, prm.pos);
+		}
+		checkBlock(body);
+		if (ret != TyVoid && ret != TyAny && !returns(body))
+			report.error('$label must return a value of type ${typeName(ret)} on every path', pos);
+		scopes = saved.scopes;
+		loopDepth = saved.loopDepth;
+		retTy = saved.retTy;
+		funcLabel = saved.funcLabel;
+		inCtor = saved.inCtor;
+	}
+
+	// ================================================================== statements
+
+	function checkBlock(stmts:Array<Stmt>) {
+		var dead = false, warned = false;
+		for (s in stmts) {
+			if (dead && !warned) {
+				report.warn("Unreachable code", s.pos);
+				warned = true;
+			}
+			checkStmt(s);
+			if (endsFlow(s))
+				dead = true;
+		}
+	}
+
+	function scoped(s:Stmt) {
+		scopes.push(new Map());
+		switch s.stmt {
+			case SBlock(b): checkBlock(b);
+			case _: checkStmt(s);
+		}
+		scopes.pop();
+	}
+
+	function loop(s:Stmt) {
+		loopDepth++;
+		scoped(s);
+		loopDepth--;
+	}
+
+	function checkStmt(s:Stmt) {
+		switch s.stmt {
+			case SVar(v):
+				var ty:Ty;
+				if (v.type != null) {
+					ty = annotation(v.type, v.pos);
+					if (v.init != null)
+						expect(v.init, ty, 'variable \'${v.name}\'');
+				} else if (v.init != null) {
+					ty = inferred(value(typeOf(v.init), v.init.pos), v);
+				} else {
+					ty = TyAny;
+				}
+				declare(v.name, ty, false, v.pos);
+
+			case SFunc(f):
+				declare(f.name, funcType(f, ctx), true, f.pos);
+				final ret = f.ret != null ? annotation(f.ret, f.pos) : implicitReturn(f.body);
+				checkFunction(f.params, f.body, ret, 'Function \'${f.name}\'', false, f.pos);
+
+			case SClass(c):
+				report.error('Class ${c.name} must be declared at the top level or directly in a namespace', s.pos);
+
+			case SNamespace(_, _, _):
+				report.error("A namespace cannot be declared inside a block", s.pos);
+
+			case SUsing(_):
+				report.warn("'using' inside a block is ignored; put it at the top of the file", s.pos);
+
+			case SDirective(_, _):
+
+			case SExpr(e):
+				typeOf(e);
+				if (!e.expr.match(ECall(_, _) | ENew(_, _) | EAssign(_, _, _) | EUnop("++" | "--", _, _)))
+					report.warn("This expression has no effect", e.pos);
+
+			case SBlock(_):
+				scoped(s);
+
+			case SIf(c, t, o):
+				expect(c, TyBool, "condition");
+				scoped(t);
+				if (o != null)
+					scoped(o);
+
+			case SWhile(c, b):
+				expect(c, TyBool, "condition");
+				loop(b);
+
+			case SFor(init, c, update, b):
+				scopes.push(new Map());
+				if (init != null)
+					checkStmt(init);
+				if (c != null)
+					expect(c, TyBool, "condition");
+				if (update != null)
+					typeOf(update);
+				loop(b);
+				scopes.pop();
+
+			case SForeach(v, iterable, b):
+				final t = value(typeOf(iterable), iterable.pos);
+				final elem = switch t {
+					case TyArray(e): fix(e);
+					case TyDict(k, _): fix(k);
+					case TyString: TyString;
+					case TyAny: TyAny;
+					case _:
+						report.error('Cannot iterate over ${typeName(t)}', iterable.pos);
+						TyAny;
+				}
+				scopes.push(new Map());
+				var ty = elem;
+				if (v.type != null) {
+					ty = annotation(v.type, v.pos);
+					if (!assignable(elem, ty))
+						report.error('The items of ${typeName(t)} are ${typeName(elem)}, not ${typeName(ty)}', v.pos);
+				}
+				declare(v.name, ty, false, v.pos);
+				loop(b);
+				scopes.pop();
+
+			case SReturn(e):
+				if (retTy == null) {
+					if (e != null)
+						typeOf(e);
+				} else if (retTy == TyVoid) {
+					if (e != null) {
+						report.error('$funcLabel returns Void and cannot return a value', e.pos);
+						typeOf(e);
+					}
+				} else if (e == null) {
+					report.error('$funcLabel must return a value of type ${typeName(retTy)}', s.pos);
+				} else {
+					expect(e, retTy, "return value");
+				}
+
+			case SBreak:
+				if (loopDepth == 0)
+					report.error("'break' outside of a loop", s.pos);
+
+			case SContinue:
+				if (loopDepth == 0)
+					report.error("'continue' outside of a loop", s.pos);
+
+			case SThrow(e):
+				value(typeOf(e), e.pos);
+
+			case STry(body, catches, fin):
+				scopes.push(new Map());
+				checkBlock(body);
+				scopes.pop();
+				var caughtAll = false;
+				for (c in catches) {
+					if (caughtAll)
+						report.warn("This catch clause is never reached; an earlier clause catches everything", c.pos);
+					final ty = c.type != null ? annotation(c.type, c.pos) : TyAny;
+					switch ty {
+						case TyAny: caughtAll = true;
+						case TyClass(_) | TyString | TyInt | TyFloat | TyBool:
+						case _: report.error('Cannot catch ${typeName(ty)}; use a class, String or Any', c.pos);
+					}
+					scopes.push(new Map());
+					declare(c.name, ty, false, c.pos);
+					checkBlock(c.body);
+					scopes.pop();
+				}
+				if (fin != null) {
+					scopes.push(new Map());
+					checkBlock(fin);
+					scopes.pop();
+				}
+		}
+	}
+
+	// ================================================================== expressions
+
+	/** Type of `e`. `expected` guides array/dictionary literals and `?:`. */
+	function typeOf(e:Expr, ?expected:Ty):Ty {
+		switch e.expr {
+			case EConst(c):
+				return switch c {
+					case CInt(_, _): TyInt;
+					case CFloat(_, _): TyFloat;
+					case CString(_): TyString;
+					case CBool(_): TyBool;
+					case CNull: TyNull;
+				}
+
+			case EIdent(name):
+				return identType(name, e.pos);
+
+			case EThis:
+				if (cls == null || staticCtx) {
+					report.error("'this' can only be used in instance methods and constructors", e.pos);
+					return TyAny;
+				}
+				return TyClass(cls);
+
+			case ESuper:
+				report.error("'super' must be called, as in super(...), or used as super.member", e.pos);
+				return TyAny;
+
+			case EField({expr: ESuper}, name):
+				return superMember(name, e.pos);
+
+			case EField(o, name):
+				final s = staticTarget(o);
+				if (s != null)
+					return staticMember(s, name, e.pos);
+				return memberType(value(typeOf(o), o.pos), name, e.pos);
+
+			case EIndex(o, i):
+				final t = value(typeOf(o), o.pos);
+				return switch t {
+					case TyArray(el):
+						expect(i, TyInt, "index");
+						fix(el);
+					case TyDict(k, v):
+						expect(i, fix(k), "key");
+						fix(v);
+					case TyString:
+						expect(i, TyInt, "index");
+						TyString;
+					case TyAny:
+						typeOf(i);
+						TyAny;
+					case _:
+						typeOf(i);
+						report.error('${typeName(t)} cannot be indexed', e.pos);
+						TyAny;
+				}
+
+			case ECall(callee, args):
+				return callType(callee, args, e.pos);
+
+			case ENew(type, args):
+				final resolved = p.resolveType(type, ctx, e.pos, true);
+				switch resolved {
+					case TyClass(c):
+						applyCall(ctorType(c), args, e.pos, 'new ${c.name}');
+						return resolved;
+					case TyArray(_) | TyDict(_, _) | TyString:
+						if (args.length > 0)
+							report.error('new ${typeName(fix(resolved))}() takes no arguments', e.pos);
+						for (a in args)
+							typeOf(a);
+						return fix(resolved);
+					case _:
+						for (a in args)
+							typeOf(a);
+						if (resolved != null || p.isKnownType(type, ctx))
+							report.error('Cannot create an instance of ${Printer.type(type)}', e.pos);
+						return TyAny;
+				}
+
+			case EUnop("!", false, x):
+				final t = value(typeOf(x), x.pos);
+				if (t != TyBool && t != TyAny)
+					report.error('Operator ! needs a Bool but found ${typeName(t)}', e.pos);
+				return TyBool;
+
+			case EUnop(op = "-" | "+", false, x):
+				final t = value(typeOf(x), x.pos);
+				if (!isNumeric(t) && t != TyAny) {
+					report.error('Operator $op needs a number but found ${typeName(t)}', e.pos);
+					return TyAny;
+				}
+				return t;
+
+			case EUnop(op = "++" | "--", _, x):
+				final t = lvalueType(x);
+				if (!isNumeric(t) && t != TyAny)
+					report.error('Operator $op needs a number but found ${typeName(t)}', e.pos);
+				return t;
+
+			case EUnop(op, _, _):
+				report.error('Unsupported operator $op', e.pos);
+				return TyAny;
+
+			case EBinop(op, l, r):
+				final lt = value(typeOf(l), l.pos);
+				final rt = value(typeOf(r), r.pos);
+				return binopType(op, lt, rt, e.pos);
+
+			case EAssign(op, target, v):
+				final tt = lvalueType(target);
+				if (op == "=") {
+					expect(v, tt, "assignment");
+				} else {
+					final bop = op.substr(0, op.length - 1);
+					final res = binopType(bop, tt, value(typeOf(v), v.pos), e.pos);
+					if (!assignable(res, tt))
+						report.error('$op produces ${typeName(res)}, which cannot be stored in ${typeName(tt)}', e.pos);
+				}
+				return tt;
+
+			case EIs(x, type):
+				final xt = value(typeOf(x), x.pos);
+				final tt = fix(p.resolveType(type, ctx, e.pos, true));
+				if (xt != TyAny && xt != TyNull && tt != TyAny && !assignable(xt, tt) && !assignable(tt, xt))
+					report.warn('This is always false: a ${typeName(xt)} is never a ${typeName(tt)}', e.pos);
+				return TyBool;
+
+			case ETernary(c, a, b):
+				expect(c, TyBool, "condition");
+				final at = value(typeOf(a, expected), a.pos);
+				final bt = value(typeOf(b, expected), b.pos);
+				if (expected != null && expected != TyAny && assignable(at, expected) && assignable(bt, expected))
+					return expected;
+				final u = unify(at, bt);
+				if (u == null) {
+					report.error('The branches of ?: have incompatible types ${typeName(at)} and ${typeName(bt)}', e.pos);
+					return TyAny;
+				}
+				return u;
+
+			case EArrayLit(values):
+				switch expected {
+					case TyArray(el) if (el != null && el != TyAny):
+						for (v in values)
+							expect(v, el, "array item");
+						return expected;
+					case _:
+				}
+				return TyArray(unifyAll(values.map(v -> value(typeOf(v), v.pos))));
+
+			case EDictLit(entries):
+				switch expected {
+					case TyDict(k, v) if (k != null && v != null):
+						for (en in entries) {
+							expect(en.key, k, "dictionary key");
+							expect(en.value, v, "dictionary value");
+						}
+						return expected;
+					case _:
+				}
+				final keys = [], vals = [];
+				for (en in entries) {
+					keys.push(value(typeOf(en.key), en.key.pos));
+					vals.push(value(typeOf(en.value), en.value.pos));
+				}
+				return TyDict(unifyAll(keys), unifyAll(vals));
+		}
+	}
+
+	/** Checks that `e` fits `to`. */
+	function expect(e:Expr, to:Ty, ?context:String):Ty {
+		final t = typeOf(e, to);
+		if (t == TyVoid)
+			report.error('Expected ${typeName(to)} but this has no value' + (context != null ? ' ($context)' : ""), e.pos);
+		else if (!assignable(t, to))
+			report.error('Expected ${typeName(to)} but found ${typeName(t)}' + (context != null ? ' ($context)' : ""), e.pos);
+		return t;
+	}
+
+	/** A value is needed: Void is an error. */
+	function value(t:Ty, pos:Position):Ty {
+		if (t == TyVoid) {
+			report.error("This expression has no value (it is Void)", pos);
+			return TyAny;
+		}
+		return t;
+	}
+
+	function inferred(t:Ty, v:VarDecl):Ty {
+		if (t == TyNull) {
+			report.error('Cannot infer the type of \'${v.name}\' from null; add a type annotation', v.pos);
+			return TyAny;
+		}
+		return t;
+	}
+
+	function binopType(op:String, lt:Ty, rt:Ty, pos:Position):Ty {
+		final anyInvolved = lt == TyAny || rt == TyAny;
+		final numeric = isNumeric(lt) && isNumeric(rt);
+		inline function numOrAny(t:Ty)
+			return isNumeric(t) || t == TyAny;
+		function bad():Ty {
+			report.error('Operator $op cannot be applied to ${typeName(lt)} and ${typeName(rt)}', pos);
+			return TyAny;
+		}
+		return switch op {
+			case "+":
+				if (lt == TyString || rt == TyString) TyString
+				else if (numeric) (lt == TyInt && rt == TyInt ? TyInt : TyFloat)
+				else if (anyInvolved) TyAny
+				else bad();
+			case "-" | "*" | "%":
+				if (numeric) (lt == TyInt && rt == TyInt ? TyInt : TyFloat)
+				else if (anyInvolved && numOrAny(lt) && numOrAny(rt)) TyAny
+				else bad();
+			case "/":
+				if (numeric) (lt == TyInt && rt == TyInt ? TyInt : TyFloat)
+				else if (anyInvolved && numOrAny(lt) && numOrAny(rt)) TyAny
+				else bad();
+			case "<" | ">" | "<=" | ">=":
+				if (numeric || (lt == TyString && rt == TyString)
+					|| (anyInvolved && (numOrAny(lt) || lt == TyString) && (numOrAny(rt) || rt == TyString)))
+					TyBool
+				else {
+					bad();
+					TyBool;
+				}
+			case "==" | "!=":
+				if (!anyInvolved && lt != TyNull && rt != TyNull && !assignable(lt, rt) && !assignable(rt, lt))
+					report.warn('Comparing ${typeName(lt)} with ${typeName(rt)} is always ${op == "==" ? "false" : "true"}', pos);
+				TyBool;
+			case "&&" | "||":
+				if ((lt != TyBool && lt != TyAny) || (rt != TyBool && rt != TyAny))
+					report.error('Operator $op needs Bool operands but found ${typeName(lt)} and ${typeName(rt)}', pos);
+				TyBool;
+			case _:
+				bad();
+		}
+	}
+
+	function callType(callee:Expr, args:Array<Expr>, pos:Position):Ty {
+		switch callee.expr {
+			case ESuper:
+				if (!inCtor) {
+					report.error("super(...) can only be called in a constructor", pos);
+				} else if (cls == null || cls.superClass == null) {
+					report.error('Class ${cls != null ? cls.name : ""} has no superclass to call', pos);
+				} else {
+					applyCall(ctorType(cls.superClass), args, pos, "super");
+					return TyVoid;
+				}
+				for (a in args)
+					typeOf(a);
+				return TyVoid;
+
+			case EIdent(_) | EField(_, _) if (staticTarget(callee) != null):
+				switch staticTarget(callee) {
+					case SymClass(c):
+						report.error('Use \'new ${c.name}(...)\' to create an instance', pos);
+						applyCall(ctorType(c), args, pos, 'new ${c.name}');
+						return TyClass(c);
+					case SymNamespace(ns):
+						report.error('Namespace ${ns.name} cannot be called', pos);
+					case SymBuiltin(n, _):
+						final bt = builtinType(n);
+						if (bt != null)
+							return applyCall(bt, args, pos, n);
+						report.error('$n is a type and cannot be called', pos);
+					case _:
+				}
+				for (a in args)
+					typeOf(a);
+				return TyAny;
+
+			case _:
+				return applyCall(typeOf(callee), args, pos, calleeName(callee));
+		}
+	}
+
+	function applyCall(ft:Ty, args:Array<Expr>, pos:Position, name:String):Ty {
+		switch ft {
+			case TyFun(params, min, ret, variadic):
+				if (args.length < min || (!variadic && args.length > params.length)) {
+					final want = variadic ? '$min or more' : (min == params.length ? '$min' : '$min to ${params.length}');
+					report.error('\'$name\' expects $want argument(s) but got ${args.length}', pos);
+				}
+				for (i in 0...args.length) {
+					if (i < params.length)
+						expect(args[i], params[i], 'argument ${i + 1} of \'$name\'');
+					else
+						value(typeOf(args[i]), args[i].pos);
+				}
+				return ret;
+			case TyAny:
+				for (a in args)
+					typeOf(a);
+				return TyAny;
+			case _:
+				for (a in args)
+					typeOf(a);
+				report.error('\'$name\' is not a function (it is ${typeName(ft)})', pos);
+				return TyAny;
+		}
+	}
+
+	static function calleeName(e:Expr):String {
+		return switch e.expr {
+			case EIdent(n) | EField(_, n): n;
+			case _: "expression";
+		}
+	}
+
+	// ================================================================== names and members
+
+	function identType(name:String, pos:Position):Ty {
+		final l = findLocal(name);
+		if (l != null)
+			return l.ty;
+		if (cls != null) {
+			final m = cls.findMember(name);
+			if (m != null) {
+				checkAccess(m, pos);
+				if (!m.isStatic && staticCtx)
+					report.error('Instance member \'$name\' cannot be used in a static context', pos);
+				return memberValueType(m);
+			}
+		}
+		return switch p.lookup(name, ctx) {
+			case null:
+				report.error('Unknown identifier \'$name\'', pos);
+				TyAny;
+			case sym:
+				symValueType(sym, name, pos);
+		}
+	}
+
+	function symValueType(sym:Sym, name:String, pos:Position):Ty {
+		return switch sym {
+			case SymVar(v):
+				checkFileAccess(v.decl.modifiers, v.ctx, name, pos);
+				varTypeOf(v.decl, v.ctx, null, true);
+			case SymFunc(f):
+				checkFileAccess(f.decl.modifiers, f.ctx, name, pos);
+				funcType(f.decl, f.ctx);
+			case SymBuiltin(n, _):
+				final bt = builtinType(n);
+				if (bt == null) {
+					report.error('$n is a type, not a value', pos);
+					TyAny;
+				} else bt;
+			case SymClass(c):
+				report.error('Class ${c.name} is not a value; use new ${c.name}(...) or ${c.name}.member', pos);
+				TyAny;
+			case SymNamespace(ns):
+				report.error('Namespace ${ns.name} is not a value', pos);
+				TyAny;
+		}
+	}
+
+	/** The namespace, class or builtin type that `e` names, if it names one. */
+	function staticTarget(e:Expr):Null<Sym> {
+		switch e.expr {
+			case EIdent(name):
+				if (findLocal(name) != null || (cls != null && cls.findMember(name) != null))
+					return null;
+				final sym = p.lookup(name, ctx);
+				if (sym != null && sym.match(SymNamespace(_) | SymClass(_) | SymBuiltin(_, _)))
+					return sym;
+				return null;
+			case EField(o, name):
+				switch staticTarget(o) {
+					case SymNamespace(ns):
+						final m = ns.members.get(name);
+						if (m != null && m.match(SymNamespace(_) | SymClass(_) | SymBuiltin(_, _))) {
+							switch m {
+								case SymClass(c): checkFileAccess(c.decl.modifiers, c.ctx, name, e.pos);
+								case _:
+							}
+							return m;
+						}
+					case _:
+				}
+				return null;
+			case _:
+				return null;
+		}
+	}
+
+	/** `Namespace.member` or `Class.staticMember`. */
+	function staticMember(s:Sym, name:String, pos:Position):Ty {
+		switch s {
+			case SymNamespace(ns):
+				final m = ns.members.get(name);
+				if (m == null) {
+					report.error('Namespace ${ns.name} has no member \'$name\'', pos);
+					return TyAny;
+				}
+				return symValueType(m, name, pos);
+			case SymClass(c):
+				final m = c.findMember(name);
+				if (m == null) {
+					report.error('Class ${c.name} has no member \'$name\'', pos);
+					return TyAny;
+				}
+				if (!m.isStatic) {
+					report.error('\'$name\' is an instance member of ${c.name}; use it on an instance', pos);
+					return TyAny;
+				}
+				checkAccess(m, pos);
+				return memberValueType(m);
+			case SymBuiltin(n, _):
+				report.error('$n has no static member \'$name\'', pos);
+				return TyAny;
+			case _:
+				return TyAny;
+		}
+	}
+
+	function memberType(t:Ty, name:String, pos:Position):Ty {
+		switch t {
+			case TyAny:
+				return TyAny;
+			case TyNull:
+				report.error('null has no member \'$name\'', pos);
+				return TyAny;
+			case TyClass(c):
+				final m = c.findMember(name);
+				if (m == null) {
+					if (name == "toString")
+						return TyFun([], 0, TyString, false);
+					report.error('${c.name} has no member \'$name\'', pos);
+					return TyAny;
+				}
+				if (m.isStatic)
+					report.error('\'$name\' is static; use ${m.owner.name}.$name', pos);
+				checkAccess(m, pos);
+				return memberValueType(m);
+			case _:
+				final b = builtinMember(t, name);
+				if (b == null) {
+					report.error('${typeName(t)} has no member \'$name\'', pos);
+					return TyAny;
+				}
+				return b;
+		}
+	}
+
+	function superMember(name:String, pos:Position):Ty {
+		if (cls == null || staticCtx) {
+			report.error("'super' can only be used in instance methods and constructors", pos);
+			return TyAny;
+		}
+		final m = cls.superClass != null ? cls.superClass.findMember(name) : null;
+		if (m == null) {
+			if (name == "toString")
+				return TyFun([], 0, TyString, false);
+			report.error(cls.superClass == null ? 'Class ${cls.name} has no superclass' : 'Superclass ${cls.superClass.name} has no member \'$name\'', pos);
+			return TyAny;
+		}
+		checkAccess(m, pos);
+		return memberValueType(m);
+	}
+
+	/** Type of an assignment target; reports targets that cannot be assigned. */
+	function lvalueType(e:Expr):Ty {
+		switch e.expr {
+			case EIdent(name):
+				final l = findLocal(name);
+				if (l != null) {
+					if (l.isFunc)
+						report.error('Cannot assign to function \'$name\'', e.pos);
+					return l.ty;
+				}
+				if (cls != null && cls.findMember(name) != null)
+					return memberLvalue(cls.findMember(name), e.pos, !staticCtx);
+				return switch p.lookup(name, ctx) {
+					case SymVar(v):
+						checkFileAccess(v.decl.modifiers, v.ctx, name, e.pos);
+						varTypeOf(v.decl, v.ctx, null, true);
+					case null:
+						report.error('Unknown identifier \'$name\'', e.pos);
+						TyAny;
+					case _:
+						report.error('Cannot assign to \'$name\'', e.pos);
+						TyAny;
+				}
+			case EField({expr: ESuper}, name):
+				final m = cls != null && cls.superClass != null ? cls.superClass.findMember(name) : null;
+				return m != null ? memberLvalue(m, e.pos, true) : superMember(name, e.pos);
+			case EField(o, name):
+				switch staticTarget(o) {
+					case SymNamespace(ns):
+						return switch ns.members.get(name) {
+							case SymVar(v):
+								checkFileAccess(v.decl.modifiers, v.ctx, name, e.pos);
+								varTypeOf(v.decl, v.ctx, null, true);
+							case null:
+								report.error('Namespace ${ns.name} has no member \'$name\'', e.pos);
+								TyAny;
+							case _:
+								report.error('Cannot assign to ${ns.name}.$name', e.pos);
+								TyAny;
+						}
+					case SymClass(c):
+						final m = c.findMember(name);
+						if (m == null || !m.isStatic)
+							return staticMember(SymClass(c), name, e.pos);
+						return memberLvalue(m, e.pos, false);
+					case SymBuiltin(n, _):
+						report.error('Cannot assign to $n.$name', e.pos);
+						return TyAny;
+					case _:
+				}
+				final t = value(typeOf(o), o.pos);
+				switch t {
+					case TyClass(c):
+						final m = c.findMember(name);
+						if (m != null)
+							return memberLvalue(m, e.pos, true);
+						return memberType(t, name, e.pos);
+					case TyAny:
+						return TyAny;
+					case _:
+						if (builtinMember(t, name) != null)
+							report.error('\'$name\' of ${typeName(t)} cannot be assigned', e.pos);
+						else
+							memberType(t, name, e.pos);
+						return TyAny;
+				}
+			case EIndex(o, _):
+				final t = value(typeOf(o), o.pos);
+				if (t == TyString) {
+					report.error("Strings cannot be changed; a character cannot be assigned", e.pos);
+					return TyAny;
+				}
+				return typeOf(e);
+			case _:
+				return TyAny; // reported by the parser
+		}
+	}
+
+	function memberLvalue(m:MemberInfo, pos:Position, viaInstance:Bool):Ty {
+		checkAccess(m, pos);
+		if (!m.isStatic && staticCtx && !viaInstance)
+			report.error('Instance member \'${m.name}\' cannot be used in a static context', pos);
+		switch m.kind {
+			case MMethod(_):
+				report.error('Cannot assign to method \'${m.name}\'', pos);
+				return TyAny;
+			case MField(_):
+				return memberValueType(m);
+		}
+	}
+
+	function checkAccess(m:MemberInfo, pos:Position) {
+		final mods = m.modifiers();
+		if (mods.contains(MPrivate) && cls != m.owner)
+			report.error('\'${m.name}\' is private to ${m.owner.name}', pos);
+		else if (mods.contains(MProtected) && (cls == null || !cls.isSubclassOf(m.owner)))
+			report.error('\'${m.name}\' is protected in ${m.owner.name}', pos);
+	}
+
+	function checkFileAccess(mods:Array<Modifier>, declCtx:Ctx, name:String, pos:Position) {
+		if (mods.contains(MPrivate) && declCtx.file != ctx.file)
+			report.error('\'$name\' is private to ${Paths.withoutDirectory(declCtx.file.path)}', pos);
+	}
+
+	// ================================================================== declared types
+
+	/** Resolves a type annotation, reporting unknown types. */
+	function annotation(t:Null<TypeHint>, pos:Position):Ty {
+		if (t == null)
+			return TyAny;
+		return fix(p.resolveType(t, ctx, pos, true));
+	}
+
+	function typeOfHint(t:Null<TypeHint>, declCtx:Ctx):Ty
+		return t == null ? TyAny : fix(p.resolveType(t, declCtx));
+
+	/** Type of a namespace variable or field; infers (and checks) `:=` initializers once. */
+	function varTypeOf(v:VarDecl, declCtx:Ctx, declCls:Null<ClassInfo>, isStatic:Bool):Ty {
+		final cached = varTypes.get(v);
+		if (cached != null)
+			return cached;
+		var ty:Ty;
+		if (v.type != null) {
+			ty = typeOfHint(v.type, declCtx);
+		} else if (v.init != null) {
+			if (inferring.exists(v)) {
+				report.error('Cannot infer the type of \'${v.name}\': its value refers to itself', v.pos);
+				return TyAny;
+			}
+			inferring.set(v, true);
+			final saved = {ctx: ctx, cls: cls, staticCtx: staticCtx};
+			ctx = declCtx;
+			cls = declCls;
+			staticCtx = isStatic;
+			ty = TyAny;
+			withScopes(() -> ty = inferred(value(typeOf(v.init), v.init.pos), v));
+			ctx = saved.ctx;
+			cls = saved.cls;
+			staticCtx = saved.staticCtx;
+			inferring.remove(v);
+			checkedInits.set(v, true);
+		} else {
+			ty = TyAny;
+		}
+		varTypes.set(v, ty);
+		return ty;
+	}
+
+	function memberValueType(m:MemberInfo):Ty {
+		return switch m.kind {
+			case MField(v): varTypeOf(v, m.owner.ctx, m.owner, m.isStatic);
+			case MMethod(f): funcType(f, m.owner.ctx);
+		}
+	}
+
+	function funcType(f:FuncDecl, declCtx:Ctx):Ty {
+		return TyFun([for (prm in f.params) typeOfHint(prm.type, declCtx)], minArgs(f.params),
+			f.ret != null ? typeOfHint(f.ret, declCtx) : implicitReturn(f.body), false);
+	}
+
+	/** Signature of `new C(...)`: C's constructor, or the nearest superclass's. */
+	function ctorType(c:ClassInfo):Ty {
+		var k = c;
+		var guard = 0;
+		while (k != null && guard++ < 100) {
+			if (k.ctor != null)
+				return TyFun([for (prm in k.ctor.params) typeOfHint(prm.type, k.ctx)], minArgs(k.ctor.params), TyVoid, false);
+			k = k.superClass;
+		}
+		return TyFun([], 0, TyVoid, false);
+	}
+
+	static function minArgs(params:Array<Param>):Int {
+		var n = 0;
+		for (prm in params) {
+			if (prm.defaultValue != null)
+				break;
+			n++;
+		}
+		return n;
+	}
+
+	static function implicitReturn(body:Array<Stmt>):Ty
+		return body.exists(returnsValue) ? TyAny : TyVoid;
+
+	static function builtinType(name:String):Null<Ty> {
+		return switch name {
+			case "print": TyFun([], 0, TyVoid, true);
+			case "args": TyFun([], 0, TyArray(TyString), false);
+			case "String": TyFun([TyAny], 1, TyString, false);
+			case "Int" | "Long": TyFun([TyAny], 1, TyInt, false);
+			case "Float" | "Double" | "Number": TyFun([TyAny], 1, TyFloat, false);
+			case "Bool": TyFun([TyAny], 1, TyBool, false);
+			case _: null;
+		}
+	}
+
+	/** Members of String, Array and Dictionary (implemented by the runtime). */
+	static function builtinMember(t:Ty, name:String):Null<Ty> {
+		inline function fn(params:Array<Ty>, ret:Ty, ?min:Int):Ty
+			return TyFun(params, min != null ? min : params.length, ret, false);
+		if (name == "toString" && t != TyVoid)
+			return fn([], TyString);
+		return switch t {
+			case TyArray(el):
+				final e = fix(el);
+				switch name {
+					case "length": TyInt;
+					case "append" | "push": fn([e], TyVoid);
+					case "pop": fn([], e);
+					case "insert": fn([TyInt, e], TyVoid);
+					case "removeAt": fn([TyInt], e);
+					case "indexOf": fn([e], TyInt);
+					case "contains": fn([e], TyBool);
+					case "clear": fn([], TyVoid);
+					case "join": fn([TyString], TyString, 0);
+					case _: null;
+				}
+			case TyDict(k0, v0):
+				final k = fix(k0), v = fix(v0);
+				switch name {
+					case "length": TyInt;
+					case "keys": fn([], TyArray(k));
+					case "values": fn([], TyArray(v));
+					case "count": fn([], TyInt);
+					case "containsKey": fn([k], TyBool);
+					case "remove": fn([k], TyBool);
+					case "clear": fn([], TyVoid);
+					case _: null;
+				}
+			case TyString:
+				switch name {
+					case "length": TyInt;
+					case "toUpper" | "toLower" | "trim": fn([], TyString);
+					case "charAt": fn([TyInt], TyString);
+					case "contains" | "startsWith" | "endsWith": fn([TyString], TyBool);
+					case "indexOf": fn([TyString, TyInt], TyInt, 1);
+					case "substring": fn([TyInt, TyInt], TyString, 1);
+					case "split": fn([TyString], TyArray(TyString));
+					case "replace": fn([TyString, TyString], TyString);
+					case _: null;
+				}
+			case _: null;
+		}
+	}
+
+	// ================================================================== type relations
+
+	/** Unknown/Any becomes TyAny, recursively. */
+	static function fix(t:Null<Ty>):Ty {
+		return switch t {
+			case null: TyAny;
+			case TyArray(e): TyArray(fix(e));
+			case TyDict(k, v): TyDict(fix(k), fix(v));
+			case _: t;
+		}
+	}
+
+	static function isNumeric(t:Ty):Bool
+		return t == TyInt || t == TyFloat;
+
+	static function same(a:Ty, b:Ty):Bool {
+		return switch [a, b] {
+			case [TyArray(x), TyArray(y)]: same(fix(x), fix(y));
+			case [TyDict(k1, v1), TyDict(k2, v2)]: same(fix(k1), fix(k2)) && same(fix(v1), fix(v2));
+			case [TyClass(x), TyClass(y)]: x == y;
+			case [TyFun(p1, m1, r1, v1), TyFun(p2, m2, r2, v2)]:
+				p1.length == p2.length && m1 == m2 && v1 == v2 && same(r1, r2) && [for (i in 0...p1.length) same(p1[i], p2[i])].foreach(x -> x);
+			case _: Type.enumIndex(a) == Type.enumIndex(b) && Type.enumParameters(a).length == 0;
+		}
+	}
+
+	static function sameOrAny(a:Ty, b:Ty):Bool
+		return a == TyAny || b == TyAny || same(a, b);
+
+	/** Can a value of type `from` be stored where `to` is expected? */
+	public static function assignable(from:Ty, to:Ty):Bool {
+		if (from == TyAny || to == TyAny)
+			return true;
+		return switch [from, to] {
+			case [TyNull, TyInt | TyFloat | TyBool | TyVoid]: false;
+			case [TyNull, _]: true;
+			case [TyInt, TyFloat]: true;
+			case [TyClass(a), TyClass(b)]: a.isSubclassOf(b);
+			case [TyArray(a), TyArray(b)]: sameOrAny(fix(a), fix(b));
+			case [TyDict(k1, v1), TyDict(k2, v2)]: sameOrAny(fix(k1), fix(k2)) && sameOrAny(fix(v1), fix(v2));
+			case _: same(from, to);
+		}
+	}
+
+	/** An override keeps the parameters and may narrow the return type. */
+	static function overrides(mine:Ty, theirs:Ty):Bool {
+		return switch [mine, theirs] {
+			case [TyFun(p1, m1, r1, _), TyFun(p2, m2, r2, _)]:
+				p1.length == p2.length && m1 == m2 && [for (i in 0...p1.length) same(p1[i], p2[i])].foreach(x -> x) && assignable(r1, r2);
+			case _: false;
+		}
+	}
+
+	/** The common type of two values, or null when they have none. */
+	static function unify(a:Ty, b:Ty):Null<Ty> {
+		if (same(a, b))
+			return a;
+		if (a == TyAny || b == TyAny)
+			return TyAny;
+		if (isNumeric(a) && isNumeric(b))
+			return TyFloat;
+		if (a == TyNull && assignable(TyNull, b))
+			return b;
+		if (b == TyNull && assignable(TyNull, a))
+			return a;
+		switch [a, b] {
+			case [TyClass(x), TyClass(y)]:
+				var c = x;
+				while (c != null) {
+					if (y.isSubclassOf(c))
+						return TyClass(c);
+					c = c.superClass;
+				}
+			case _:
+		}
+		return null;
+	}
+
+	/** Element type for a literal: the common type, or Any when the items differ. */
+	static function unifyAll(types:Array<Ty>):Ty {
+		if (types.length == 0)
+			return TyAny;
+		var u:Null<Ty> = types[0];
+		for (t in types) {
+			u = unify(u, t);
+			if (u == null)
+				return TyAny;
+		}
+		return u == TyNull ? TyAny : u;
+	}
+
+	public static function typeName(t:Ty):String {
+		return switch t {
+			case TyString: "String";
+			case TyInt: "Int";
+			case TyFloat: "Float";
+			case TyBool: "Bool";
+			case TyVoid: "Void";
+			case TyAny: "Any";
+			case TyNull: "null";
+			case TyArray(e): 'Array<${typeName(fix(e))}>';
+			case TyDict(k, v): 'Dictionary<${typeName(fix(k))}, ${typeName(fix(v))}>';
+			case TyClass(c): c.qualifiedName;
+			case TyFun(ps, _, r, variadic): "(" + ps.map(typeName).join(", ") + (variadic ? "..." : "") + ") -> " + typeName(r);
+		}
+	}
+
+	// ================================================================== scopes and flow
+
+	function withScopes(fn:() -> Void) {
+		final saved = {scopes: scopes, loopDepth: loopDepth, retTy: retTy, inCtor: inCtor};
+		scopes = [new Map()];
+		loopDepth = 0;
+		inCtor = false;
+		fn();
+		scopes = saved.scopes;
+		loopDepth = saved.loopDepth;
+		retTy = saved.retTy;
+		inCtor = saved.inCtor;
+	}
+
+	function declare(name:String, ty:Ty, isFunc:Bool, pos:Position) {
+		final scope = scopes[scopes.length - 1];
+		if (scope.exists(name))
+			report.error('\'$name\' is already declared in this scope', pos);
+		scope.set(name, {ty: ty, isFunc: isFunc});
+	}
+
+	function findLocal(name:String):Null<LocalVar> {
+		var i = scopes.length;
+		while (i-- > 0) {
+			final l = scopes[i].get(name);
+			if (l != null)
+				return l;
+		}
+		return null;
+	}
+
+	/** Does every path through `stmts` end in a return? */
+	static function returns(stmts:Array<Stmt>):Bool
+		return stmts.exists(stmtReturns);
+
+	static function stmtReturns(s:Stmt):Bool {
+		return switch s.stmt {
+			case SReturn(_) | SThrow(_): true;
+			case SBlock(b): returns(b);
+			case STry(b, cs, fin): (fin != null && returns(fin)) || (returns(b) && cs.foreach(c -> returns(c.body)));
+			case SIf(_, t, o): o != null && stmtReturns(t) && stmtReturns(o);
+			case SWhile({expr: EConst(CBool(true))}, b): !hasBreak(b);
+			case SFor(_, null, _, b): !hasBreak(b);
+			case _: false;
+		}
+	}
+
+	/** Does control never continue past `s`? */
+	static function endsFlow(s:Stmt):Bool {
+		return switch s.stmt {
+			case SReturn(_) | SBreak | SContinue | SThrow(_): true;
+			case SBlock(b): b.exists(endsFlow);
+			case STry(b, cs, fin): (fin != null && fin.exists(endsFlow)) || (b.exists(endsFlow) && cs.foreach(c -> c.body.exists(endsFlow)));
+			case SIf(_, t, o): o != null && endsFlow(t) && endsFlow(o);
+			case _: stmtReturns(s);
+		}
+	}
+
+	static function hasBreak(s:Stmt):Bool {
+		return switch s.stmt {
+			case SBreak: true;
+			case SBlock(b): b.exists(hasBreak);
+			case STry(b, cs, fin): b.exists(hasBreak) || cs.exists(c -> c.body.exists(hasBreak)) || (fin != null && fin.exists(hasBreak));
+			case SIf(_, t, o): hasBreak(t) || (o != null && hasBreak(o));
+			case _: false;
+		}
+	}
+
+	static function returnsValue(s:Stmt):Bool {
+		return switch s.stmt {
+			case SReturn(e): e != null;
+			case SBlock(b): b.exists(returnsValue);
+			case STry(b, cs, fin): b.exists(returnsValue) || cs.exists(c -> c.body.exists(returnsValue)) || (fin != null && fin.exists(returnsValue));
+			case SIf(_, t, o): returnsValue(t) || (o != null && returnsValue(o));
+			case SFor(_, _, _, b) | SForeach(_, _, b) | SWhile(_, b): returnsValue(b);
+			case _: false;
+		}
+	}
+
+	static function stmtHasSuperCall(s:Stmt):Bool {
+		final e = exprHasSuperCall;
+		return switch s.stmt {
+			case SExpr(x): e(x);
+			case SVar(v): v.init != null && e(v.init);
+			case SBlock(b): b.exists(stmtHasSuperCall);
+			case SIf(c, a, b): e(c) || stmtHasSuperCall(a) || (b != null && stmtHasSuperCall(b));
+			case SFor(i, c, u, b): (i != null && stmtHasSuperCall(i)) || (c != null && e(c)) || (u != null && e(u)) || stmtHasSuperCall(b);
+			case SForeach(_, it, b): e(it) || stmtHasSuperCall(b);
+			case SWhile(c, b): e(c) || stmtHasSuperCall(b);
+			case SReturn(x): x != null && e(x);
+			case SThrow(x): e(x);
+			case STry(b, cs, fin): b.exists(stmtHasSuperCall) || cs.exists(c -> c.body.exists(stmtHasSuperCall)) || (fin != null && fin.exists(stmtHasSuperCall));
+			case _: false;
+		}
+	}
+
+	static function exprHasSuperCall(x:Expr):Bool {
+		final e = exprHasSuperCall;
+		return switch x.expr {
+			case ECall({expr: ESuper}, _): true;
+			case ECall(f, args): e(f) || args.exists(e);
+			case EField(o, _): e(o);
+			case EIndex(a, b) | EBinop(_, a, b) | EAssign(_, a, b): e(a) || e(b);
+			case ENew(_, args) | EArrayLit(args): args.exists(e);
+			case EUnop(_, _, a) | EIs(a, _): e(a);
+			case ETernary(a, b, c): e(a) || e(b) || e(c);
+			case EDictLit(entries): entries.exists(en -> e(en.key) || e(en.value));
+			case _: false;
+		}
+	}
+}

@@ -1,0 +1,444 @@
+package moontalk.sema;
+
+import moontalk.Ast;
+import moontalk.Token;
+import moontalk.sema.Symbols;
+
+using Lambda;
+
+/**
+ * A set of parsed moontalk files and the symbols they declare: namespaces, classes,
+ * functions and variables, with name and type lookup. Shared by the type checker and the
+ * code generators.
+ *
+ *   final p = new Project("src");
+ *   p.addFile("src/Main.mt");   // follows #import
+ *   p.analyze();
+ */
+class Project {
+	public final report = new Report();
+	public final files:Array<FileInfo> = [];
+	public final rootNs = new NsInfo("", "", null);
+	public final classes:Array<ClassInfo> = [];
+
+	final rootDir:Null<String>;
+	final byPath = new Map<String, FileInfo>();
+	var analyzed = false;
+
+	/** Builtins usable without `using`. */
+	public static final GLOBAL_BUILTINS:Map<String, Sym> = [
+		"print" => SymBuiltin("print", TyVoid),
+		"String" => SymBuiltin("String", TyString),
+		"Int" => SymBuiltin("Int", TyInt),
+		"Long" => SymBuiltin("Long", TyInt),
+		"Float" => SymBuiltin("Float", TyFloat),
+		"Double" => SymBuiltin("Double", TyFloat),
+		"Number" => SymBuiltin("Number", TyFloat),
+		"Bool" => SymBuiltin("Bool", TyBool),
+		"Array" => SymBuiltin("Array", null),
+		"Dictionary" => SymBuiltin("Dictionary", null),
+		"Object" => SymBuiltin("Object", null),
+	];
+
+	static final KNOWN_DIRECTIVES = ["import"];
+
+	/**
+	 * Built-in classes, declared in moontalk so the checker knows their members. They are global
+	 * and also in Std. No code is generated for them: the runtime implements them (runtime.lua).
+	 */
+	public static final PRELUDE = "class Error {
+	public var message : String;
+	constructor(message : String = \"\") {
+		this.message = message;
+	}
+	func toString() : String { // runtime: \"Name: message\", or \"Name\" if message is empty
+		return message;
+	}
+}
+class RuntimeError extends Error {
+}
+";
+
+	/** @param rootDir Source root: module names are file paths relative to it. */
+	public function new(?rootDir:String) {
+		this.rootDir = rootDir == null ? null : FileIO.fullPath(rootDir);
+		// Builtin namespaces, so `using Sys;` etc. resolve and `Sys.print(...)` works.
+		final sys = defineNamespace(rootNs, "Sys");
+		sys.members.set("print", GLOBAL_BUILTINS["print"]);
+		sys.members.set("args", SymBuiltin("args", TyArray(TyString)));
+		final std = defineNamespace(rootNs, "Std");
+		for (n in ["String", "Int", "Long", "Float", "Double", "Number", "Bool", "Object"])
+			std.members.set(n, GLOBAL_BUILTINS[n]);
+		final coll = defineNamespace(std, "Collections");
+		coll.members.set("Array", GLOBAL_BUILTINS["Array"]);
+		coll.members.set("Dictionary", GLOBAL_BUILTINS["Dictionary"]);
+
+		final parsed = Parser.parseString(PRELUDE, "<builtin>");
+		if (parsed.errors.length > 0)
+			throw "moontalk prelude: " + parsed.errors[0].toString();
+		final prelude:FileInfo = new FileInfo("<builtin>", "<builtin>", parsed.program);
+		for (s in parsed.program.body) {
+			collect(s, rootNs, prelude);
+			switch s.stmt {
+				case SClass(decl): std.members.set(decl.name, rootNs.members.get(decl.name));
+				case _:
+			}
+		}
+		for (c in classes) {
+			c.isBuiltin = true;
+			resolveSuper(c); // now, so a program's own `Error` class can't become their superclass
+		}
+	}
+
+	// ------------------------------------------------------------------ loading
+
+	/** Parses a file and, recursively, the files it `#import`s. */
+	public function addFile(path:String, ?importedFrom:Position):Null<FileInfo> {
+		final full = FileIO.fullPath(path);
+		final existing = byPath.get(full);
+		if (existing != null)
+			return existing;
+		final src = FileIO.read(full);
+		if (src == null) {
+			report.error('Cannot find file \'$path\'', importedFrom != null ? importedFrom : {
+				file: path,
+				line: 1,
+				col: 1,
+				min: 0,
+				max: 0
+			});
+			return null;
+		}
+		final file = addSource(src, moduleNameFor(full), full);
+		followImports(file, Paths.directory(full));
+		return file;
+	}
+
+	/** Loads the files `file` #imports, resolving relative paths against `baseDir`. */
+	public function followImports(file:FileInfo, baseDir:String) {
+		for (d in directives(file.program.body)) {
+			switch d.stmt {
+				case SDirective("import", arg) if (arg != null):
+					final imported = addFile(Paths.join(baseDir, arg), d.pos);
+					if (imported != null)
+						file.imports.set(arg, imported.module);
+				case _:
+			}
+		}
+	}
+
+	/** Adds source text directly (no file system). `#import`s in it are not followed. */
+	public function addSource(src:String, module:String, ?fileName:String):FileInfo {
+		final result = Parser.parseString(src, fileName != null ? fileName : module + ".mt");
+		for (e in result.errors)
+			report.errors.push(e);
+		final file = new FileInfo(fileName != null ? fileName : module, module, result.program);
+		files.push(file);
+		byPath.set(file.path, file);
+		for (d in directives(file.program.body)) {
+			switch d.stmt {
+				case SDirective(name, arg):
+					if (!KNOWN_DIRECTIVES.contains(name)) {
+						final hint = editDistance(name, "import") <= 2 ? " (did you mean #import?)" : "";
+						report.warn('Unknown directive #$name$hint; it is ignored', d.pos);
+					} else if (name == "import" && arg == null) {
+						report.error("#import needs a file path, e.g. #import \"./Other.mt\"", d.pos);
+					}
+				case _:
+			}
+		}
+		return file;
+	}
+
+	function moduleNameFor(full:String):String {
+		var rel = Paths.withoutExtension(full);
+		final root = rootDir != null ? rootDir : FileIO.cwd();
+		if (root == "" || root == ".") {
+			if (Paths.isAbsolute(rel) || StringTools.startsWith(rel, ".."))
+				rel = Paths.withoutDirectory(rel);
+		} else if (StringTools.startsWith(rel.toLowerCase(), (root + "/").toLowerCase())) {
+			rel = rel.substr(root.length + 1);
+		} else {
+			rel = Paths.withoutDirectory(rel);
+		}
+		// '.' separates directories in module names (as in Lua's require)
+		return [for (part in rel.split("/")) sanitize(part)].join(".");
+	}
+
+	static function sanitize(part:String):String {
+		final b = new StringBuf();
+		for (i in 0...part.length) {
+			final c = part.charCodeAt(i);
+			final ok = (c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code) || (c >= "0".code && c <= "9".code) || c == "_".code
+				|| c == "-".code;
+			b.addChar(ok ? c : "_".code);
+		}
+		return b.toString();
+	}
+
+	public static function directives(body:Array<Stmt>):Array<Stmt> {
+		final out = [];
+		for (s in body) {
+			switch s.stmt {
+				case SDirective(_, _): out.push(s);
+				case SNamespace(_, inner, _): for (d in directives(inner)) out.push(d);
+				case _:
+			}
+		}
+		return out;
+	}
+
+	// ------------------------------------------------------------------ analysis
+
+	/** Collects declarations from every file, then resolves `using`s and superclasses. Runs once. */
+	public function analyze() {
+		if (analyzed)
+			return;
+		analyzed = true;
+		for (f in files)
+			for (s in f.program.body)
+				collect(s, rootNs, f);
+		for (f in files)
+			resolveUsings(f);
+		for (c in classes)
+			if (!c.isBuiltin)
+				resolveSuper(c);
+	}
+
+	function defineNamespace(parent:NsInfo, name:String):NsInfo {
+		switch parent.members.get(name) {
+			case SymNamespace(ns):
+				return ns;
+			case _:
+		}
+		final full = parent.name == "" ? name : parent.name + "." + name;
+		final ns = new NsInfo(full, name, parent);
+		parent.members.set(name, SymNamespace(ns));
+		return ns;
+	}
+
+	function define(ns:NsInfo, name:String, sym:Sym, pos:Position) {
+		final builtinClass = switch ns.members.get(name) {
+			case SymClass(c): c.isBuiltin;
+			case _: false;
+		}
+		if (ns.members.exists(name) && !builtinClass) { // a program may redefine a builtin class
+			final what = ns.name == "" ? "the global scope" : 'namespace ${ns.name}';
+			report.warn('Duplicate declaration of \'$name\' in $what; the later one wins', pos);
+		}
+		ns.members.set(name, sym);
+	}
+
+	function collect(s:Stmt, ns:NsInfo, file:FileInfo) {
+		switch s.stmt {
+			case SNamespace(path, body, _):
+				var inner = ns;
+				for (part in path) {
+					switch inner.members.get(part) {
+						case null | SymNamespace(_):
+						case _: report.error('\'$part\' is already declared and is not a namespace', s.pos);
+					}
+					inner = defineNamespace(inner, part);
+				}
+				for (x in body)
+					collect(x, inner, file);
+			case SVar(v):
+				define(ns, v.name, SymVar({decl: v, ctx: {file: file, ns: ns}}), v.pos);
+			case SFunc(f):
+				define(ns, f.name, SymFunc({decl: f, ctx: {file: file, ns: ns}}), f.pos);
+			case SClass(decl):
+				final c = new ClassInfo(decl, ns, file);
+				for (m in decl.members) {
+					switch m.kind {
+						case FVar(v):
+							addMember(c, v.name, v.modifiers.contains(MStatic), MField(v), m.pos);
+						case FFunc(f):
+							addMember(c, f.name, f.modifiers.contains(MStatic), MMethod(f), m.pos);
+						case FConstructor(_, params, body):
+							if (c.ctor != null)
+								report.error('Class ${c.name} has more than one constructor', m.pos);
+							c.ctor = {params: params, body: body, pos: m.pos};
+						case FClass(inner):
+							report.error('Nested classes are not supported (${inner.name})', m.pos);
+					}
+				}
+				classes.push(c);
+				define(ns, decl.name, SymClass(c), decl.pos);
+			case _:
+		}
+	}
+
+	function addMember(c:ClassInfo, name:String, isStatic:Bool, kind:MemberKind, pos:Position) {
+		if (c.members.exists(name))
+			report.error('Duplicate member \'$name\' in class ${c.name}', pos);
+		c.members.set(name, {name: name, isStatic: isStatic, kind: kind, owner: c});
+	}
+
+	function resolveUsings(f:FileInfo) {
+		function visit(body:Array<Stmt>) {
+			for (s in body) {
+				switch s.stmt {
+					case SUsing(path):
+						if (path[path.length - 1] == "*")
+							path = path.slice(0, path.length - 1);
+						switch resolvePathFrom(rootNs, path) {
+							case null:
+								report.warn('Unknown namespace or class \'${path.join(".")}\' in using (is its file #imported?)', s.pos);
+							case sym:
+								f.usings.push(sym);
+						}
+					case SNamespace(_, inner, _):
+						visit(inner);
+					case _:
+				}
+			}
+		}
+		visit(f.program.body);
+	}
+
+	function resolveSuper(c:ClassInfo) {
+		final hint = c.decl.superClass;
+		if (hint == null)
+			return;
+		switch hint {
+			case TPath(path, _):
+				switch resolvePath(path, c.ctx) {
+					case SymClass(sup):
+						if (sup.isSubclassOf(c))
+							report.error('Class ${c.name} cannot extend ${sup.name}: inheritance cycle', c.decl.pos);
+						else
+							c.superClass = sup;
+					case null:
+						report.error('Unknown superclass \'${path.join(".")}\' for class ${c.name}', c.decl.pos);
+					case _:
+						report.error('\'${path.join(".")}\' is not a class and cannot be extended', c.decl.pos);
+				}
+			case TArray(_):
+				report.error('Class ${c.name} cannot extend an array type', c.decl.pos);
+		}
+	}
+
+	// ------------------------------------------------------------------ lookup
+
+	static function memberOf(sym:Sym, name:String):Null<Sym> {
+		return switch sym {
+			case SymNamespace(ns): ns.members.get(name);
+			case _: null;
+		}
+	}
+
+	function resolvePathFrom(start:NsInfo, path:Array<String>):Null<Sym> {
+		var sym = start.members.get(path[0]);
+		for (i in 1...path.length) {
+			if (sym == null)
+				return null;
+			sym = memberOf(sym, path[i]);
+		}
+		return sym;
+	}
+
+	/** Looks up a name visible from `ctx`: enclosing namespaces, then `using`s, then builtins. */
+	public function lookup(name:String, ctx:Ctx):Null<Sym> {
+		var ns = ctx.ns;
+		while (ns != null) {
+			final s = ns.members.get(name);
+			if (s != null)
+				return s;
+			ns = ns.parent;
+		}
+		for (u in ctx.file.usings) {
+			switch u {
+				case SymNamespace(uns):
+					final s = uns.members.get(name);
+					if (s != null)
+						return s;
+				case SymClass(c) if (c.name == name):
+					return u;
+				case SymBuiltin(n, _) if (n == name):
+					return u;
+				case _:
+			}
+		}
+		return GLOBAL_BUILTINS.get(name);
+	}
+
+	public function resolvePath(path:Array<String>, ctx:Ctx):Null<Sym> {
+		var sym = lookup(path[0], ctx);
+		for (i in 1...path.length) {
+			if (sym == null)
+				return null;
+			sym = memberOf(sym, path[i]);
+		}
+		return sym;
+	}
+
+	/**
+	 * Resolves a type annotation. Any/Object and unknown types give `null`; an unknown type is
+	 * reported when `reportPos` is set (as an error when `asError`).
+	 */
+	public function resolveType(t:Null<TypeHint>, ctx:Ctx, ?reportPos:Position, asError = false):Null<Ty> {
+		if (t == null)
+			return null;
+		switch t {
+			case TArray(of):
+				return TyArray(resolveType(of, ctx, reportPos, asError));
+			case TPath(path, params):
+				final p = [for (x in params) resolveType(x, ctx, reportPos, asError)];
+				var builtinName:Null<String> = null;
+				switch resolvePath(path, ctx) {
+					case SymClass(c):
+						return TyClass(c);
+					case SymBuiltin(n, _):
+						builtinName = n;
+					case null if (path.length == 1):
+						builtinName = path[0];
+					case _:
+				}
+				if (builtinName != null) {
+					switch builtinName {
+						case "String": return TyString;
+						case "Int" | "Long": return TyInt;
+						case "Float" | "Double" | "Number": return TyFloat;
+						case "Bool": return TyBool;
+						case "Void": return TyVoid;
+						case "Any" | "Object" | "Dynamic": return null;
+						case "Array": return TyArray(p[0]);
+						case "Dictionary" | "Map": return TyDict(p[0], p[1]);
+						case _:
+					}
+				}
+				if (reportPos != null) {
+					final msg = 'Unknown type \'${path.join(".")}\'';
+					asError ? report.error(msg, reportPos) : report.warn(msg, reportPos);
+				}
+				return null;
+		}
+	}
+
+	/** True when a type annotation names something that exists (Any counts). */
+	public function isKnownType(t:TypeHint, ctx:Ctx):Bool {
+		return switch t {
+			case TArray(of): isKnownType(of, ctx);
+			case TPath(path, params):
+				if (!params.foreach(x -> isKnownType(x, ctx)))
+					false;
+				else if (resolveType(TPath(path, []), ctx) != null)
+					true;
+				else
+					path.length == 1 && ["Any", "Object", "Dynamic"].contains(path[0]);
+		}
+	}
+
+	static function editDistance(a:String, b:String):Int {
+		var prev = [for (j in 0...b.length + 1) j];
+		for (i in 1...a.length + 1) {
+			final cur = [i];
+			for (j in 1...b.length + 1) {
+				final cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+				cur.push(Std.int(Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost)));
+			}
+			prev = cur;
+		}
+		return prev[b.length];
+	}
+}

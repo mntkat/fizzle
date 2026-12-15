@@ -1,0 +1,26 @@
+before
+caught boom
+value of a
+missing: x not found
+app error: AppError: bad key
+other: 42
+runtime error caught: true true
+unmatched runtime error reaches the outer try
+catch-all gets an Error: true
+thrown string: plain
+  finally for mode 0
+returned
+  finally for mode 1
+caught thrown
+  finally for mode 2
+fell through
+inner finally
+outer caught inner
+rethrown: just a string
+second after first
+[0, 0, -1, 2, -2, 3, -3, -4]
+  checked 3
+  checked 5
+  checked 6
+6
+counter 5

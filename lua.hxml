@@ -1,0 +1,3 @@
+-cp api
+-cp cli
+--run MoontalkLua
