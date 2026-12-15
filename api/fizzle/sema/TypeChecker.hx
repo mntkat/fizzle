@@ -1,13 +1,13 @@
-package moontalk.sema;
+package fizzle.sema;
 
 import haxe.ds.ObjectMap;
-import moontalk.Ast;
-import moontalk.Token;
-import moontalk.sema.Symbols;
-import moontalk.sema.Completion;
+import fizzle.Ast;
+import fizzle.Token;
+import fizzle.sema.Symbols;
+import fizzle.sema.Completion;
 
 using Lambda;
-using moontalk.sema.Symbols.MemberTools;
+using fizzle.sema.Symbols.MemberTools;
 
 private typedef LocalVar = {
 	var ty:Ty;
@@ -17,7 +17,7 @@ private typedef LocalVar = {
 }
 
 /**
- * Static type checker for moontalk. Reports into the project's Report.
+ * Static type checker for fizzle. Reports into the project's Report.
  *
  * The rules, in short:
  * - Types: String, Int (= Long), Float (= Double, Number), Bool, Void, Any, Array<T>,
@@ -1461,7 +1461,7 @@ class TypeChecker {
 	}
 
 	/**
-	 * Completion only: what `e` holds when moontalk types it as Any but the host knows,
+	 * Completion only: what `e` holds when fizzle types it as Any but the host knows,
 	 * because it comes from a Lua class (`this.rootNode`, `App.global`, `node.getParent()`).
 	 * A Lua class name such as "sunaba.core.Node", a builtin type name such as "String", or null.
 	 */

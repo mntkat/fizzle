@@ -1,6 +1,6 @@
-package moontalk;
+package fizzle;
 
-import moontalk.Token.Position;
+import fizzle.Token.Position;
 
 typedef Program = {
 	var file:String;
@@ -123,7 +123,7 @@ enum StmtDef {
 	 * For the file-scoped form, `body` holds every statement after it.
 	 */
 	SNamespace(path:Array<String>, body:Array<Stmt>, fileScoped:Bool);
-	/** `#import "./file.mt"`. The name is not validated by the parser. */
+	/** `#import "./file.fz"`. The name is not validated by the parser. */
 	SDirective(name:String, arg:Null<String>);
 	SVar(v:VarDecl);
 	SFunc(f:FuncDecl);

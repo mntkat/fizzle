@@ -1,7 +1,7 @@
--- Tests bin/moontalk.lua (the compiler running inside Lua). Run from the repository root
+-- Tests bin/fizzle.lua (the compiler running inside Lua). Run from the repository root
 -- after `haxe lua-build.hxml`:   lua test/lua/api_test.lua
 package.path = "bin/?.lua;" .. package.path
-local moontalk = require("moontalk")
+local fizzle = require("fizzle")
 
 local failures = 0
 local function test(name, fn)
@@ -16,76 +16,76 @@ end
 
 local function capture(fn)
 	local lines = {}
-	local old = moontalk.runtime.print
-	-- compiled code calls __mt.print, which is this runtime table's field
-	moontalk.runtime.print = function(...)
+	local old = fizzle.runtime.print
+	-- compiled code calls __fz.print, which is this runtime table's field
+	fizzle.runtime.print = function(...)
 		local parts = {}
-		for i = 1, select("#", ...) do parts[i] = moontalk.runtime.str((select(i, ...))) end
+		for i = 1, select("#", ...) do parts[i] = fizzle.runtime.str((select(i, ...))) end
 		lines[#lines + 1] = table.concat(parts, "\t")
 	end
 	local ok, err = pcall(fn)
-	moontalk.runtime.print = old
+	fizzle.runtime.print = old
 	assert(ok, err)
 	return table.concat(lines, "\n")
 end
 
 local warnings = {}
-moontalk.onwarning = function(msg) warnings[#warnings + 1] = msg end
+fizzle.onwarning = function(msg) warnings[#warnings + 1] = msg end
 
 test("loadstring runs code", function()
-	local f = assert(moontalk.loadstring('var x : Int = 6 * 7; print("answer " + x);', "answer.mt"))
+	local f = assert(fizzle.loadstring('var x : Int = 6 * 7; print("answer " + x);', "answer.fz"))
 	assert(capture(f) == "answer 42")
 end)
 
 test("compile returns Lua source", function()
-	local lua = assert(moontalk.compile("var greeting := \"hi\";"))
+	local lua = assert(fizzle.compile("var greeting := \"hi\";"))
 	assert(lua:find("greeting = \"hi\"", 1, true), lua)
 end)
 
 test("type errors are returned", function()
-	local f, err = moontalk.loadstring('var n : Int = "nope";', "bad.mt")
+	local f, err = fizzle.loadstring('var n : Int = "nope";', "bad.fz")
 	assert(f == nil)
-	assert(err:find("bad.mt:1:15: Expected Int but found String", 1, true), err)
+	assert(err:find("bad.fz:1:15: Expected Int but found String", 1, true), err)
 end)
 
 test("parse errors are returned", function()
-	local f, err = moontalk.loadstring("var = ;", "syntax.mt")
-	assert(f == nil and err:find("syntax.mt:1:5", 1, true), err)
+	local f, err = fizzle.loadstring("var = ;", "syntax.fz")
+	assert(f == nil and err:find("syntax.fz:1:5", 1, true), err)
 end)
 
 test("warnings go to onwarning", function()
 	warnings = {}
-	assert(moontalk.loadstring("func f() : Int { return 1; print(2); }", "warn.mt"))
+	assert(fizzle.loadstring("func f() : Int { return 1; print(2); }", "warn.fz"))
 	assert(#warnings == 1 and warnings[1]:find("Unreachable code", 1, true), warnings[1])
 end)
 
 test("typecheck = false skips the checker", function()
-	moontalk.typecheck = false
-	local f = moontalk.loadstring('var n : Int = "fine without checking";', "lax.mt")
-	moontalk.typecheck = true
+	fizzle.typecheck = false
+	local f = fizzle.loadstring('var n : Int = "fine without checking";', "lax.fz")
+	fizzle.typecheck = true
 	assert(f ~= nil)
 end)
 
 test("check reports problems", function()
-	local ok, msg = moontalk.check("examples/Example2.mt")
+	local ok, msg = fizzle.check("examples/Example2.fz")
 	assert(ok and msg == nil, msg)
 end)
 
 test("dofile follows #import", function()
-	local out = capture(function() moontalk.dofile("examples/Example2.mt") end)
+	local out = capture(function() fizzle.dofile("examples/Example2.fz") end)
 	assert(out:find("Example3.Vector3", 1, true), out)
 end)
 
 test("feature test matches expected output", function()
-	local f = assert(moontalk.loadfile("test/lua/Features.mt"))
+	local f = assert(fizzle.loadfile("test/lua/Features.fz"))
 	local expected = assert(io.open("test/lua/Features.expected", "rb")):read("*a"):gsub("\r\n", "\n")
 	local out = capture(f)
 	assert(out .. "\n" == expected, "output differs:\n" .. out)
 end)
 
-test("install lets require find .mt files", function()
-	moontalk.path = "test/lua/?.mt"
-	moontalk.install()
+test("install lets require find .fz files", function()
+	fizzle.path = "test/lua/?.fz"
+	fizzle.install()
 	package.loaded["Greeter"] = nil
 	local out = capture(function() require("Greeter") end)
 	assert(out == "Hello from Greeter", out)
@@ -93,20 +93,20 @@ end)
 
 test("setreader supplies files", function()
 	local files = {
-		["virtual/main.mt"] = '#import "./lib.mt"\nprint(Lib.twice(21));',
-		["virtual/lib.mt"] = "namespace Lib { func twice(n : Int) : Int { return n * 2; } }",
+		["virtual/main.fz"] = '#import "./lib.fz"\nprint(Lib.twice(21));',
+		["virtual/lib.fz"] = "namespace Lib { func twice(n : Int) : Int { return n * 2; } }",
 	}
-	moontalk.setreader(function(path) return files[path] end)
-	local f, err = moontalk.loadfile("virtual/main.mt")
-	moontalk.setreader(nil)
+	fizzle.setreader(function(path) return files[path] end)
+	local f, err = fizzle.loadfile("virtual/main.fz")
+	fizzle.setreader(nil)
 	assert(f, err)
 	assert(capture(f) == "42")
 end)
 
 test("Sys.args returns the global arg table", function()
 	local saved = arg
-	arg = { [0] = "prog.mt", "one", "two" }
-	local f = assert(moontalk.loadstring('var a := Sys.args();\nprint(a.length + " " + a[0] + " " + a[1]);', "args.mt"))
+	arg = { [0] = "prog.fz", "one", "two" }
+	local f = assert(fizzle.loadstring('var a := Sys.args();\nprint(a.length + " " + a[0] + " " + a[1]);', "args.fz"))
 	local out = capture(f)
 	arg = saved
 	assert(out == "2 one two", out)
@@ -121,13 +121,13 @@ local line_cases = {
 }
 for _, case in ipairs(line_cases) do
 	test("error line: " .. case[1], function()
-		moontalk.typecheck = false -- these deliberately fail at run time
-		local f, err = moontalk.loadstring(case[3], "case.mt")
-		moontalk.typecheck = true
+		fizzle.typecheck = false -- these deliberately fail at run time
+		local f, err = fizzle.loadstring(case[3], "case.fz")
+		fizzle.typecheck = true
 		assert(f, err)
 		local ok, msg = pcall(f)
 		assert(not ok, "expected a run-time error")
-		local want = "case.mt:" .. case[2] .. ":"
+		local want = "case.fz:" .. case[2] .. ":"
 		assert(msg:find(want, 1, true), "wanted " .. want .. " in: " .. msg)
 	end)
 end

@@ -1,10 +1,10 @@
-package moontalk.lua;
+package fizzle.lua;
 
-import moontalk.sema.Symbols;
+import fizzle.sema.Symbols;
 
 using Lambda;
 
-/** How moontalk names map to Lua expressions. */
+/** How fizzle names map to Lua expressions. */
 class LuaNames {
 	static final KEYWORDS = [
 		"and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not", "or", "repeat",
@@ -18,7 +18,7 @@ class LuaNames {
 	public static function field(name:String):String
 		return isKeyword(name) ? '["$name"]' : '.$name';
 
-	/** Lua name for a moontalk local or parameter. */
+	/** Lua name for a fizzle local or parameter. */
 	public static function local(name:String):String {
 		return (isKeyword(name) || name == "self" || StringTools.startsWith(name, "__")) ? name + "_" : name;
 	}
@@ -43,16 +43,16 @@ class LuaNames {
 	/** Runtime implementation of a builtin. */
 	public static function builtin(name:String):String {
 		return switch name {
-			case "Long": "__mt.Int";
-			case "Double" | "Number": "__mt.Float";
+			case "Long": "__fz.Int";
+			case "Double" | "Number": "__fz.Float";
 			case "require": "require"; // the host's (Lua's or Sunaba's) module loader
-			case _: "__mt." + name;
+			case _: "__fz." + name;
 		}
 	}
 
 	/** True for `a.b.c`: usable in `function a.b.c(...)`. */
 	public static function isNamePath(s:String):Bool {
-		return s.split(".").foreach(moontalk.sema.Paths.isIdentifier);
+		return s.split(".").foreach(fizzle.sema.Paths.isIdentifier);
 	}
 
 	public static function quote(s:String):String {

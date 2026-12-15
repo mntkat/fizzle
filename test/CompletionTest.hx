@@ -1,7 +1,7 @@
-import moontalk.sema.Completion;
+import fizzle.sema.Completion;
 
 /**
- * Completion and unsaved-text checking (moontalk.sema.Completion). In each source, `|` marks
+ * Completion and unsaved-text checking (fizzle.sema.Completion). In each source, `|` marks
  * the caret.
  *
  *   haxe completion-test.hxml
@@ -18,7 +18,7 @@ class CompletionTest {
 }
 ";
 
-	static final MAIN = "#import \"./Lib.mt\"
+	static final MAIN = "#import \"./Lib.fz\"
 class Animal {
 	public var name : String = \"\";
 	public var health : Int = 10;
@@ -38,7 +38,7 @@ func helper(s : String) : String { return s; }
 
 	static function files(body:String):String->Null<String> {
 		final main = StringTools.replace(MAIN, "BODY", body);
-		return p -> StringTools.endsWith(p, "Lib.mt") ? LIB : (StringTools.endsWith(p, "Main.mt") ? main : null);
+		return p -> StringTools.endsWith(p, "Lib.fz") ? LIB : (StringTools.endsWith(p, "Main.fz") ? main : null);
 	}
 
 	/** Completes at the `|` in `body` (placed inside Dog.fetch). */
@@ -46,7 +46,7 @@ func helper(s : String) : String { return s; }
 		final main = StringTools.replace(MAIN, "BODY", body);
 		final caret = main.indexOf("|");
 		final text = main.substr(0, caret) + main.substr(caret + 1);
-		final items = Completion.complete(text, "/virtual/Main.mt", caret, "/virtual", files(body));
+		final items = Completion.complete(text, "/virtual/Main.fz", caret, "/virtual", files(body));
 		return [for (i in items) i.label];
 	}
 
@@ -87,13 +87,13 @@ func helper(s : String) : String { return s; }
 		expect("method result", at("this.speak().|"), ["toUpper"], ["name"]);
 
 		// static context: no instance members, no this
-		final statics = Completion.complete("class A {\n\tvar inst : Int = 1;\n\tstatic var st : Int = 2;\n\tstatic func f() {\n\t\t\n\t}\n}\n", "/v/A.mt", 54, "/v",
+		final statics = Completion.complete("class A {\n\tvar inst : Int = 1;\n\tstatic var st : Int = 2;\n\tstatic func f() {\n\t\t\n\t}\n}\n", "/v/A.fz", 54, "/v",
 			p -> null);
 		expect("static method scope", [for (i in statics) i.label], ["st", "f", "A"], ["inst", "this"]);
 
 		// classes extending Lua classes: their own members are known
 		final lua = "var App := require(\"sunaba.App\");\nclass Main extends App {\n\tvar score : Int = 0;\n\tfunc init() {\n\t\tthis.\n\t}\n}\n";
-		final luaItems = Completion.complete(lua, "/v/Main.mt", lua.indexOf("this.") + 5, "/v", p -> null);
+		final luaItems = Completion.complete(lua, "/v/Main.fz", lua.indexOf("this.") + 5, "/v", p -> null);
 		expect("class extending a Lua class", [for (i in luaItems) i.label], ["score", "init"]);
 
 		// members of Lua classes come from the host
@@ -108,13 +108,13 @@ func helper(s : String) : String { return s; }
 			final src = StringTools.replace(luaApp, "WHERE", where);
 			final caret = src.indexOf("|");
 			final text = src.substr(0, caret) + src.substr(caret + 1);
-			return [for (i in Completion.complete(text, "/v/Main.mt", caret, "/v", p -> null, host)) i.label];
+			return [for (i in Completion.complete(text, "/v/Main.fz", caret, "/v", p -> null, host)) i.label];
 		}
 		expect("this. with a Lua superclass", hosted("this.|"), ["score", "init", "addChild", "rootNode"], ["create"]);
 		expect("super. with a Lua superclass", hosted("super.|"), ["addChild", "rootNode"], ["score"]);
 		expect("statics of a Lua class", hosted("App.|"), ["create"], ["addChild"]);
 		expect("Lua class scope", hosted("|"), ["score", "addChild", "App"]);
-		final unhosted = Completion.complete(StringTools.replace(luaApp, "WHERE", "this."), "/v/Main.mt", luaApp.indexOf("WHERE") + 5, "/v", p -> null);
+		final unhosted = Completion.complete(StringTools.replace(luaApp, "WHERE", "this."), "/v/Main.fz", luaApp.indexOf("WHERE") + 5, "/v", p -> null);
 		expect("Lua superclass without a host", [for (i in unhosted) i.label], ["score", "init"], ["addChild", "App", "var"]);
 
 		// following the types the host gives Lua class members
@@ -136,7 +136,7 @@ func helper(s : String) : String { return s; }
 			final src = StringTools.replace(StringTools.replace(typedApp, "WHERE", where), "TAKE", take != null ? take : "");
 			final caret = src.indexOf("|");
 			final text = src.substr(0, caret) + src.substr(caret + 1);
-			return [for (i in Completion.complete(text, "/v/Main.mt", caret, "/v", p -> null, typed)) i.label];
+			return [for (i in Completion.complete(text, "/v/Main.fz", caret, "/v", p -> null, typed)) i.label];
 		}
 		expect("member of a Lua member", chain("this.rootNode.|"), ["name", "getParent", "addChild"], ["score", "rootNode"]);
 		expect("member of a Lua member without this", chain("rootNode.|"), ["name", "getParent"], ["score"]);
@@ -147,7 +147,7 @@ func helper(s : String) : String { return s; }
 		expect("local holding a Lua member", chain("var n := this.rootNode;\n\t\tn.|"), ["name", "addChild"], ["score"]);
 		expect("parameter of a Lua class", chain("", "n.|"), ["name", "getParent"], ["score"]);
 		expect("new of a Lua class", chain("var n := new Node();\n\t\tn.|"), ["name", "addChild"]);
-		expect("instance of the moontalk class", chain("var m := new Main();\n\t\tm.rootNode.|"), ["name"]);
+		expect("instance of the fizzle class", chain("var m := new Main();\n\t\tm.rootNode.|"), ["name"]);
 		expect("unknown member stays quiet", chain("this.nothing.|"), [], ["name", "score"]);
 
 		// properties
@@ -155,7 +155,7 @@ func helper(s : String) : String { return s; }
 		function propsAt(where:String):Array<CompletionItem> {
 			final src = StringTools.replace(props, "WHERE", where);
 			final caret = src.indexOf("|");
-			return Completion.complete(src.substr(0, caret) + src.substr(caret + 1), "/v/Main.mt", caret, "/v", p -> null);
+			return Completion.complete(src.substr(0, caret) + src.substr(caret + 1), "/v/Main.fz", caret, "/v", p -> null);
 		}
 		expect("property listed, accessors hidden", [for (i in propsAt("b.|")) i.label], ["label", "w"], ["get_label", "set_label", "count"]);
 		final label = propsAt("b.|").filter(i -> i.label == "label")[0];
@@ -164,7 +164,7 @@ func helper(s : String) : String { return s; }
 		expect("static property", [for (i in propsAt("Box.|")) i.label], ["count"], ["get_count", "label"]);
 
 		// details
-		final speak = Completion.complete("class A { func speak(n : Int) : String { return \"\"; } }\nvar a := new A();\na.", "/v/A.mt", 76, "/v", p -> null)
+		final speak = Completion.complete("class A { func speak(n : Int) : String { return \"\"; } }\nvar a := new A();\na.", "/v/A.fz", 76, "/v", p -> null)
 			.filter(i -> i.label == "speak");
 		if (speak.length == 1 && speak[0].detail == "(Int) -> String" && speak[0].kind == CompletionKind.MethodKind)
 			Sys.println("ok   detail and kind");
@@ -174,8 +174,8 @@ func helper(s : String) : String { return s; }
 		}
 
 		// errors in unsaved text, with imports read through `read`
-		final report = Completion.check("#import \"./Lib.mt\"\nvar p := new Geo.Point();\nvar s : String = p.x;\n", "/v/Main.mt", "/v",
-			p -> StringTools.endsWith(p, "Lib.mt") ? LIB : null);
+		final report = Completion.check("#import \"./Lib.fz\"\nvar p := new Geo.Point();\nvar s : String = p.x;\n", "/v/Main.fz", "/v",
+			p -> StringTools.endsWith(p, "Lib.fz") ? LIB : null);
 		if (report.errors.length == 1 && report.errors[0].message.indexOf("Expected String but found Int") >= 0 && report.errors[0].pos.line == 3)
 			Sys.println("ok   check unsaved text");
 		else {

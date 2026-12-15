@@ -51,7 +51,7 @@ try {
 } catch (e : String) {
 	print("wrong: runtime errors are not Strings");
 } catch (e : Error) {
-	print("runtime error caught: " + (e is RuntimeError) + " " + e.message.contains("TryCatch.mt:50: attempt to index"));
+	print("runtime error caught: " + (e is RuntimeError) + " " + e.message.contains("TryCatch.fz:50: attempt to index"));
 }
 try {
 	try {

@@ -1,17 +1,17 @@
-import moontalk.Parser;
-import moontalk.Printer;
+import fizzle.Parser;
+import fizzle.Printer;
 
 /**
  * Parses each file given on the command line, reports errors, prints the AST back as
  * source, and checks that printing is stable (parse -> print -> parse -> print).
  *
- *   haxe test.hxml examples/Example.mt examples/Example2.mt
+ *   haxe test.hxml examples/Example.fz examples/Example2.fz
  */
 class Main {
 	static function main() {
 		final files = Sys.args();
 		if (files.length == 0) {
-			Sys.println("usage: haxe test.hxml <file.mt> ...");
+			Sys.println("usage: haxe test.hxml <file.fz> ...");
 			Sys.exit(1);
 		}
 		var failed = false;

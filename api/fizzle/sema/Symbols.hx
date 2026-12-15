@@ -1,7 +1,7 @@
-package moontalk.sema;
+package fizzle.sema;
 
-import moontalk.Ast;
-import moontalk.Token;
+import fizzle.Ast;
+import fizzle.Token;
 
 /**
  * A static type. Code that only infers types loosely (the Lua generator) uses `null` for
@@ -55,7 +55,7 @@ class FileInfo {
 }
 
 class NsInfo {
-	/** Dotted moontalk name, "" for the root namespace. */
+	/** Dotted fizzle name, "" for the root namespace. */
 	public final name:String;
 	/** The last part of the name. */
 	public final shortName:String;

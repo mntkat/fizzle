@@ -1,4 +1,4 @@
-package moontalk;
+package fizzle;
 
 /** A location in a source file. `min`/`max` are character offsets (max exclusive). */
 typedef Position = {

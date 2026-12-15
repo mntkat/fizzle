@@ -1,14 +1,14 @@
-# Builds bin/moontalk.lua: the compiler (compiled to Lua) plus the runtime, for Lua 5.1+.
+# Builds bin/fizzle.lua: the compiler (compiled to Lua) plus the runtime, for Lua 5.1+.
 -cp api
--main moontalk.lua.LuaCore
+-main fizzle.lua.LuaCore
 -D lua-vanilla
---lua bin/moontalk_core.lua
+--lua bin/fizzle_core.lua
 
 --next
 -cp tools
 --run PackLua
-bin/moontalk_core.lua
-api/moontalk/lua/moontalk_api.lua
-bin/moontalk.lua
-cli/mt.lua
-bin/mt.lua
+bin/fizzle_core.lua
+api/fizzle/lua/fizzle_api.lua
+bin/fizzle.lua
+cli/fz.lua
+bin/fz.lua

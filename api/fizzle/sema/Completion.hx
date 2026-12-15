@@ -1,6 +1,6 @@
-package moontalk.sema;
+package fizzle.sema;
 
-import moontalk.Token;
+import fizzle.Token;
 
 enum abstract CompletionKind(String) to String {
 	var KeywordKind = "keyword";
@@ -50,8 +50,8 @@ class CompletionList {
 /**
  * Editor support: errors in unsaved text, and completion.
  *
- *   final r = Completion.check(text, "src/Main.mt");          // r.errors, r.warnings
- *   final items = Completion.complete(text, "src/Main.mt", caretOffset);
+ *   final r = Completion.check(text, "src/Main.fz");          // r.errors, r.warnings
+ *   final items = Completion.complete(text, "src/Main.fz", caretOffset);
  *
  * Both read the files that `path` imports with `FileIO` (or `read`, when given), and use the
  * text given for `path` itself. `rootDir` is the source root (as for `Project`); by default
@@ -61,12 +61,12 @@ class CompletionList {
  * checker reaches the marker it lists what could be written there. The word being typed is
  * not used to filter the list: editors do that as the user types.
  *
- * moontalk knows nothing about the members of Lua classes (`var App := require("sunaba.App")`).
+ * fizzle knows nothing about the members of Lua classes (`var App := require("sunaba.App")`).
  * A host that does can pass `foreignMembers`, which `complete` asks for them by module name.
  */
 class Completion {
 	/** Stands for the word at the caret. Not a name anyone would write. */
-	public static inline final MARKER = "__mt_complete__";
+	public static inline final MARKER = "__fz_complete__";
 
 	/** Type checks `source` as the contents of `path`. */
 	public static function check(source:String, path:String, ?rootDir:String, ?read:String->Null<String>):Report {

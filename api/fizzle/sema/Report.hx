@@ -1,6 +1,6 @@
-package moontalk.sema;
+package fizzle.sema;
 
-import moontalk.Token;
+import fizzle.Token;
 
 /** Collected diagnostics. Errors stop code generation; warnings don't. */
 class Report {

@@ -1,9 +1,9 @@
-package moontalk;
+package fizzle;
 
-import moontalk.Token;
+import fizzle.Token;
 
 /**
- * Turns moontalk source text into tokens.
+ * Turns fizzle source text into tokens.
  * Invalid input is reported in `errors` and skipped, so lexing always completes.
  */
 class Lexer {

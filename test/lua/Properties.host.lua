@@ -1,4 +1,4 @@
--- Stand-in for a Haxe class with properties, for Properties.mt. Haxe compiles
+-- Stand-in for a Haxe class with properties, for Properties.fz. Haxe compiles
 -- `public var label(get, set):String` to get_label/set_label methods and leaves the field nil,
 -- and a static property to functions on the class table, called without self.
 local Widget = { __name__ = "sunaba.Widget" }

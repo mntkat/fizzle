@@ -1,21 +1,21 @@
 import haxe.io.Path;
-import moontalk.lua.LuaRuntime;
-import moontalk.lua.LuaTranspiler;
+import fizzle.lua.LuaRuntime;
+import fizzle.lua.LuaTranspiler;
 import sys.FileSystem;
 import sys.io.File;
 
 /**
- * Command-line moontalk -> Lua 5.1 transpiler.
+ * Command-line fizzle -> Lua 5.1 transpiler.
  *
- *   haxe lua.hxml <entry.mt>... [-o <dir>] [--bundle <file.lua>] [--root <dir>] [--force]
+ *   haxe lua.hxml <entry.fz>... [-o <dir>] [--bundle <file.lua>] [--root <dir>] [--force]
  *
- *   -o <dir>        write one .lua file per module plus moontalk_runtime.lua (default: out)
+ *   -o <dir>        write one .lua file per module plus fizzle_runtime.lua (default: out)
  *   --bundle <file> instead, write a single self-contained Lua file that runs the entries
  *   --root <dir>    source root that module names are relative to (default: first entry's folder)
  *   --force         write output even when there are errors
  *   --no-check      skip the type checker (only the generator's looser checks run)
  */
-class MoontalkLua {
+class FizzleLua {
 	static function main() {
 		final args = Sys.args();
 		final entries:Array<String> = [];
@@ -84,7 +84,7 @@ class MoontalkLua {
 	}
 
 	static function usage(code:Int) {
-		Sys.println("usage: haxe lua.hxml <entry.mt>... [-o <dir>] [--bundle <file.lua>] [--root <dir>] [--force] [--no-check]");
+		Sys.println("usage: haxe lua.hxml <entry.fz>... [-o <dir>] [--bundle <file.lua>] [--root <dir>] [--force] [--no-check]");
 		Sys.exit(code);
 	}
 }

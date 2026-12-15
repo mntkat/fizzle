@@ -1,9 +1,9 @@
-package moontalk;
+package fizzle;
 
-import moontalk.Ast;
-import moontalk.Token;
+import fizzle.Ast;
+import fizzle.Token;
 
-using moontalk.Token.TokenTools;
+using fizzle.Token.TokenTools;
 
 typedef ParseResult = {
 	var program:Program;
@@ -12,7 +12,7 @@ typedef ParseResult = {
 }
 
 /**
- * Recursive-descent parser for moontalk.
+ * Recursive-descent parser for fizzle.
  *
  * Errors don't stop parsing: each failing statement is reported and the parser skips
  * ahead to the next `;`, closing `}` or statement keyword, then carries on.

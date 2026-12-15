@@ -1,16 +1,16 @@
 import haxe.io.Path;
-import moontalk.sema.Project;
-import moontalk.sema.TypeChecker;
+import fizzle.sema.Project;
+import fizzle.sema.TypeChecker;
 import sys.FileSystem;
 
 /**
- * Type checks moontalk files (and the files they #import) without generating code.
+ * Type checks fizzle files (and the files they #import) without generating code.
  *
- *   haxe check.hxml <file.mt>... [--root <dir>]
+ *   haxe check.hxml <file.fz>... [--root <dir>]
  *
  * Exits with 1 when there are errors.
  */
-class MoontalkCheck {
+class FizzleCheck {
 	static function main() {
 		final args = Sys.args();
 		final files:Array<String> = [];
@@ -44,7 +44,7 @@ class MoontalkCheck {
 	}
 
 	static function usage(code:Int) {
-		Sys.println("usage: haxe check.hxml <file.mt>... [--root <dir>]");
+		Sys.println("usage: haxe check.hxml <file.fz>... [--root <dir>]");
 		Sys.exit(code);
 	}
 }

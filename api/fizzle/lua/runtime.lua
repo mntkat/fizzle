@@ -1,15 +1,15 @@
--- moontalk runtime for Lua 5.1.
--- Code produced by the moontalk Lua transpiler loads it with:
---   local __mt = require("moontalk_runtime")
+-- fizzle runtime for Lua 5.1.
+-- Code produced by the fizzle Lua transpiler loads it with:
+--   local __fz = require("fizzle_runtime")
 --
--- Representation of moontalk values in Lua:
+-- Representation of fizzle values in Lua:
 --   String, Int, Float, Bool, null  -> Lua string, number, boolean, nil
 --   Array<T>                         -> table with elements at 0..length-1 and a `length` field
---   Dictionary<K, V>                 -> plain table of key/value pairs (methods live in __mt.Dictionary
+--   Dictionary<K, V>                 -> plain table of key/value pairs (methods live in __fz.Dictionary
 --                                       so they can never clash with keys)
 --   class instances                  -> tables whose metatable is the class
 --
--- Note: loading this module adds moontalk string methods (toUpper, indexOf, split, ...) to the
+-- Note: loading this module adds fizzle string methods (toUpper, indexOf, split, ...) to the
 -- shared string metatable, so `s:toUpper()` works on every Lua string.
 
 local M = {}
@@ -66,8 +66,8 @@ function Error.toString(self)
 end
 M.Error = Error
 
---- Lua's own errors (e.g. indexing nil) as seen by moontalk's catch: message is Lua's message,
---- including the "file.mt:line:" it starts with.
+--- Lua's own errors (e.g. indexing nil) as seen by fizzle's catch: message is Lua's message,
+--- including the "file.fz:line:" it starts with.
 local RuntimeError = M.class("RuntimeError", Error)
 M.RuntimeError = RuntimeError
 
@@ -91,7 +91,7 @@ end
 
 --------------------------------------------------------------- classes extending Lua/host classes
 
--- A moontalk class whose superclass is a Lua value (e.g. `var App := require("sunaba.App");`
+-- A fizzle class whose superclass is a Lua value (e.g. `var App := require("sunaba.App");`
 -- then `class Main extends App`) uses prototype-style classes, the layout Haxe's Lua output uses:
 --   cls.prototype        instance methods (instances look them up through it)
 --   cls.super(self, ...) the constructor
@@ -99,7 +99,7 @@ end
 -- so such classes can extend classes compiled from Haxe (Sunaba's API) and be used by them.
 
 --- Optional host hook: function(name, base) returning a new prototype-style class. Sunaba sets
---- it to its `class` function, so the engine sees moontalk classes as its own.
+--- it to its `class` function, so the engine sees fizzle classes as its own.
 M.hostclass = nil
 
 local function protoOf(c)
@@ -164,7 +164,7 @@ function M.is(v, t)
 	end
 	if type(v) ~= "table" or type(t) ~= "table" then return false end
 	if rawget(t, "prototype") ~= nil then
-		-- prototype-style class (Haxe's, or a moontalk class extending one)
+		-- prototype-style class (Haxe's, or a fizzle class extending one)
 		local c = v.__class__
 		local guard = 0
 		while c ~= nil and guard < 100 do
@@ -253,7 +253,7 @@ function Array.toString(self) return "[" .. Array.join(self, ", ") .. "]" end
 ---------------------------------------------------------------------------- Dictionary
 
 -- Not a class: dictionaries have no __index, so `d[k]` and `d.k` only ever see stored entries.
--- Methods are called as __mt.Dictionary.<name>(d, ...).
+-- Methods are called as __fz.Dictionary.<name>(d, ...).
 local Dictionary = { __name = "Dictionary", __super = Object }
 Dictionary.__tostring = Object.__tostring
 M.Dictionary = Dictionary
@@ -383,8 +383,8 @@ function M.charAt(s, i) return ssub(s, i + 1, i + 1) end
 
 ---------------------------------------------------------------------------- operators
 
---- Converts any value to its moontalk string form.
--- `o.name` where o is not known to be a moontalk object (a Lua or Haxe object, or a value of
+--- Converts any value to its fizzle string form.
+-- `o.name` where o is not known to be a fizzle object (a Lua or Haxe object, or a value of
 -- unknown type). Haxe compiles a property with a getter to a get_name method, and its field is
 -- nil, so the getter is called when there is one. A class table (with a `prototype`) has static
 -- getters, called without `self`.

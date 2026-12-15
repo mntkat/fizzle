@@ -1,9 +1,9 @@
-package moontalk.lua;
+package fizzle.lua;
 
-import moontalk.sema.FileIO;
-import moontalk.sema.Paths;
-import moontalk.sema.Project;
-import moontalk.sema.TypeChecker;
+import fizzle.sema.FileIO;
+import fizzle.sema.Paths;
+import fizzle.sema.Project;
+import fizzle.sema.TypeChecker;
 
 /**
  * Entry points of the compiler when it is itself compiled to Lua (see lua-build.hxml).
@@ -11,9 +11,9 @@ import moontalk.sema.TypeChecker;
  *
  *   { errors = "file:line:col: message\n..." or nil,
  *     warnings = "..." or nil,
- *     modules = { { name = "Main", lua = "...", source = "Main.mt" }, ... } }  -- entry first
+ *     modules = { { name = "Main", lua = "...", source = "Main.fz" }, ... } }  -- entry first
  *
- * moontalk_api.lua wraps these in the Lua-facing `moontalk` module.
+ * fizzle_api.lua wraps these in the Lua-facing `fizzle` module.
  */
 @:expose("core")
 @:keep
@@ -68,7 +68,7 @@ class LuaCore {
 		return {errors: join(t.errors), warnings: join(t.warnings), modules: modules};
 	}
 
-	static function join(list:Array<moontalk.Token.ParseError>):Null<String>
+	static function join(list:Array<fizzle.Token.ParseError>):Null<String>
 		return list.length == 0 ? null : list.map(e -> e.toString()).join("\n");
 
 	static function guard(fn:() -> Dynamic):Dynamic {

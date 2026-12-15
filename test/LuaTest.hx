@@ -1,10 +1,10 @@
 import haxe.io.Path;
-import moontalk.lua.LuaTranspiler;
+import fizzle.lua.LuaTranspiler;
 import sys.FileSystem;
 import sys.io.File;
 
 /**
- * Transpiles each test/lua/*.mt to a bundle, runs it with Lua 5.1 and compares stdout with
+ * Transpiles each test/lua/*.fz to a bundle, runs it with Lua 5.1 and compares stdout with
  * the matching .expected file. Set LUA to the interpreter path if `lua` is not on PATH.
  *
  *   haxe lua-test.hxml
@@ -17,7 +17,7 @@ class LuaTest {
 		FileSystem.createDirectory(tmp);
 		var failures = 0;
 		for (name in FileSystem.readDirectory(dir)) {
-			if (Path.extension(name) != "mt")
+			if (Path.extension(name) != "fz")
 				continue;
 			final base = Path.withoutExtension(name);
 			final t = new LuaTranspiler(dir);
@@ -51,7 +51,7 @@ class LuaTest {
 			}
 		}
 		// The compiler running inside Lua (built by lua-build.hxml).
-		if (FileSystem.exists("bin/moontalk.lua")) {
+		if (FileSystem.exists("bin/fizzle.lua")) {
 			final p = new sys.io.Process(lua, ["test/lua/api_test.lua"]);
 			final out = p.stdout.readAll().toString() + p.stderr.readAll().toString();
 			final code = p.exitCode();

@@ -1,10 +1,10 @@
-package moontalk.lua;
+package fizzle.lua;
 
-import moontalk.Ast;
-import moontalk.Token;
-import moontalk.sema.Project;
-import moontalk.sema.Symbols;
-import moontalk.sema.TypeChecker;
+import fizzle.Ast;
+import fizzle.Token;
+import fizzle.sema.Project;
+import fizzle.sema.Symbols;
+import fizzle.sema.TypeChecker;
 
 typedef LuaOutput = {
 	/** Module name, as passed to `require` (e.g. "lib.Vector"). */
@@ -16,16 +16,16 @@ typedef LuaOutput = {
 }
 
 /**
- * Transpiles a set of moontalk files to Lua 5.1.
+ * Transpiles a set of fizzle files to Lua 5.1.
  *
  *   final t = new LuaTranspiler("src");
- *   t.addFile("src/Main.mt");          // follows #import
+ *   t.addFile("src/Main.fz");          // follows #import
  *   final out = t.transpile();          // type checks first
  *   if (t.errors.length == 0) for (o in out) File.saveContent(o.path, o.lua);
  *
  * Each file becomes one Lua module. Namespaces become global tables; top-level declarations
  * outside any namespace become globals. Generated modules need the runtime module
- * (`LuaRuntime.SOURCE`, saved as `moontalk_runtime.lua`), or use `bundle()` for one file.
+ * (`LuaRuntime.SOURCE`, saved as `fizzle_runtime.lua`), or use `bundle()` for one file.
  */
 class LuaTranspiler {
 	public final project:Project;
@@ -95,11 +95,11 @@ class LuaTranspiler {
 	/**
 	 * One self-contained Lua file: the runtime and every module are registered in
 	 * `package.preload`, then the entry modules are required in order. Each module is loaded as
-	 * its own chunk named after its .mt file, so error messages say e.g. `Main.mt:12:`.
+	 * its own chunk named after its .fz file, so error messages say e.g. `Main.fz:12:`.
 	 */
 	public static function bundle(outputs:Array<LuaOutput>, entryModules:Array<String>):String {
 		final b = new StringBuf();
-		b.add("-- Bundled by the moontalk Lua transpiler.\n");
+		b.add("-- Bundled by the fizzle Lua transpiler.\n");
 		b.add("local __load = loadstring or load\n");
 		b.add('package.preload["${LuaRuntime.MODULE_NAME}"] = assert(__load(${longString(LuaRuntime.SOURCE)}, "@${LuaRuntime.MODULE_NAME}.lua"))\n');
 		for (o in outputs)
@@ -113,9 +113,9 @@ class LuaTranspiler {
 		return b.toString();
 	}
 
-	/** Name a module's chunk should have in Lua error messages: its .mt path relative to the root. */
+	/** Name a module's chunk should have in Lua error messages: its .fz path relative to the root. */
 	public static function chunkName(o:LuaOutput):String
-		return o.module.split(".").join("/") + ".mt";
+		return o.module.split(".").join("/") + ".fz";
 
 	/** A Lua long string holding `s` exactly. */
 	static function longString(s:String):String {

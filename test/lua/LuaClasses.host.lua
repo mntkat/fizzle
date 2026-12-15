@@ -1,4 +1,4 @@
--- Stand-in for classes compiled from Haxe (such as Sunaba's API), for LuaClasses.mt:
+-- Stand-in for classes compiled from Haxe (such as Sunaba's API), for LuaClasses.fz:
 -- the same layout: Class.prototype, Class.super (constructor), Class.new, statics.
 local Node = { __name__ = "sunaba.Node" }
 Node.prototype = { __class__ = Node }

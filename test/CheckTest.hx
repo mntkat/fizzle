@@ -1,11 +1,11 @@
 import haxe.io.Path;
-import moontalk.sema.Project;
-import moontalk.sema.TypeChecker;
+import fizzle.sema.Project;
+import fizzle.sema.TypeChecker;
 import sys.FileSystem;
 import sys.io.File;
 
 /**
- * Type checks each test/check/*.mt. A line ending in `// ERR: text` (or `// WARN: text`) must get
+ * Type checks each test/check/*.fz. A line ending in `// ERR: text` (or `// WARN: text`) must get
  * an error (warning) containing `text`; every other diagnostic is a failure.
  *
  *   haxe check-test.hxml
@@ -15,7 +15,7 @@ class CheckTest {
 		final dir = "test/check";
 		var failures = 0;
 		for (name in FileSystem.readDirectory(dir)) {
-			if (Path.extension(name) != "mt")
+			if (Path.extension(name) != "fz")
 				continue;
 			final path = Path.join([dir, name]);
 			final p = new Project(dir);
@@ -31,7 +31,7 @@ class CheckTest {
 
 			final problems = [];
 			final matched = new Map<Int, Bool>();
-			function consider(kind:String, list:Array<moontalk.Token.ParseError>) {
+			function consider(kind:String, list:Array<fizzle.Token.ParseError>) {
 				for (d in list) {
 					final want = expected.get(d.pos.line);
 					if (want != null && want.kind == kind && d.message.indexOf(want.text) >= 0)

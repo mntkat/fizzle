@@ -1,40 +1,40 @@
--- moontalk for Lua 5.1: the moontalk compiler and runtime in one module.
+-- fizzle for Lua 5.1: the fizzle compiler and runtime in one module.
 --
---   local moontalk = require("moontalk")
---   moontalk.dofile("main.mt")                 -- compile main.mt (and its #imports) and run it
---   local f, err = moontalk.loadfile("main.mt") -- compile without running
---   local f, err = moontalk.loadstring('print("hi");', "hi.mt")
---   local lua, err = moontalk.compile(source)   -- Lua source text
---   local ok, msg = moontalk.check("main.mt")   -- type check only
---   moontalk.install()                          -- require("Foo") now also finds Foo.mt
+--   local fizzle = require("fizzle")
+--   fizzle.dofile("main.fz")                 -- compile main.fz (and its #imports) and run it
+--   local f, err = fizzle.loadfile("main.fz") -- compile without running
+--   local f, err = fizzle.loadstring('print("hi");', "hi.fz")
+--   local lua, err = fizzle.compile(source)   -- Lua source text
+--   local ok, msg = fizzle.check("main.fz")   -- type check only
+--   fizzle.install()                          -- require("Foo") now also finds Foo.fz
 --
 -- Settings (plain fields):
---   moontalk.typecheck = true      run the type checker before compiling
---   moontalk.path = "./?.mt"       where install()'s loader looks for modules
---   moontalk.onwarning = function(message) ... end   called per warning (nil to ignore them)
+--   fizzle.typecheck = true      run the type checker before compiling
+--   fizzle.path = "./?.fz"       where install()'s loader looks for modules
+--   fizzle.onwarning = function(message) ... end   called per warning (nil to ignore them)
 --
 -- Errors are returned Lua-style as nil plus a message with "file:line:col: message" lines.
--- Note: Lua error line numbers refer to the generated Lua, not to the .mt source.
+-- Note: Lua error line numbers refer to the generated Lua, not to the .fz source.
 
 local core = (function(...)
---[[MOONTALK_CORE]]
+--[[FIZZLE_CORE]]
 end)().core
 
 local loadstring = loadstring or load
 local runtime_source = core.runtimeSource()
 
-if package.preload["moontalk_runtime"] == nil then
-	package.preload["moontalk_runtime"] = function(...)
-		return assert(loadstring(runtime_source, "=moontalk_runtime"))(...)
+if package.preload["fizzle_runtime"] == nil then
+	package.preload["fizzle_runtime"] = function(...)
+		return assert(loadstring(runtime_source, "=fizzle_runtime"))(...)
 	end
 end
 
 local M = {
 	version = "0.1.0",
 	typecheck = true,
-	path = "./?.mt",
+	path = "./?.fz",
 	onwarning = function(message)
-		io.stderr:write("moontalk: warning: ", message, "\n")
+		io.stderr:write("fizzle: warning: ", message, "\n")
 	end,
 }
 
@@ -67,9 +67,9 @@ local function load_modules(result)
 	return loadstring(entry.lua, "@" .. entry.source)
 end
 
---- Compiles moontalk source text to Lua source text.
+--- Compiles fizzle source text to Lua source text.
 function M.compile(source, name)
-	local result, err = finish(core.compileString(source, name or "main.mt", M.typecheck))
+	local result, err = finish(core.compileString(source, name or "main.fz", M.typecheck))
 	if not result then
 		return nil, err
 	end
@@ -78,7 +78,7 @@ end
 
 --- Compiles source text into a function, like Lua's loadstring.
 function M.loadstring(source, name)
-	local result, err = finish(core.compileString(source, name or "main.mt", M.typecheck))
+	local result, err = finish(core.compileString(source, name or "main.fz", M.typecheck))
 	if not result then
 		return nil, err
 	end
@@ -150,7 +150,7 @@ end
 
 local installed = false
 
---- Adds a package loader so `require("Name")` finds Name.mt along `moontalk.path`.
+--- Adds a package loader so `require("Name")` finds Name.fz along `fizzle.path`.
 function M.install()
 	if installed then return end
 	installed = true
@@ -168,10 +168,10 @@ function M.install()
 	end)
 end
 
---- Lua source of the runtime library, as loaded into package.preload["moontalk_runtime"].
+--- Lua source of the runtime library, as loaded into package.preload["fizzle_runtime"].
 M.runtimesource = runtime_source
 
 --- The runtime library used by compiled code.
-M.runtime = require("moontalk_runtime")
+M.runtime = require("fizzle_runtime")
 
 return M

@@ -1,18 +1,18 @@
-package moontalk.sema;
+package fizzle.sema;
 
-import moontalk.Ast;
-import moontalk.Token;
-import moontalk.sema.Symbols;
+import fizzle.Ast;
+import fizzle.Token;
+import fizzle.sema.Symbols;
 
 using Lambda;
 
 /**
- * A set of parsed moontalk files and the symbols they declare: namespaces, classes,
+ * A set of parsed fizzle files and the symbols they declare: namespaces, classes,
  * functions and variables, with name and type lookup. Shared by the type checker and the
  * code generators.
  *
  *   final p = new Project("src");
- *   p.addFile("src/Main.mt");   // follows #import
+ *   p.addFile("src/Main.fz");   // follows #import
  *   p.analyze();
  */
 class Project {
@@ -44,7 +44,7 @@ class Project {
 	static final KNOWN_DIRECTIVES = ["import"];
 
 	/**
-	 * Built-in classes, declared in moontalk so the checker knows their members. They are global
+	 * Built-in classes, declared in fizzle so the checker knows their members. They are global
 	 * and also in Std. No code is generated for them: the runtime implements them (runtime.lua).
 	 */
 	public static final PRELUDE = "class Error {
@@ -76,7 +76,7 @@ class RuntimeError extends Error {
 
 		final parsed = Parser.parseString(PRELUDE, "<builtin>");
 		if (parsed.errors.length > 0)
-			throw "moontalk prelude: " + parsed.errors[0].toString();
+			throw "fizzle prelude: " + parsed.errors[0].toString();
 		final prelude:FileInfo = new FileInfo("<builtin>", "<builtin>", parsed.program);
 		for (s in parsed.program.body) {
 			collect(s, rootNs, prelude);
@@ -130,7 +130,7 @@ class RuntimeError extends Error {
 
 	/** Adds source text directly (no file system). `#import`s in it are not followed. */
 	public function addSource(src:String, module:String, ?fileName:String):FileInfo {
-		final result = Parser.parseString(src, fileName != null ? fileName : module + ".mt");
+		final result = Parser.parseString(src, fileName != null ? fileName : module + ".fz");
 		for (e in result.errors)
 			report.errors.push(e);
 		final file = new FileInfo(fileName != null ? fileName : module, module, result.program);
@@ -143,7 +143,7 @@ class RuntimeError extends Error {
 						final hint = editDistance(name, "import") <= 2 ? " (did you mean #import?)" : "";
 						report.warn('Unknown directive #$name$hint; it is ignored', d.pos);
 					} else if (name == "import" && arg == null) {
-						report.error("#import needs a file path, e.g. #import \"./Other.mt\"", d.pos);
+						report.error("#import needs a file path, e.g. #import \"./Other.fz\"", d.pos);
 					}
 				case _:
 			}

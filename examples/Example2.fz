@@ -1,7 +1,7 @@
 //package Example3 : '/Example3'; 
 //package Example : '/Example';
-#import "./Example.mt"
-#import "./Example3.mt"
+#import "./Example.fz"
+#import "./Example3.fz"
 
 using Sys;
 using Example3.Vector3;

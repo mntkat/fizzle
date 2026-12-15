@@ -1,4 +1,4 @@
-package moontalk.sema;
+package fizzle.sema;
 
 /**
  * File access for the compiler. Uses `sys` on native targets and `io.open` when the compiler

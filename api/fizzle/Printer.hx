@@ -1,9 +1,9 @@
-package moontalk;
+package fizzle;
 
-import moontalk.Ast;
+import fizzle.Ast;
 
 /**
- * Prints an AST back to moontalk source. Parentheses are added only where precedence
+ * Prints an AST back to fizzle source. Parentheses are added only where precedence
  * needs them, so the output shows how the parser grouped each expression.
  */
 class Printer {

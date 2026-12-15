@@ -1,9 +1,9 @@
-# moontalk
+# fizzle
 
-moontalk is a small, statically typed, class-based scripting language that compiles to
+fizzle is a small, statically typed, class-based scripting language that compiles to
 **Lua 5.1**. This repository has its parser, type checker and Lua transpiler, all written in
-Haxe. It also has `moontalk.lua`, the same compiler compiled to Lua, so plain Lua can load
-and run `.mt` files directly.
+Haxe. It also has `fizzle.lua`, the same compiler compiled to Lua, so plain Lua can load
+and run `.fz` files directly.
 
 ```
 using Sys;
@@ -25,7 +25,7 @@ print(g.greet());
 ```
 
 ```powershell
-lua bin/mt.lua hello.mt
+lua bin/fz.lua hello.fz
 ```
 
 ---
@@ -35,8 +35,8 @@ lua bin/mt.lua hello.mt
 - [Getting started](#getting-started)
 - [The language](#the-language)
 - [Tools](#tools)
-- [Using moontalk from Lua](#using-moontalk-from-lua)
-- [moontalk in Sunaba](#moontalk-in-sunaba)
+- [Using fizzle from Lua](#using-fizzle-from-lua)
+- [fizzle in Sunaba](#fizzle-in-sunaba)
 - [How it compiles](#how-it-compiles)
 - [Repository layout and tests](#repository-layout-and-tests)
 
@@ -51,11 +51,11 @@ tools or use the Haxe API you also need [Haxe](https://haxe.org) 4.3+.
 haxe lua-build.hxml
 ```
 
-That builds `bin/moontalk.lua` (compiler plus runtime, one file) and `bin/mt.lua` (the
+That builds `bin/fizzle.lua` (compiler plus runtime, one file) and `bin/fz.lua` (the
 command-line runner). After that, Haxe is no longer needed:
 
 ```powershell
-lua bin/mt.lua examples/Example2.mt
+lua bin/fz.lua examples/Example2.fz
 ```
 
 ---
@@ -204,7 +204,7 @@ try {
 - **Lua run-time errors** (such as using a field of `null`) are caught as
   `RuntimeError`, a built-in subclass of `Error`, so `catch (e : Error)` and
   `catch (e : RuntimeError)` both catch them. Their `message` is Lua's message, starting
-  with the file and line, as in `Main.mt:12: attempt to index a nil value`. Values your
+  with the file and line, as in `Main.fz:12: attempt to index a nil value`. Values your
   code throws are caught as they were thrown, so a thrown string is still a `String`.
 - **`finally`** runs whether the `try` finished normally, returned, broke out of a loop,
   threw, or was caught. A `try` needs at least one `catch` or a `finally`.
@@ -341,8 +341,8 @@ using Example3.Vector3;    // bring a single class into scope
 the importing file, and each file is compiled once:
 
 ```
-#import "./Example.mt"
-#import "./Example3.mt"
+#import "./Example.fz"
+#import "./Example3.fz"
 
 print(Example.SumClass.add(1, 2));
 ```
@@ -354,7 +354,7 @@ A variable initialized with `require(...)` can also be used as a class, when the
 a class compiled from Haxe (such as Sunaba's API) or built the same way: a table with
 `prototype` (instance methods), `new(...)` (creates an instance) and `super(self, ...)`
 (the constructor body). Such a variable can be used with `new`, `is`, `catch` and type
-annotations, and moontalk classes can extend it:
+annotations, and fizzle classes can extend it:
 
 ```
 var Node := require("sunaba.Node");
@@ -379,12 +379,12 @@ A class with a Lua ancestor is created in the same layout (`Player.prototype`,
 `Player.new`), so Lua and Haxe code can use and extend it too. Members inherited from
 the Lua class, and the arguments of its constructor, are not type checked.
 
-**Haxe properties work like moontalk properties.** Haxe compiles a property with a getter or
+**Haxe properties work like fizzle properties.** Haxe compiles a property with a getter or
 setter (`var rootNode(get, default):Node`) to `get_rootNode` and `set_rootNode` methods, and
-leaves the field itself `nil`. So when moontalk does not know an object to be a moontalk
+leaves the field itself `nil`. So when fizzle does not know an object to be a fizzle
 class (a Lua class, an object it gives, or a value of type `Any`), it reads `o.x` with
-`__mt.get`, which calls `o:get_x()` if there is such a method and reads the field
-otherwise, and assigns `o.x = v` with `__mt.set`, which calls `o:set_x(v)` the same way. On a
+`__fz.get`, which calls `o:get_x()` if there is such a method and reads the field
+otherwise, and assigns `o.x = v` with `__fz.set`, which calls `o:set_x(v)` the same way. On a
 class itself (`App.global`) the static accessors are called, without `self`:
 
 ```
@@ -434,22 +434,22 @@ The checker runs before compiling and stops on errors.
   directives.
 
 Use `Any` to opt out of checking for a value. Use `--no-check` (CLI) or
-`moontalk.typecheck = false` (Lua) to skip the checker entirely.
+`fizzle.typecheck = false` (Lua) to skip the checker entirely.
 
 ---
 
 ## Tools
 
-### `mt` — compile and run (pure Lua)
+### `fz` — compile and run (pure Lua)
 
 ```
-lua bin/mt.lua [options] file.mt [args...]
+lua bin/fz.lua [options] file.fz [args...]
 ```
 
 | Option | Description |
 |---|---|
-| *(none)* | Compile `file.mt` and its `#import`s, then run it. Later arguments go to `Sys.args()`. |
-| `-e code` | Run code given on the command line, as in `lua bin/mt.lua -e 'print(1 + 2);'`. |
+| *(none)* | Compile `file.fz` and its `#import`s, then run it. Later arguments go to `Sys.args()`. |
+| `-e code` | Run code given on the command line, as in `lua bin/fz.lua -e 'print(1 + 2);'`. |
 | `-c`, `--check` | Type check only and print diagnostics. Exits with 1 if there are errors. |
 | `-l`, `--lua` | Print the generated Lua instead of running. |
 | `-o file` | Write a self-contained Lua bundle (runtime included) that plain `lua` can run. |
@@ -467,12 +467,12 @@ These run the compiler natively through Haxe, from the repository root.
 **Transpile:**
 
 ```powershell
-haxe lua.hxml examples/Example2.mt -o out
+haxe lua.hxml examples/Example2.fz -o out
 ```
 
 | Option | Description |
 |---|---|
-| `-o dir` | Write one `.lua` per module, plus `moontalk_runtime.lua` (default `out`). |
+| `-o dir` | Write one `.lua` per module, plus `fizzle_runtime.lua` (default `out`). |
 | `--bundle file.lua` | Write a single self-contained file instead. |
 | `--root dir` | Folder that module names are relative to (default: the first entry's folder). |
 | `--force` | Write output even when there are errors. |
@@ -481,7 +481,7 @@ haxe lua.hxml examples/Example2.mt -o out
 **Type check:**
 
 ```powershell
-haxe check.hxml examples/Example2.mt
+haxe check.hxml examples/Example2.fz
 ```
 
 Accepts `--root dir`. Prints diagnostics and an error/warning count.
@@ -489,37 +489,37 @@ Accepts `--root dir`. Prints diagnostics and an error/warning count.
 **Parse and print (round-trip test):**
 
 ```powershell
-haxe test.hxml examples/Example.mt
+haxe test.hxml examples/Example.fz
 ```
 
 ### Using the compiler from Haxe
 
-The `api` folder is a haxelib (`moontalk`) with these entry points:
+The `api` folder is a haxelib (`fizzle`) with these entry points:
 
 ```haxe
-import moontalk.Parser;
-import moontalk.lua.LuaTranspiler;
+import fizzle.Parser;
+import fizzle.lua.LuaTranspiler;
 
-final r = Parser.parseString(source, "main.mt");    // { program, errors }
+final r = Parser.parseString(source, "main.fz");    // { program, errors }
 
 final t = new LuaTranspiler("src");                 // source root
-t.addFile("src/main.mt");                           // follows #import
+t.addFile("src/main.fz");                           // follows #import
 final outputs = t.transpile();                      // [{ module, path, source, lua }]
 if (t.errors.length == 0)
 	sys.io.File.saveContent("app.lua", LuaTranspiler.bundle(outputs, ["main"]));
 ```
 
-`moontalk.sema.Project` and `moontalk.sema.TypeChecker` are available on their own for
-analysis, and `moontalk.Printer` turns an AST back into source.
+`fizzle.sema.Project` and `fizzle.sema.TypeChecker` are available on their own for
+analysis, and `fizzle.Printer` turns an AST back into source.
 
-For editors, `moontalk.sema.Completion` works on unsaved text. Files the text imports are
+For editors, `fizzle.sema.Completion` works on unsaved text. Files the text imports are
 read from disk, or through the optional `read` function:
 
 ```haxe
-import moontalk.sema.Completion;
+import fizzle.sema.Completion;
 
-final report = Completion.check(text, "src/Main.mt");        // report.errors, report.warnings
-final items = Completion.complete(text, "src/Main.mt", caret); // [{ label, kind, detail }]
+final report = Completion.check(text, "src/Main.fz");        // report.errors, report.warnings
+final items = Completion.complete(text, "src/Main.fz", caret); // [{ label, kind, detail }]
 ```
 
 `complete` lists what can be written at `caret` (an index into `text`):
@@ -532,23 +532,23 @@ strings and comments it returns nothing.
 
 ---
 
-## Using moontalk from Lua
+## Using fizzle from Lua
 
-`bin/moontalk.lua` is one module containing the compiler, type checker and runtime. It needs
+`bin/fizzle.lua` is one module containing the compiler, type checker and runtime. It needs
 no C libraries.
 
 ```lua
 package.path = "bin/?.lua;" .. package.path
-local moontalk = require("moontalk")
+local fizzle = require("fizzle")
 
-moontalk.dofile("main.mt")                          -- compile main.mt and its #imports, run it
-local f, err = moontalk.loadfile("main.mt")         -- compile only; f() runs it
-local f, err = moontalk.loadstring('print("hi");', "hi.mt")
-local lua, err = moontalk.compile(source)           -- generated Lua source text
-local modules, err = moontalk.compilefile("main.mt")  -- { {name, lua, source}, ... }, entry first
-local ok, msg = moontalk.check("main.mt")           -- type check only
+fizzle.dofile("main.fz")                          -- compile main.fz and its #imports, run it
+local f, err = fizzle.loadfile("main.fz")         -- compile only; f() runs it
+local f, err = fizzle.loadstring('print("hi");', "hi.fz")
+local lua, err = fizzle.compile(source)           -- generated Lua source text
+local modules, err = fizzle.compilefile("main.fz")  -- { {name, lua, source}, ... }, entry first
+local ok, msg = fizzle.check("main.fz")           -- type check only
 
-moontalk.install()                                  -- require("Foo") now also finds Foo.mt
+fizzle.install()                                  -- require("Foo") now also finds Foo.fz
 ```
 
 Errors come back Lua-style, as `nil` plus a message with one `file:line:col: message` line
@@ -556,27 +556,27 @@ per problem. `dofile` raises the error instead.
 
 | Setting | Default | Description |
 |---|---|---|
-| `moontalk.typecheck` | `true` | Run the type checker before compiling. |
-| `moontalk.path` | `"./?.mt"` | Where the `install()` loader looks; `;`-separated patterns. |
-| `moontalk.onwarning` | prints to stderr | `function(message)` called for each warning; `nil` ignores them. |
-| `moontalk.setreader(fn)` | `io.open` | `fn(path)` returns a file's contents or `nil`, e.g. for a game's virtual file system. |
-| `moontalk.runtime` | | The runtime table compiled code uses. |
+| `fizzle.typecheck` | `true` | Run the type checker before compiling. |
+| `fizzle.path` | `"./?.fz"` | Where the `install()` loader looks; `;`-separated patterns. |
+| `fizzle.onwarning` | prints to stderr | `function(message)` called for each warning; `nil` ignores them. |
+| `fizzle.setreader(fn)` | `io.open` | `fn(path)` returns a file's contents or `nil`, e.g. for a game's virtual file system. |
+| `fizzle.runtime` | | The runtime table compiled code uses. |
 
-**Run-time errors point at moontalk lines.** The generated Lua keeps every statement on
-the same line number as in the `.mt` file, and each module is named after its file. So
-errors and tracebacks read `Main.mt:12: attempt to index a nil value` with no translation
+**Run-time errors point at fizzle lines.** The generated Lua keeps every statement on
+the same line number as in the `.fz` file, and each module is named after its file. So
+errors and tracebacks read `Main.fz:12: attempt to index a nil value` with no translation
 step, including in debuggers and inside your own `pcall`.
 
 ---
 
-## moontalk in Sunaba
+## fizzle in Sunaba
 
-Sunaba runs apps written in moontalk. A project with `"language": "moontalk"` (Studio's
-"Blank - moontalk" template) keeps its `.mt` files in its assets folder and names the main
+Sunaba runs apps written in fizzle. A project with `"language": "fizzle"` (Studio's
+"Blank - fizzle" template) keeps its `.fz` files in its assets folder and names the main
 one in `luabin`:
 
 ```json
-{ "language": "moontalk", "luabin": "Main.mt", "rootUrl": "app://", "type": "executable", ... }
+{ "language": "fizzle", "luabin": "Main.fz", "rootUrl": "app://", "type": "executable", ... }
 ```
 
 ```
@@ -592,62 +592,62 @@ new Main();
 ```
 
 Gamepak type checks the app when it builds it (when Gamepak is built with `--library
-moontalk`, as Studio is): errors fail the build and appear in Studio's Problems list. It
-packs the `.mt` files as they are, with `"runtime": "moontalk"` in the header. When
-the app starts, the moontalk runtime (`libraries/moontalk.slib`, built from the `moontalk`
+fizzle`, as Studio is): errors fail the build and appear in Studio's Problems list. It
+packs the `.fz` files as they are, with `"runtime": "fizzle"` in the header. When
+the app starts, the fizzle runtime (`libraries/fizzle.slib`, built from the `fizzle`
 project in Sunaba's repository, which uses this library) compiles it and runs it in
 Sunaba's script environment, the one Lua apps get: `require("sunaba.…")` gives Sunaba's
 classes, and classes extending them are made with Sunaba's `class` function, so the engine
 treats them as its own. Type errors are shown before the app starts; runtime errors
-name `Main.mt` and its line numbers. Studio's code editor checks `.mt` files as you type
+name `Main.fz` and its line numbers. Studio's code editor checks `.fz` files as you type
 and offers completion, including the members and types of Sunaba's classes
 (`this.rootNode.` lists Node's members).
 
-Building `moontalk.slib` needs this library registered with haxelib:
-`haxelib dev moontalk <path to this folder>`.
+Building `fizzle.slib` needs this library registered with haxelib:
+`haxelib dev fizzle <path to this folder>`.
 
 ---
 
 ## How it compiles
 
-Each `.mt` file becomes one Lua module, required as `require("ModuleName")`.
+Each `.fz` file becomes one Lua module, required as `require("ModuleName")`.
 
-| moontalk | Lua |
+| fizzle | Lua |
 |---|---|
-| classes | metatables created by `__mt.class(name, super)`, constructor `__init`, instances via `Class.new(...)`; a class with a Lua ancestor uses `__mt.extend(name, base)` instead (Haxe's layout: `prototype`, `super`, `new`) |
+| classes | metatables created by `__fz.class(name, super)`, constructor `__init`, instances via `Class.new(...)`; a class with a Lua ancestor uses `__fz.extend(name, base)` instead (Haxe's layout: `prototype`, `super`, `new`) |
 | namespaces | global tables (`Geometry.Point`) |
 | `Array<T>` | tables indexed from 0 with a `length` field |
 | `Dictionary<K, V>` | plain tables; methods live in the runtime |
 | `continue` | a `repeat ... until true` wrapper inside the loop |
 | `try` / `catch` / `finally` | `pcall` around the body and the catch clauses; `throw x` raises `x` with `error(x, 0)`, and catch turns Lua's own error strings into `RuntimeError` |
 | `#import` | `require` of the imported module |
-| getters and setters | methods `get_x` and `set_x`; reading `o.x` calls `o:get_x()`. On objects not known to be moontalk classes, `__mt.get` / `__mt.set` call them when they exist |
+| getters and setters | methods `get_x` and `set_x`; reading `o.x` calls `o:get_x()`. On objects not known to be fizzle classes, `__fz.get` / `__fz.set` call them when they exist |
 | `a + b` on strings | `..` with `tostring` conversion as needed |
 
 Names that are Lua keywords (`end`, `local`, ...) are renamed automatically. The runtime is
-the `moontalk_runtime` module, which `-o` writes next to the output and bundles embed.
+the `fizzle_runtime` module, which `-o` writes next to the output and bundles embed.
 
 ---
 
 ## Repository layout and tests
 
 ```
-api/moontalk/          Lexer, Parser, Ast, Printer
-api/moontalk/sema/     Project (files, symbols, imports), TypeChecker
-api/moontalk/lua/      LuaTranspiler, LuaGen, runtime.lua, LuaCore + moontalk_api.lua (Lua build)
-cli/                   MoontalkLua.hx, MoontalkCheck.hx, mt.lua
-tools/PackLua.hx       packs the Lua build into bin/moontalk.lua
+api/fizzle/          Lexer, Parser, Ast, Printer
+api/fizzle/sema/     Project (files, symbols, imports), TypeChecker
+api/fizzle/lua/      LuaTranspiler, LuaGen, runtime.lua, LuaCore + fizzle_api.lua (Lua build)
+cli/                   FizzleLua.hx, FizzleCheck.hx, fz.lua
+tools/PackLua.hx       packs the Lua build into bin/fizzle.lua
 examples/              sample programs
 test/                  test runners and test programs
-bin/                   build output (moontalk.lua, mt.lua)
+bin/                   build output (fizzle.lua, fz.lua)
 ```
 
 | Command | Tests |
 |---|---|
-| `haxe test.hxml examples/*.mt` | Parser: no errors, and printing and reparsing gives the same program |
-| `haxe check-test.hxml` | Type checker: `test/check/*.mt` with `// ERR:` / `// WARN:` markers |
+| `haxe test.hxml examples/*.fz` | Parser: no errors, and printing and reparsing gives the same program |
+| `haxe check-test.hxml` | Type checker: `test/check/*.fz` with `// ERR:` / `// WARN:` markers |
 | `haxe completion-test.hxml` | Completion and checking of unsaved text (`test/CompletionTest.hx`) |
-| `haxe lua-test.hxml` | Runs `test/lua/*.mt` and compares with `.expected`, then runs the Lua API tests (`test/lua/api_test.lua`) |
+| `haxe lua-test.hxml` | Runs `test/lua/*.fz` and compares with `.expected`, then runs the Lua API tests (`test/lua/api_test.lua`) |
 
 `lua-test.hxml` needs the `LUA` environment variable set to your Lua 5.1 executable, and
 `haxe lua-build.hxml` run first for the API tests:

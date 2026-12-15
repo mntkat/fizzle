@@ -1,4 +1,4 @@
-// Getters and setters: declared in moontalk, and the get_/set_ methods of Haxe properties
+// Getters and setters: declared in fizzle, and the get_/set_ methods of Haxe properties
 // (a stand-in for Sunaba's classes, from Properties.host.lua).
 var Widget := require("sunaba.Widget");
 
@@ -103,5 +103,5 @@ try {
 	var nothing : Any = null;
 	print(nothing.label);
 } catch (e : Error) {
-	print("caught: " + e.message.contains("Properties.mt:104: attempt to index a nil value (reading 'label')"));
+	print("caught: " + e.message.contains("Properties.fz:104: attempt to index a nil value (reading 'label')"));
 }

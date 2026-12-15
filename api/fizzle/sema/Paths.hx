@@ -1,9 +1,9 @@
-package moontalk.sema;
+package fizzle.sema;
 
 /**
  * Path helpers using plain string operations only (haxe.io.Path relies on regular
  * expressions, which the dependency-free Lua build of the compiler does not have).
- * Paths are returned with '/' separators. URLs such as `app://scripts/Main.mt` (as used by
+ * Paths are returned with '/' separators. URLs such as `app://scripts/Main.fz` (as used by
  * Sunaba's virtual file system) are supported: the `scheme://` part acts as the root.
  */
 class Paths {
