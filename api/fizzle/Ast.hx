@@ -11,6 +11,8 @@ typedef Program = {
 enum TypeHint {
 	TPath(path:Array<String>, params:Array<TypeHint>);
 	TArray(of:TypeHint);
+	/** A function type: `(Int, String) -> Bool`, `() -> Void`, or `Int -> Int`. */
+	TFunc(args:Array<TypeHint>, ret:TypeHint);
 }
 
 enum Modifier {
@@ -57,6 +59,21 @@ enum ExprDef {
 	ETernary(cond:Expr, then:Expr, otherwise:Expr);
 	EArrayLit(values:Array<Expr>);
 	EDictLit(entries:Array<DictEntry>);
+	/**
+	 * An anonymous function, which closes over the variables around it:
+	 * `func(x : Int) : Int { return x * 2; }`, `(x, y) => x + y`, `x => { ... }`.
+	 */
+	ELambda(f:LambdaDecl);
+}
+
+typedef LambdaDecl = {
+	var params:Array<Param>;
+	var ret:Null<TypeHint>;
+	/** An expression body (`x => x * 2`) is a single `return` statement here. */
+	var body:Array<Stmt>;
+	var exprBody:Bool;
+	/** Written with `=>` rather than `func`. */
+	var arrow:Bool;
 }
 
 typedef Param = {

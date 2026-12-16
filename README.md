@@ -89,6 +89,7 @@ var label : String;      // no initializer: Int/Float get 0, Bool false, others 
 | `Array<T>` | Zero-indexed list |
 | `Dictionary<K, V>` | Key/value map |
 | `Any` | Dynamic: anything goes in and out, any member can be used. `Object` is the same. |
+| `(A, B) -> R` | A function taking `A` and `B` and returning `R`; see [Anonymous functions and closures](#anonymous-functions-and-closures) |
 | class names | Any class you declare |
 
 **Literals:**
@@ -239,6 +240,67 @@ func find(name : String, ?from : Int) : Int {   // optional: may be left out, an
   functions are local to them.
 - A function with a non-`Void` return type must return a value on every path.
 - Code after a `return`, `break` or `continue` gets an "Unreachable code" warning.
+
+### Anonymous functions and closures
+
+Functions are values. An anonymous function (a lambda) can be written three ways:
+
+```
+var twice := (x : Int) => x * 2;                 // => and an expression: it is returned
+var greet := name => {                           // => and a block; one parameter needs no ()
+	return "hi " + name;
+};
+var square := func(x : Int) : Int {              // func without a name; can declare a return type
+	return x * x;
+};
+print(twice(4), greet("ann"), square(3));
+```
+
+They are **closures**: they use the variables around them, which live on as long as the
+function does, and see later changes to them.
+
+```
+func makeCounter() : () -> Int {
+	var count := 0;
+	return () => {
+		count += 1;
+		return count;
+	};
+}
+var next := makeCounter();
+next();
+print(next());                                   // 2
+```
+
+**Function types** are written `(Int, String) -> Bool`. `() -> Void` takes nothing and returns
+nothing, and with one parameter the parentheses can be left out: `Int -> Int`. Arrows
+group to the right, so `Int -> Int -> Int` is a function returning a function.
+
+```
+func apply(values : Array<Int>, f : (Int) -> Int) : Array<Int> {
+	var out : Array<Int> = [];
+	foreach (var v in values) out.append(f(v));
+	return out;
+}
+print(apply([1, 2, 3], v => v + 10).join(","));  // 11,12,13
+```
+
+- **Inferred types:** a parameter without a type takes it from the function type expected
+  where the lambda is used: `v` above is an `Int`. Elsewhere it is `Any`. A lambda without a
+  return type takes the expected one, or else the type of what it returns (`Void` when it
+  returns nothing).
+- **Void callbacks:** where a function returning `Void` is expected, an expression body is just
+  run, so `each(items, s => print(s))` works.
+- **Fitting a function type:** a function can be used where a function type is expected if
+  it needs no more arguments than that type passes (it may take fewer), its parameters accept
+  the argument types, and its return type fits (anything fits `Void`).
+- **`this`** inside a lambda is the object of the method it was written in.
+- **Methods as values:** `obj.method` and a bare method name inside a class, when not
+  called, give a function bound to that object: `button.onClick = this.save;`.
+- A lambda made in a `foreach` loop captures that iteration's item, so each one sees its
+  own.
+- `return`, `break` and `continue` inside a lambda apply to the lambda, not to the code
+  around it.
 
 ### Classes
 
@@ -486,7 +548,9 @@ The checker runs before compiling and stops on errors.
 - `Array` and `Dictionary` type parameters must match exactly. `Array<Int>` is not an
   `Array<Float>`, but `Any` matches anything.
 - `var x := e` gives `x` the type of `e`. An untyped function that contains `return value;`
-  returns `Any`.
+  returns `Any`; an untyped anonymous function returns the type of what it returns.
+- Function types check parameter types, argument counts and return types; see
+  [Anonymous functions and closures](#anonymous-functions-and-closures).
 - Calls check the number of arguments and their types, and default values count.
 - Unknown names get a "did you mean" suggestion when a similar name exists.
 - **Errors** include wrong types, missing returns, privacy violations, bad overrides, a
@@ -685,6 +749,8 @@ Each `.fz` file becomes one Lua module, required as `require("ModuleName")`.
 | `continue` | a `repeat ... until true` wrapper inside the loop |
 | `try` / `catch` / `finally` | `pcall` around the body and the catch clauses; `throw x` raises `x` with `error(x, 0)`, and catch turns Lua's own error strings into `RuntimeError` |
 | `#import` | `require` of the imported module |
+| anonymous functions | Lua closures (`function(...) ... end`), on the same lines as in the source |
+| `obj.method` not called | `__fz.bind(obj, "method")`, a closure calling the method on `obj` |
 | getters and setters | methods `get_x` and `set_x`; reading `o.x` calls `o:get_x()`. On objects not known to be fizzle classes, `__fz.get` / `__fz.set` call them when they exist |
 | `a + b` on strings | `..` with `tostring` conversion as needed |
 

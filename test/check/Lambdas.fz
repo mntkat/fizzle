@@ -1,0 +1,67 @@
+// Type checking of anonymous functions and function types.
+
+var double : (Int) -> Int = x => x * 2;
+var bad : (Int) -> Int = x => "no";                  // ERR: Expected Int but found String
+var wrongArgs : (Int) -> Int = (a, b) => a;          // ERR: Expected (Int) -> Int but found
+var s : String = double(2);                         // ERR: Expected String but found Int
+double("x");                                        // ERR: argument 1
+double(1, 2);                                       // ERR: expects 1 argument(s) but got 2
+
+// parameters take the expected types
+func each(values : Array<String>, f : (String) -> Void) {
+	foreach (var v in values) f(v);
+}
+each(["a"], v => print(v.toUpper()));
+each(["a"], v => v.nope());                         // ERR: String has no member 'nope'
+each(["a"], v => v + 1);                            // WARN: no effect
+each(["a"], (v : Int) => print(v));                 // ERR: Expected (String) -> Void
+
+// return types are inferred
+var inferred := (a : Int, b : Int) => a + b;
+var n : Int = inferred(1, 2);
+var t : String = inferred(1, 2);                    // ERR: Expected String but found Int
+var mixed := (b : Bool) => {
+	if (b) return 1;
+	return 2.5;
+};
+var f : Float = mixed(true);
+var nothing := () => {
+	print("hi");
+};
+var v : Int = nothing();                            // ERR: has no value
+
+// fewer parameters are fine, more required ones are not
+var ignore : (Int, Int) -> Void = x => print(x);
+var needMore : (Int) -> Void = (x, y) => print(x); // ERR: Expected (Int) -> Void
+
+// a declared return type is checked inside
+var g := func(x : Int) : String {
+	return x;                                       // ERR: Expected String but found Int
+};
+var h := func() : Int {                             // ERR: must return a value of type Int on every path
+	print("no return");
+};
+
+// closures see the variables around them
+var count := 0;
+var inc := () => count++;
+inc();
+var later := () => missing;                         // ERR: Unknown identifier 'missing'
+
+// methods as values have function types
+class Thing {
+	func size(scale : Int) : Int {
+		return 3 * scale;
+	}
+	func run() {
+		var m : (Int) -> Int = size;
+		var n : (Int) -> Int = this.size;
+		var o : (String) -> Int = size;             // ERR: Expected (String) -> Int
+		var self := () => this;
+		var x : Thing = self();
+	}
+}
+var vt : Int -> Int -> Int = a => b => a + b;
+var three : Int = vt(1)(2);
+var notFn : Int = 3;
+notFn();                                            // ERR: is not a function

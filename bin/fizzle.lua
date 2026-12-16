@@ -887,6 +887,30 @@ StringTools.endsWith = function(s,_end)
     do return true end;
   end;
 end
+StringTools.isSpace = function(s,pos) 
+  if (((#s == 0) or (pos < 0)) or (pos >= #s)) then 
+    do return false end;
+  end;
+  local c = _G.string.byte(s, pos + 1);
+  if (not ((c > 8) and (c < 14))) then 
+    do return c == 32 end;
+  else
+    do return true end;
+  end;
+end
+StringTools.ltrim = function(s) 
+  local l = #s;
+  local r = 0;
+  while ((r < l) and StringTools.isSpace(s, r)) do _hx_do_first_1 = false;
+    
+    r = r + 1;
+  end;
+  if (r > 0) then 
+    do return String.prototype.substr(s, r, l - r) end;
+  else
+    do return s end;
+  end;
+end
 StringTools.lpad = function(s,c,l) 
   if (#c <= 0) then 
     do return s end;
@@ -974,10 +998,11 @@ Type.allEnums = function(e)
   end;
   do return _g end;
 end
-_hxClasses["fizzle.TypeHint"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="TPath","TArray"},2)}
+_hxClasses["fizzle.TypeHint"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="TPath","TArray","TFunc"},3)}
 __fizzle_TypeHint = _hxClasses["fizzle.TypeHint"];
 __fizzle_TypeHint.TPath = function(path,params) local _x = _hx_tab_array({[0]="TPath",0,path,params,__enum__=__fizzle_TypeHint}, 4); return _x; end 
 __fizzle_TypeHint.TArray = function(of) local _x = _hx_tab_array({[0]="TArray",1,of,__enum__=__fizzle_TypeHint}, 3); return _x; end 
+__fizzle_TypeHint.TFunc = function(args,ret) local _x = _hx_tab_array({[0]="TFunc",2,args,ret,__enum__=__fizzle_TypeHint}, 4); return _x; end 
 __fizzle_TypeHint.__empty_constructs__ = _hx_tab_array({}, 0)
 _hxClasses["fizzle.Modifier"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="MPublic","MPrivate","MProtected","MStatic"},4)}
 __fizzle_Modifier = _hxClasses["fizzle.Modifier"];
@@ -999,7 +1024,7 @@ __fizzle_Constant.CBool = function(value) local _x = _hx_tab_array({[0]="CBool",
 __fizzle_Constant.CNull = _hx_tab_array({[0]="CNull",4,__enum__ = __fizzle_Constant},2)
 
 __fizzle_Constant.__empty_constructs__ = _hx_tab_array({[0] = __fizzle_Constant.CNull}, 1)
-_hxClasses["fizzle.ExprDef"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="EConst","EIdent","EThis","ESuper","EField","EIndex","ECall","ENew","EUnop","EBinop","EAssign","EIs","ETernary","EArrayLit","EDictLit"},15)}
+_hxClasses["fizzle.ExprDef"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="EConst","EIdent","EThis","ESuper","EField","EIndex","ECall","ENew","EUnop","EBinop","EAssign","EIs","ETernary","EArrayLit","EDictLit","ELambda"},16)}
 __fizzle_ExprDef = _hxClasses["fizzle.ExprDef"];
 __fizzle_ExprDef.EConst = function(c) local _x = _hx_tab_array({[0]="EConst",0,c,__enum__=__fizzle_ExprDef}, 3); return _x; end 
 __fizzle_ExprDef.EIdent = function(name) local _x = _hx_tab_array({[0]="EIdent",1,name,__enum__=__fizzle_ExprDef}, 3); return _x; end 
@@ -1018,6 +1043,7 @@ __fizzle_ExprDef.EIs = function(e,type) local _x = _hx_tab_array({[0]="EIs",11,e
 __fizzle_ExprDef.ETernary = function(cond,_then,otherwise) local _x = _hx_tab_array({[0]="ETernary",12,cond,_then,otherwise,__enum__=__fizzle_ExprDef}, 5); return _x; end 
 __fizzle_ExprDef.EArrayLit = function(values) local _x = _hx_tab_array({[0]="EArrayLit",13,values,__enum__=__fizzle_ExprDef}, 3); return _x; end 
 __fizzle_ExprDef.EDictLit = function(entries) local _x = _hx_tab_array({[0]="EDictLit",14,entries,__enum__=__fizzle_ExprDef}, 3); return _x; end 
+__fizzle_ExprDef.ELambda = function(f) local _x = _hx_tab_array({[0]="ELambda",15,f,__enum__=__fizzle_ExprDef}, 3); return _x; end 
 __fizzle_ExprDef.__empty_constructs__ = _hx_tab_array({[0] = __fizzle_ExprDef.EThis,__fizzle_ExprDef.ESuper}, 2)
 _hxClasses["fizzle.ClassMemberKind"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="FVar","FFunc","FConstructor","FClass"},4)}
 __fizzle_ClassMemberKind = _hxClasses["fizzle.ClassMemberKind"];
@@ -2089,7 +2115,31 @@ __fizzle_Parser.prototype.parseStatement = function(self)
       local body = self:parseList("}", _hx_bind(self,self.parseStatement));
       self:expectOp("}", "to close namespace");
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SNamespace(path, body, false),pos=_gthis:span(start.pos)}) end;
-    elseif (tmp) == 2 or (tmp) == 3 or (tmp) == 4 or (tmp) == 7 or (tmp) == 8 or (tmp) == 9 or (tmp) == 10 then 
+    elseif (tmp) == 3 then 
+      if (self:checkOp("(", 1)) then 
+        local e = self:parseExpr();
+        self:expectOp(";", "after expression");
+        do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SExpr(e),pos=_gthis:span(start.pos)}) end;
+      else
+        local mods = self:parseModifiers();
+        if (self:acceptForeign()) then 
+          do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SClass(self:parseClass(mods, start.pos, true)),pos=_gthis:span(start.pos)}) end;
+        end;
+        local _g = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].def;
+        if (_g[1] == 1) then 
+          local tmp = _g[2][1];
+          if (tmp) == 2 then 
+            do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SVar(self:parseVar(mods, start.pos)),pos=_gthis:span(start.pos)}) end;
+          elseif (tmp) == 3 then 
+            do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SFunc(self:parseFunc(mods, start.pos)),pos=_gthis:span(start.pos)}) end;
+          elseif (tmp) == 4 then 
+            do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SClass(self:parseClass(mods, start.pos)),pos=_gthis:span(start.pos)}) end;else
+          _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func' or 'class'")),0); end;
+        else
+          _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func' or 'class'")),0);
+        end;
+      end;
+    elseif (tmp) == 2 or (tmp) == 4 or (tmp) == 7 or (tmp) == 8 or (tmp) == 9 or (tmp) == 10 then 
       local mods = self:parseModifiers();
       if (self:acceptForeign()) then 
         do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SClass(self:parseClass(mods, start.pos, true)),pos=_gthis:span(start.pos)}) end;
@@ -2540,6 +2590,41 @@ __fizzle_Parser.prototype.parseMember = function(self,foreign)
   do return _hx_o({__fields__={kind=true,pos=true},kind=kind,pos=self:span(start)}) end
 end
 __fizzle_Parser.prototype.parseType = function(self) 
+  if (self:checkOp("(")) then 
+    self.pos = self.pos + 1;
+    local args = _hx_tab_array({}, 0);
+    if (not self:checkOp(")")) then 
+      local _hx_do_first_1 = true;
+      while (self:acceptOp(",")) or _hx_do_first_1 do 
+        _hx_do_first_1 = false;
+        
+        args:push(self:parseType());
+      end;
+    end;
+    self:expectOp(")", "to close function type parameters");
+    self:expectOp("->", "in function type");
+    do return __fizzle_TypeHint.TFunc(args, self:parseType()) end;
+  end;
+  local t = self:parseSimpleType();
+  if (self:acceptOp("->")) then 
+    local tmp;
+    if (t[1] == 0) then 
+      local _g = t[2];
+      tmp = (_g.length == 1) and ((_g[0] == "Void") and (t[3].length == 0));
+    else
+      tmp = false;
+    end;
+    do return __fizzle_TypeHint.TFunc((function() 
+      local _hx_1
+      if (tmp) then 
+      _hx_1 = _hx_tab_array({}, 0); else 
+      _hx_1 = _hx_tab_array({[0]=t}, 1); end
+      return _hx_1
+    end )(), self:parseType()) end;
+  end;
+  do return t end
+end
+__fizzle_Parser.prototype.parseSimpleType = function(self) 
   local path = self:parseDottedPath(false);
   local params = _hx_tab_array({}, 0);
   if (self:acceptOp("<")) then 
@@ -2695,26 +2780,88 @@ __fizzle_Parser.prototype.parseArgs = function(self)
   self:expectOp(")", "to close argument list");
   do return args end
 end
+__fizzle_Parser.prototype.isArrowLambda = function(self) 
+  local depth = 0;
+  local i = 0;
+  while (true) do _hx_do_first_1 = false;
+    
+    local offset = i;
+    if (offset == nil) then 
+      offset = 0;
+    end;
+    local _g = self.tokens[Std.int(Math.min(self.pos + offset, self.tokens.length - 1))].def;
+    local tmp = _g[1];
+    if (tmp) == 6 then 
+      local _g = _g[2];
+      if (_g) == "(" or (_g) == "[" or (_g) == "{" then 
+        depth = depth + 1;
+      elseif (_g) == ")" or (_g) == "]" or (_g) == "}" then 
+        depth = depth - 1;
+        if (depth == 0) then 
+          do return self:checkOp("=>", i + 1) end;
+        end;else end;
+    elseif (tmp) == 7 then 
+      do return false end;else end;
+    i = i + 1;
+  end;
+end
+__fizzle_Parser.prototype.lambda = function(self,params,ret,arrow,start) 
+  if (self:checkOp("{")) then 
+    local body = self:parseBlock();
+    local tmp = self:span(start);
+    do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.ELambda(_hx_o({__fields__={params=true,ret=true,body=true,exprBody=true,arrow=true},params=params,ret=ret,body=body,exprBody=false,arrow=arrow})),pos=tmp}) end;
+  end;
+  local e = self:parseExpr();
+  local body = _hx_tab_array({[0]=_hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SReturn(e),pos=e.pos})}, 1);
+  local tmp = self:span(start);
+  do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.ELambda(_hx_o({__fields__={params=true,ret=true,body=true,exprBody=true,arrow=true},params=params,ret=ret,body=body,exprBody=true,arrow=arrow})),pos=tmp}) end
+end
 __fizzle_Parser.prototype.parsePrimary = function(self) 
   local _gthis = self;
   local t = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))];
   local _g = t.def;
   local tmp = _g[1];
   if (tmp) == 0 then 
-    local name = _g[2];
-    self.pos = self.pos + 1;
-    do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.EIdent(name),pos=_gthis:span(t.pos)}) end;
+    local _g = _g[2];
+    local name = _g;
+    if (self:checkOp("=>", 1)) then 
+      local tmp = self;
+      tmp.pos = tmp.pos + 2;
+      local prm = _hx_o({__fields__={name=true,type=true,defaultValue=true,pos=true},name=name,type=nil,defaultValue=nil,pos=t.pos});
+      do return self:lambda(_hx_tab_array({[0]=prm}, 1), nil, true, t.pos) end;
+    else
+      local name = _g;
+      self.pos = self.pos + 1;
+      do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.EIdent(name),pos=_gthis:span(t.pos)}) end;
+    end;
   elseif (tmp) == 1 then 
     local tmp = _g[2][1];
-    if (tmp) == 20 then 
+    if (tmp) == 3 then 
+      if (self:checkOp("(", 1)) then 
+        self.pos = self.pos + 1;
+        local params = self:parseParams();
+        local ret = (function() 
+          local _hx_1
+          if (self:acceptOp(":")) then 
+          _hx_1 = self:parseType(); else 
+          _hx_1 = nil; end
+          return _hx_1
+        end )();
+        local body = self:parseBlock();
+        local tmp = _gthis:span(t.pos);
+        do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.ELambda(_hx_o({__fields__={params=true,ret=true,body=true,exprBody=true,arrow=true},params=params,ret=ret,body=body,exprBody=false,arrow=false})),pos=tmp}) end;
+      else
+        _G.error(__haxe_Exception.thrown(self:unexpected("expression")),0);
+      end;
+    elseif (tmp) == 20 then 
       self.pos = self.pos + 1;
       local type = self:parseType();
       local args = (function() 
-        local _hx_1
+        local _hx_2
         if (self:checkOp("(")) then 
-        _hx_1 = self:parseArgs(); else 
-        _hx_1 = _hx_tab_array({}, 0); end
-        return _hx_1
+        _hx_2 = self:parseArgs(); else 
+        _hx_2 = _hx_tab_array({}, 0); end
+        return _hx_2
       end )();
       do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.ENew(type, args),pos=_gthis:span(t.pos)}) end;
     elseif (tmp) == 21 then 
@@ -2750,10 +2897,16 @@ __fizzle_Parser.prototype.parsePrimary = function(self)
   elseif (tmp) == 6 then 
     local _g = _g[2];
     if (_g) == "(" then 
-      self.pos = self.pos + 1;
-      local e = self:parseExpr();
-      self:expectOp(")", "to close parenthesized expression");
-      do return e end;
+      if (self:isArrowLambda()) then 
+        local params = self:parseParams();
+        self:expectOp("=>");
+        do return self:lambda(params, nil, true, t.pos) end;
+      else
+        self.pos = self.pos + 1;
+        local e = self:parseExpr();
+        self:expectOp(")", "to close parenthesized expression");
+        do return e end;
+      end;
     elseif (_g) == "[" then 
       self.pos = self.pos + 1;
       local values = _hx_tab_array({}, 0);
@@ -2837,7 +2990,35 @@ __fizzle_Printer.type = function(t)
     do return Std.string(tmp) .. Std.string(tmp1) end;
   elseif (tmp) == 1 then 
     local of = t[2];
-    do return Std.string(__fizzle_Printer.type(of)) .. Std.string("[]") end; end;
+    local tmp;
+    if (of[1] == 2) then 
+      local _g = of[2];
+      local _g = of[3];
+      tmp = true;
+    else
+      tmp = false;
+    end;
+    do return Std.string(((function() 
+      local _hx_1
+      if (tmp) then 
+      _hx_1 = Std.string(Std.string("(") .. Std.string(__fizzle_Printer.type(of))) .. Std.string(")"); else 
+      _hx_1 = __fizzle_Printer.type(of); end
+      return _hx_1
+    end )())) .. Std.string("[]") end;
+  elseif (tmp) == 2 then 
+    local args = t[2];
+    local ret = t[3];
+    local f = __fizzle_Printer.type;
+    local _g = _hx_tab_array({}, 0);
+    local _g1 = 0;
+    local _g2 = args;
+    while (_g1 < _g2.length) do _hx_do_first_1 = false;
+      
+      local i = _g2[_g1];
+      _g1 = _g1 + 1;
+      _g:push(f(i));
+    end;
+    do return Std.string(Std.string(Std.string("(") .. Std.string(_g:join(", "))) .. Std.string(") -> ")) .. Std.string(__fizzle_Printer.type(ret)) end; end;
 end
 __fizzle_Printer.quote = function(s) 
   local b_b = ({});
@@ -3279,6 +3460,46 @@ __fizzle_Printer.prototype.params = function(self,ps)
   end;
   do return _g:join(", ") end
 end
+__fizzle_Printer.prototype.lambdaExpr = function(self,f) 
+  local _g = f.body[0].stmt;
+  if (_g[1] == 12) then 
+    local e = _g[2];
+    if (e ~= nil) then 
+      local s = self:expr(e, 0);
+      if (_G.string.sub(s, 1, 1) == "{") then 
+        do return Std.string(Std.string("(") .. Std.string(s)) .. Std.string(")") end;
+      else
+        do return s end;
+      end;
+    else
+      do return "null" end;
+    end;
+  else
+    do return "null" end;
+  end;
+end
+__fizzle_Printer.prototype.block = function(self,body) 
+  local pr = __fizzle_Printer.new();
+  pr.indent = self.indent + 1;
+  local _g = 0;
+  while (_g < body.length) do _hx_do_first_1 = false;
+    
+    local s = body[_g];
+    _g = _g + 1;
+    pr:stmt(s);
+  end;
+  local _g = _hx_tab_array({}, 0);
+  local _g1 = 0;
+  local _g2 = self.indent;
+  while (_g1 < _g2) do _hx_do_first_1 = false;
+    
+    _g1 = _g1 + 1;
+    local _ = _g1 - 1;
+    _g:push("\t");
+  end;
+  local tabs = _g:join("");
+  do return Std.string(Std.string(Std.string("{\n") .. Std.string(_G.table.concat(pr.buf.b))) .. Std.string(tabs)) .. Std.string("}") end
+end
 __fizzle_Printer.prototype.expr = function(self,e,minPrec) 
   local _gthis = self;
   local prec = 10;
@@ -3427,7 +3648,30 @@ __fizzle_Printer.prototype.expr = function(self,e,minPrec)
         _g:push(Std.string(Std.string(_gthis:expr(i.key, 0)) .. Std.string(" : ")) .. Std.string(_gthis:expr(i.value, 0)));
       end;
       s = Std.string(Std.string("{ ") .. Std.string(_g:join(", "))) .. Std.string(" }");
-    end; end;
+    end;
+  elseif (s1) == 15 then 
+    local f = _g[2];
+    prec = 0;
+    local body = (function() 
+      local _hx_3
+      if (f.exprBody) then 
+      _hx_3 = self:lambdaExpr(f); else 
+      _hx_3 = self:block(f.body); end
+      return _hx_3
+    end )();
+    s = (function() 
+      local _hx_4
+      if (f.arrow) then 
+      _hx_4 = Std.string(Std.string(Std.string("(") .. Std.string(self:params(f.params))) .. Std.string(") => ")) .. Std.string(body); else 
+      _hx_4 = Std.string(Std.string(Std.string(Std.string(Std.string("func(") .. Std.string(self:params(f.params))) .. Std.string(")")) .. Std.string(((function() 
+        local _hx_5
+        if (f.ret ~= nil) then 
+        _hx_5 = Std.string(" : ") .. Std.string(__fizzle_Printer.type(f.ret)); else 
+        _hx_5 = ""; end
+        return _hx_5
+      end )()))) .. Std.string(" ")) .. Std.string(body); end
+      return _hx_4
+    end )(); end;
   if (prec < minPrec) then 
     do return Std.string(Std.string("(") .. Std.string(s)) .. Std.string(")") end;
   else
@@ -3709,6 +3953,9 @@ __fizzle_lua_LuaGen.super = function(self,t,file)
   self.fnDepth = 0;
   self.target = 1;
   self.indent = 0;
+  self.lambdaEnd = -1;
+  self.lineBase = 0;
+  self.extraLines = 0;
   self.lines = _hx_tab_array({}, 0);
   self.t = t;
   self.file = file;
@@ -3766,7 +4013,14 @@ __fizzle_lua_LuaGen.typeName = function(type)
     do return path:join(".") end;
   elseif (tmp) == 1 then 
     local _g = type[2];
-    do return "__fz.Array" end; end;
+    do return "__fz.Array" end;
+  elseif (tmp) == 2 then 
+    local _g = type[2];
+    local _g = type[3];
+    do return "\"Any\"" end; end;
+end
+__fizzle_lua_LuaGen.bound = function(obj,name) 
+  do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("__fz.bind(") .. Std.string(obj)) .. Std.string(", ")) .. Std.string(__fizzle_lua_LuaNames.quote(name))) .. Std.string(")"),prec=10,ty=nil}) end;
 end
 __fizzle_lua_LuaGen.wrap = function(r,minPrec) 
   if (r.prec < minPrec) then 
@@ -4398,9 +4652,9 @@ __fizzle_lua_LuaGen.prototype.generate = function(self)
     end;
     
   end;
-  self.target = self.lines.length + 1;
+  self.target = (self.lines.length + self.extraLines) + 1;
   self:line(Std.string(Std.string("for __i = 1, ") .. Std.string(order.length)) .. Std.string(" do local __stop, __value = __def[__i]() if __stop then return __value end end"));
-  self.target = self.lines.length + 1;
+  self.target = (self.lines.length + self.extraLines) + 1;
   self:line(Std.string(Std.string("-- Generated by fizzle from ") .. Std.string(__fizzle_sema_Paths.withoutDirectory(self.file.path))) .. Std.string(". Do not edit."));
   do return Std.string(self.lines:join("\n")) .. Std.string("\n") end
 end
@@ -5427,7 +5681,11 @@ __fizzle_lua_LuaGen.prototype.exprR = function(self,e)
       do return _hx_o({__fields__={code=true,prec=true,ty=true},code="nil",prec=9,ty=nil}) end; end;
   elseif (tmp) == 1 then 
     local name = _g[2];
-    do return self:resolveIdent(name, e.pos) end;
+    local r = self:resolveIdent(name, e.pos);
+    if (r.selfMethod == true) then 
+      do return __fizzle_lua_LuaGen.bound("self", name) end;
+    end;
+    do return r end;
   elseif (tmp) == 2 then 
     if ((self.cls == nil) or self.staticCtx) then 
       self.t:error("'this' can only be used in instance methods and constructors", e.pos);
@@ -5482,9 +5740,28 @@ __fizzle_lua_LuaGen.prototype.exprR = function(self,e)
       local _g = oR.ty;
       if (_g ~= nil) then 
         if (_g[1] == 7) then 
-          local c = _g[2];
+          local _g = _g[2];
+          local c = _g;
           if (__fizzle_lua_LuaGen.isProperty(c:findMember(name))) then 
             do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string(Std.string(Std.string("") .. Std.string(__fizzle_lua_LuaGen.prefix(oR))) .. Std.string(":get_")) .. Std.string(name)) .. Std.string("()"),prec=10,ty=ty}) end;
+          else
+            local c = _g;
+            local m = c:findMember(name);
+            local tmp;
+            if ((m ~= nil) and not m.isStatic) then 
+              local _g = m.kind;
+              if (_g[1] == 1) then 
+                local _g = _g[2];
+                tmp = true;
+              else
+                tmp = false;
+              end;
+            else
+              tmp = false;
+            end;
+            if (tmp) then 
+              do return __fizzle_lua_LuaGen.bound(oR.code, name) end;
+            end;
           end;
         end;
       end;
@@ -5766,7 +6043,10 @@ __fizzle_lua_LuaGen.prototype.exprR = function(self,e)
       end;
       parts:push(Std.string(Std.string(Std.string("") .. Std.string(key)) .. Std.string(" = ")) .. Std.string(v.code));
     end;
-    do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string("__fz.dict({") .. Std.string(parts:join(", "))) .. Std.string("})"),prec=10,ty=__fizzle_sema_Ty.TyDict(kty, vty)}) end; end;
+    do return _hx_o({__fields__={code=true,prec=true,ty=true},code=Std.string(Std.string("__fz.dict({") .. Std.string(parts:join(", "))) .. Std.string("})"),prec=10,ty=__fizzle_sema_Ty.TyDict(kty, vty)}) end;
+  elseif (tmp) == 15 then 
+    local f = _g[2];
+    do return self:lambda(f, e.pos) end; end;
 end
 __fizzle_lua_LuaGen.prototype.call = function(self,callee,args,pos) 
   local _gthis = self;
@@ -6487,8 +6767,9 @@ __fizzle_lua_LuaGen.prototype.line = function(self,s)
   if (s == "") then 
     do return end;
   end;
-  if (self.target > self.lines.length) then 
-    while (self.lines.length < (self.target - 1)) do _hx_do_first_1 = false;
+  local rel = self.target - self.lineBase;
+  if ((rel > (self.lines.length + self.extraLines)) or (self.lines.length == 0)) then 
+    while ((self.lines.length + self.extraLines) < (rel - 1)) do _hx_do_first_1 = false;
       
       self.lines:push("");
     end;
@@ -6498,6 +6779,44 @@ __fizzle_lua_LuaGen.prototype.line = function(self,s)
     local index = self.lines.length - 1;
     base[index] = Std.string(base[index]) .. Std.string((Std.string(" ") .. Std.string(s)));
   end;
+  local tmp = self;
+  tmp.extraLines = tmp.extraLines + (String.prototype.split(s, "\n").length - 1);
+  self.lambdaEnd = -1;
+end
+__fizzle_lua_LuaGen.prototype.lambda = function(self,f,pos) 
+  local _gthis = self;
+  local saved_lines = self.lines;
+  local saved_extraLines = self.extraLines;
+  local saved_lineBase = self.lineBase;
+  local saved_target = self.target;
+  local saved_indent = self.indent;
+  local start = (function() 
+    local _hx_1
+    if (self.lambdaEnd > 0) then 
+    _hx_1 = self.lambdaEnd; else 
+    _hx_1 = self.target; end
+    return _hx_1
+  end )();
+  self.lines = _hx_tab_array({}, 0);
+  self.extraLines = 0;
+  self.lineBase = start - 1;
+  self.target = pos.line;
+  self:line(Std.string(Std.string("function(") .. Std.string(self:paramNames(f.params, false):join(", "))) .. Std.string(")"));
+  self:functionBody(f.params, function() 
+    _gthis:statements(f.body);
+  end);
+  if (self.lines[0] ~= "") then 
+    self.lines[0] = StringTools.ltrim(self.lines[0]);
+  end;
+  local code = self.lines:join("\n");
+  local _end = ((start + self.lines.length) + self.extraLines) - 1;
+  self.lines = saved_lines;
+  self.extraLines = saved_extraLines;
+  self.lineBase = saved_lineBase;
+  self.target = saved_target;
+  self.indent = saved_indent;
+  self.lambdaEnd = _end;
+  do return _hx_o({__fields__={code=true,prec=true,ty=true,ret=true},code=code,prec=9,ty=nil,ret=self.t:resolveType(f.ret, self.ctx)}) end
 end
 __fizzle_lua_LuaGen.prototype.argList = function(self,args) 
   local _gthis = self;
@@ -8277,7 +8596,11 @@ __fizzle_sema_Project.prototype.resolveSuper = function(self,c)
     end;
   elseif (tmp) == 1 then 
     local _g = hint[2];
-    self.report:error(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" cannot extend an array type"), c.decl.pos); end;
+    self.report:error(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" cannot extend an array type"), c.decl.pos);
+  elseif (tmp) == 2 then 
+    local _g = hint[2];
+    local _g = hint[3];
+    self.report:error(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" cannot extend a function type"), c.decl.pos); end;
 end
 __fizzle_sema_Project.prototype.luaClassVar = function(self,type,ctx) 
   if (type == nil) then 
@@ -8476,7 +8799,34 @@ __fizzle_sema_Project.prototype.resolveType = function(self,t,ctx,reportPos,asEr
     do return nil end;
   elseif (tmp) == 1 then 
     local of = t[2];
-    do return __fizzle_sema_Ty.TyArray(self:resolveType(of, ctx, reportPos, asError)) end; end;
+    do return __fizzle_sema_Ty.TyArray(self:resolveType(of, ctx, reportPos, asError)) end;
+  elseif (tmp) == 2 then 
+    local args = t[2];
+    local ret = t[3];
+    local _g = _hx_tab_array({}, 0);
+    local _g1 = 0;
+    while (_g1 < args.length) do _hx_do_first_1 = false;
+      
+      local a = args[_g1];
+      _g1 = _g1 + 1;
+      local t = self:resolveType(a, ctx, reportPos, asError);
+      _g:push((function() 
+        local _hx_1
+        if (t == nil) then 
+        _hx_1 = __fizzle_sema_Ty.TyAny; else 
+        _hx_1 = t; end
+        return _hx_1
+      end )());
+    end;
+    local args = args.length;
+    local t = self:resolveType(ret, ctx, reportPos, asError);
+    do return __fizzle_sema_Ty.TyFun(_g, args, (function() 
+      local _hx_2
+      if (t == nil) then 
+      _hx_2 = __fizzle_sema_Ty.TyAny; else 
+      _hx_2 = t; end
+      return _hx_2
+    end )(), false) end; end;
 end
 __fizzle_sema_Project.prototype.isKnownType = function(self,t,ctx) 
   local _gthis = self;
@@ -8501,7 +8851,17 @@ __fizzle_sema_Project.prototype.isKnownType = function(self,t,ctx)
     end;
   elseif (tmp) == 1 then 
     local of = t[2];
-    do return self:isKnownType(of, ctx) end; end;
+    do return self:isKnownType(of, ctx) end;
+  elseif (tmp) == 2 then 
+    local args = t[2];
+    local ret = t[3];
+    if (Lambda.foreach(args, function(x) 
+      do return _gthis:isKnownType(x, ctx) end;
+    end)) then 
+      do return self:isKnownType(ret, ctx) end;
+    else
+      do return false end;
+    end; end;
 end
 
 __fizzle_sema_Project.prototype.__class__ =  __fizzle_sema_Project
@@ -8788,6 +9148,7 @@ __fizzle_sema_TypeChecker.super = function(self,project)
   self.varTypes = __haxe_ds_ObjectMap.new();
   self.foreignMembers = nil;
   self.onCompletion = nil;
+  self.inferRet = nil;
   self.funcLabel = "";
   self.retTy = nil;
   self.loopDepth = 0;
@@ -9232,7 +9593,50 @@ __fizzle_sema_TypeChecker.assignable = function(from,to)
     local tmp = to[1];
     if (tmp) == 1 or (tmp) == 2 or (tmp) == 3 or (tmp) == 4 then 
       do return false end;else
-    do return true end; end;else
+    do return true end; end;
+  elseif (tmp) == 10 then 
+    local _g = from[5];
+    if (to[1] == 10) then 
+      local _g = to[5];
+      local p2 = to[2];
+      local m2 = to[3];
+      local r2 = to[4];
+      local r1 = from[4];
+      local m1 = from[3];
+      local p1 = from[2];
+      local tmp;
+      if (m1 <= m2) then 
+        local _g = _hx_tab_array({}, 0);
+        local _g1 = 0;
+        local _g2 = Std.int(Math.min(p1.length, p2.length));
+        while (_g1 < _g2) do _hx_do_first_1 = false;
+          
+          _g1 = _g1 + 1;
+          local i = _g1 - 1;
+          _g:push(__fizzle_sema_TypeChecker.assignable(p2[i], p1[i]));
+        end;
+        tmp = Lambda.foreach(_g, function(x) 
+          do return x end;
+        end);
+      else
+        tmp = false;
+      end;
+      if (tmp) then 
+        if (r2 ~= __fizzle_sema_Ty.TyVoid) then 
+          if (r1 ~= __fizzle_sema_Ty.TyVoid) then 
+            do return __fizzle_sema_TypeChecker.assignable(r1, r2) end;
+          else
+            do return false end;
+          end;
+        else
+          do return true end;
+        end;
+      else
+        do return false end;
+      end;
+    else
+      do return __fizzle_sema_TypeChecker.same(from, to) end;
+    end;else
   do return __fizzle_sema_TypeChecker.same(from, to) end; end;
 end
 __fizzle_sema_TypeChecker.overrides = function(mine,theirs) 
@@ -10224,12 +10628,16 @@ __fizzle_sema_TypeChecker.prototype.checkClass = function(self,c)
   self.ctx = prevCtx;
   self.staticCtx = prevStatic;
 end
-__fizzle_sema_TypeChecker.prototype.checkFunction = function(self,params,body,ret,label,isCtor,pos) 
+__fizzle_sema_TypeChecker.prototype.checkFunction = function(self,params,body,ret,label,isCtor,pos,paramTys,infer) 
+  if (infer == nil) then 
+    infer = false;
+  end;
   local saved_scopes = self.scopes;
   local saved_loopDepth = self.loopDepth;
   local saved_retTy = self.retTy;
   local saved_funcLabel = self.funcLabel;
   local saved_inCtor = self.inCtor;
+  local saved_inferRet = self.inferRet;
   local _g = _hx_tab_array({}, 0);
   local _g1 = 0;
   local _g2 = self.scopes;
@@ -10245,14 +10653,29 @@ __fizzle_sema_TypeChecker.prototype.checkFunction = function(self,params,body,re
   self.retTy = ret;
   self.funcLabel = label;
   self.inCtor = isCtor;
+  self.inferRet = (function() 
+    local _hx_1
+    if (infer) then 
+    _hx_1 = _hx_tab_array({}, 0); else 
+    _hx_1 = nil; end
+    return _hx_1
+  end )();
   local sawDefault = false;
   local sawOptional = false;
   local _g = 0;
-  while (_g < params.length) do _hx_do_first_1 = false;
+  local _g1 = params.length;
+  while (_g < _g1) do _hx_do_first_1 = false;
     
-    local prm = params[_g];
     _g = _g + 1;
-    local pty = self:annotation(prm.type, prm.pos);
+    local i = _g - 1;
+    local prm = params[i];
+    local pty = (function() 
+      local _hx_2
+      if (paramTys ~= nil) then 
+      _hx_2 = paramTys[i]; else 
+      _hx_2 = self:annotation(prm.type, prm.pos); end
+      return _hx_2
+    end )();
     if (prm.defaultValue ~= nil) then 
       sawDefault = true;
       self:expect(prm.defaultValue, pty, Std.string(Std.string("default value of '") .. Std.string(prm.name)) .. Std.string("'"));
@@ -10278,14 +10701,85 @@ __fizzle_sema_TypeChecker.prototype.checkFunction = function(self,params,body,re
     end;
   end;
   self:checkBlock(body);
-  if (((ret ~= __fizzle_sema_Ty.TyVoid) and (ret ~= __fizzle_sema_Ty.TyAny)) and not __fizzle_sema_TypeChecker.returns(body)) then 
+  if (((not infer and (ret ~= __fizzle_sema_Ty.TyVoid)) and (ret ~= __fizzle_sema_Ty.TyAny)) and not __fizzle_sema_TypeChecker.returns(body)) then 
     self.report:error(Std.string(Std.string(Std.string(Std.string("") .. Std.string(label)) .. Std.string(" must return a value of type ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(ret))) .. Std.string(" on every path"), pos);
   end;
+  local collected = self.inferRet;
   self.scopes = saved_scopes;
   self.loopDepth = saved_loopDepth;
   self.retTy = saved_retTy;
   self.funcLabel = saved_funcLabel;
   self.inCtor = saved_inCtor;
+  self.inferRet = saved_inferRet;
+  do return collected end
+end
+__fizzle_sema_TypeChecker.prototype.lambdaType = function(self,f,expected,pos) 
+  local expParams = _hx_tab_array({}, 0);
+  local expRet = nil;
+  if (expected ~= nil) then 
+    if (expected[1] == 10) then 
+      local _g = expected[3];
+      local _g = expected[5];
+      local ps = expected[2];
+      local r = expected[4];
+      expParams = ps;
+      expRet = r;
+    end;
+  end;
+  local _g = _hx_tab_array({}, 0);
+  local _g1 = 0;
+  local _g2 = f.params.length;
+  while (_g1 < _g2) do _hx_do_first_1 = false;
+    
+    _g1 = _g1 + 1;
+    local i = _g1 - 1;
+    _g:push((function() 
+      local _hx_1
+      if (f.params[i].type ~= nil) then 
+      _hx_1 = self:annotation(f.params[i].type, f.params[i].pos); elseif (i < expParams.length) then 
+      _hx_1 = expParams[i]; else 
+      _hx_1 = __fizzle_sema_Ty.TyAny; end
+      return _hx_1
+    end )());
+  end;
+  local ptys = _g;
+  local label = "Anonymous function";
+  local ret = (function() 
+    local _hx_2
+    if (f.ret ~= nil) then 
+    _hx_2 = self:annotation(f.ret, pos); elseif ((expRet ~= nil) and (expRet ~= __fizzle_sema_Ty.TyAny)) then 
+    _hx_2 = expRet; else 
+    _hx_2 = nil; end
+    return _hx_2
+  end )();
+  local body = f.body;
+  if (f.exprBody and (ret == __fizzle_sema_Ty.TyVoid)) then 
+    local _g = body[0].stmt;
+    if (_g[1] == 12) then 
+      local x = _g[2];
+      if (x ~= nil) then 
+        body = _hx_tab_array({[0]=_hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SExpr(x),pos=body[0].pos})}, 1);
+      end;
+    end;
+  end;
+  if (ret ~= nil) then 
+    self:checkFunction(f.params, body, ret, label, false, pos, ptys);
+  else
+    local returned = self:checkFunction(f.params, body, __fizzle_sema_Ty.TyAny, label, false, pos, ptys, true);
+    ret = (function() 
+      local _hx_3
+      if ((returned.length == 0) or Lambda.foreach(returned, function(t) 
+        do return t == __fizzle_sema_Ty.TyVoid end;
+      end)) then 
+      _hx_3 = __fizzle_sema_Ty.TyVoid; elseif (Lambda.exists(returned, function(t) 
+        do return t == __fizzle_sema_Ty.TyVoid end;
+      end)) then 
+      _hx_3 = __fizzle_sema_Ty.TyAny; else 
+      _hx_3 = __fizzle_sema_TypeChecker.unifyAll(returned); end
+      return _hx_3
+    end )();
+  end;
+  do return __fizzle_sema_Ty.TyFun(ptys, __fizzle_sema_TypeChecker.minArgs(f.params), ret, false) end
 end
 __fizzle_sema_TypeChecker.prototype.checkBlock = function(self,stmts) 
   local dead = false;
@@ -10472,21 +10966,31 @@ __fizzle_sema_TypeChecker.prototype.checkStmt = function(self,s)
     self:loop(b);
   elseif (tmp) == 12 then 
     local e = _g[2];
-    if (self.retTy == nil) then 
-      if (e ~= nil) then 
-        self:typeOf(e);
-      end;
+    if (self.inferRet ~= nil) then 
+      self.inferRet:push((function() 
+        local _hx_3
+        if (e == nil) then 
+        _hx_3 = __fizzle_sema_Ty.TyVoid; else 
+        _hx_3 = self:typeOf(e); end
+        return _hx_3
+      end )());
     else
-      if (self.retTy == __fizzle_sema_Ty.TyVoid) then 
+      if (self.retTy == nil) then 
         if (e ~= nil) then 
-          self.report:error(Std.string(Std.string("") .. Std.string(self.funcLabel)) .. Std.string(" returns Void and cannot return a value"), e.pos);
           self:typeOf(e);
         end;
       else
-        if (e == nil) then 
-          self.report:error(Std.string(Std.string(Std.string("") .. Std.string(self.funcLabel)) .. Std.string(" must return a value of type ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(self.retTy)), s.pos);
+        if (self.retTy == __fizzle_sema_Ty.TyVoid) then 
+          if (e ~= nil) then 
+            self.report:error(Std.string(Std.string("") .. Std.string(self.funcLabel)) .. Std.string(" returns Void and cannot return a value"), e.pos);
+            self:typeOf(e);
+          end;
         else
-          self:expect(e, self.retTy, "return value");
+          if (e == nil) then 
+            self.report:error(Std.string(Std.string(Std.string("") .. Std.string(self.funcLabel)) .. Std.string(" must return a value of type ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(self.retTy)), s.pos);
+          else
+            self:expect(e, self.retTy, "return value");
+          end;
         end;
       end;
     end;
@@ -10515,11 +11019,11 @@ __fizzle_sema_TypeChecker.prototype.checkStmt = function(self,s)
         self.report:warn("This catch clause is never reached; an earlier clause catches everything", c.pos);
       end;
       local ty = (function() 
-        local _hx_3
+        local _hx_4
         if (c.type ~= nil) then 
-        _hx_3 = self:annotation(c.type, c.pos); else 
-        _hx_3 = __fizzle_sema_Ty.TyAny; end
-        return _hx_3
+        _hx_4 = self:annotation(c.type, c.pos); else 
+        _hx_4 = __fizzle_sema_Ty.TyAny; end
+        return _hx_4
       end )();
       local tmp = ty[1];
       if (tmp) == 0 or (tmp) == 1 or (tmp) == 2 or (tmp) == 3 then 
@@ -10926,7 +11430,10 @@ __fizzle_sema_TypeChecker.prototype.typeOf = function(self,e,expected)
       keys:push(self:value(self:typeOf(en.key), en.key.pos));
       vals:push(self:value(self:typeOf(en.value), en.value.pos));
     end;
-    do return __fizzle_sema_Ty.TyDict(__fizzle_sema_TypeChecker.unifyAll(keys), __fizzle_sema_TypeChecker.unifyAll(vals)) end; end;
+    do return __fizzle_sema_Ty.TyDict(__fizzle_sema_TypeChecker.unifyAll(keys), __fizzle_sema_TypeChecker.unifyAll(vals)) end;
+  elseif (tmp) == 15 then 
+    local f = _g[2];
+    do return self:lambdaType(f, expected, e.pos) end; end;
 end
 __fizzle_sema_TypeChecker.prototype.expect = function(self,e,to,context) 
   local t = self:typeOf(e, to);
@@ -12976,7 +13483,7 @@ local _hx_static_init = function()
     return _hx_1
   end )();
   
-  __fizzle_Lexer.OPS2 = _hx_tab_array({[0]=":=", "==", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%="}, 14);
+  __fizzle_Lexer.OPS2 = _hx_tab_array({[0]=":=", "==", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%=", "=>", "->"}, 16);
   
   __fizzle_Lexer.OPS1 = "+-*/%=<>!(){}[];,.:?@";
   
@@ -13012,7 +13519,7 @@ local _hx_static_init = function()
   
   __fizzle_lua_LuaRuntime.MODULE_NAME = "fizzle_runtime";
   
-  __fizzle_lua_LuaRuntime.SOURCE = "-- fizzle runtime for Lua 5.1.\r\n-- Code produced by the fizzle Lua transpiler loads it with:\r\n--   local __fz = require(\"fizzle_runtime\")\r\n--\r\n-- Representation of fizzle values in Lua:\r\n--   String, Int, Float, Bool, null  -> Lua string, number, boolean, nil\r\n--   Array<T>                         -> table with elements at 0..length-1 and a `length` field\r\n--   Dictionary<K, V>                 -> plain table of key/value pairs (methods live in __fz.Dictionary\r\n--                                       so they can never clash with keys)\r\n--   class instances                  -> tables whose metatable is the class\r\n--\r\n-- Note: loading this module adds fizzle string methods (toUpper, indexOf, split, ...) to the\r\n-- shared string metatable, so `s:toUpper()` works on every Lua string.\r\n\r\nlocal M = {}\r\n\r\nlocal type, tostring, tonumber, setmetatable, getmetatable, rawget, next, select, error =\r\n\ttype, tostring, tonumber, setmetatable, getmetatable, rawget, next, select, error\r\nlocal floor, ceil, fmod = math.floor, math.ceil, math.fmod\r\nlocal concat = table.concat\r\nlocal format, sfind, ssub, supper, slower, smatch = string.format, string.find, string.sub, string.upper, string.lower, string.match\r\nlocal _print = print\r\n\r\n---------------------------------------------------------------------------- classes\r\n\r\nlocal Object = {}\r\nObject.__index = Object\r\nObject.__name = \"Object\"\r\nObject.__tostring = function(o) return M.str(o) end\r\nfunction Object.__init(self) end\r\nfunction Object.toString(self) return getmetatable(self).__name end\r\nfunction Object.new(...)\r\n\tlocal o = setmetatable({}, Object)\r\n\to:__init(...)\r\n\treturn o\r\nend\r\nM.Object = Object\r\n\r\n--- Creates a class. Instances look up methods through the class, the class through its superclass.\r\nfunction M.class(name, super)\r\n\tsuper = super or Object\r\n\tlocal cls = setmetatable({}, { __index = super })\r\n\tcls.__index = cls\r\n\tcls.__name = name\r\n\tcls.__super = super\r\n\tcls.__tostring = Object.__tostring -- metamethods are not inherited through __index\r\n\tcls.new = function(...)\r\n\t\tlocal o = setmetatable({}, cls)\r\n\t\to:__init(...)\r\n\t\treturn o\r\n\tend\r\n\treturn cls\r\nend\r\n\r\n--- The built-in Error class (declared for the type checker in Project.PRELUDE).\r\n--- toString gives \"Name: message\", or just \"Name\" when the message is empty.\r\nlocal Error = M.class(\"Error\")\r\nfunction Error.__init(self, message)\r\n\tif message == nil then message = \"\" end\r\n\tself.message = message\r\nend\r\nfunction Error.toString(self)\r\n\tlocal name = getmetatable(self).__name\r\n\tif self.message == \"\" then return name end\r\n\treturn name .. \": \" .. M.str(self.message)\r\nend\r\nM.Error = Error\r\n\r\n--- Lua's own errors (e.g. indexing nil) as seen by fizzle's catch: message is Lua's message,\r\n--- including the \"file.fz:line:\" it starts with.\r\nlocal RuntimeError = M.class(\"RuntimeError\", Error)\r\nM.RuntimeError = RuntimeError\r\n\r\n-- The value last raised by `throw`, to tell a thrown string from a Lua error message.\r\nlocal lastThrown\r\n\r\n--- `throw v`\r\nfunction M.throw(v)\r\n\tlastThrown = v\r\n\terror(v, 0)\r\nend\r\n\r\n--- What a catch clause sees for error value `e`: thrown values as they are, Lua errors as\r\n--- RuntimeError.\r\nfunction M.caught(e)\r\n\tif type(e) == \"string\" and e ~= lastThrown then\r\n\t\treturn RuntimeError.new(e)\r\n\tend\r\n\treturn e\r\nend\r\n\r\n--------------------------------------------------------------- classes extending Lua/host classes\r\n\r\n-- A fizzle class whose superclass is a Lua value (e.g. `var App := require(\"sunaba.App\");`\r\n-- then `class Main extends App`) uses prototype-style classes, the layout Haxe's Lua output uses:\r\n--   cls.prototype        instance methods (instances look them up through it)\r\n--   cls.super(self, ...) the constructor\r\n--   cls.new(...)         creates an instance and runs cls.super on it\r\n-- so such classes can extend classes compiled from Haxe (Sunaba's API) and be used by them.\r\n\r\n--- Optional host hook: function(name, base) returning a new prototype-style class. Sunaba sets\r\n--- it to its `class` function, so the engine sees fizzle classes as its own.\r\nM.hostclass = nil\r\n\r\nlocal function protoOf(c)\r\n\tif c == nil then return nil end\r\n\treturn rawget(c, \"prototype\") or c\r\nend\r\n\r\n--- Creates a prototype-style class named `name` extending `base`.\r\nfunction M.extend(name, base)\r\n\tif M.hostclass ~= nil then\r\n\t\treturn M.hostclass(name, base)\r\n\tend\r\n\tlocal cls = { __name__ = name, __super__ = base }\r\n\tlocal proto = { __class__ = cls }\r\n\tcls.prototype = proto\r\n\tif base ~= nil then\r\n\t\tsetmetatable(proto, { __index = protoOf(base) })\r\n\tend\r\n\tlocal instanceMeta = { __index = proto, __tostring = function(o) return M.str(o) end }\r\n\tcls.super = function(self, ...)\r\n\t\tif base ~= nil then\r\n\t\t\tlocal init = rawget(base, \"super\") or base.__init\r\n\t\t\tif init ~= nil then init(self, ...) end\r\n\t\tend\r\n\tend\r\n\tcls.new = function(...)\r\n\t\tlocal o = setmetatable({}, instanceMeta)\r\n\t\tcls.super(o, ...)\r\n\t\treturn o\r\n\tend\r\n\treturn cls\r\nend\r\n\r\n--- Table holding the instance methods of a class of either kind.\r\nM.proto = protoOf\r\n\r\nlocal function superOf(c)\r\n\tlocal s = rawget(c, \"__super__\")\r\n\tif s == nil then\r\n\t\tlocal p = rawget(c, \"prototype\")\r\n\t\tif type(p) == \"table\" then s = rawget(p, \"__super__\") end\r\n\tend\r\n\treturn s\r\nend\r\n\r\nlocal function isInt(v) return type(v) == \"number\" and v == floor(v) and v - v == 0 end\r\nlocal function isNumber(v) return type(v) == \"number\" end\r\n\r\nlocal primitiveChecks = {\r\n\tString = function(v) return type(v) == \"string\" end,\r\n\tInt = isInt, Long = isInt,\r\n\tFloat = isNumber, Double = isNumber, Number = isNumber,\r\n\tBool = function(v) return type(v) == \"boolean\" end,\r\n\tAny = function(v) return v ~= nil end,\r\n}\r\n\r\n--- `v is T`. T is a class table, or the name of a primitive type.\r\nfunction M.is(v, t)\r\n\tif type(t) == \"string\" then\r\n\t\tlocal check = primitiveChecks[t]\r\n\t\treturn check ~= nil and check(v)\r\n\tend\r\n\tif type(v) ~= \"table\" or type(t) ~= \"table\" then return false end\r\n\tif rawget(t, \"prototype\") ~= nil then\r\n\t\t-- prototype-style class (Haxe's, or a fizzle class extending one)\r\n\t\tlocal c = v.__class__\r\n\t\tlocal guard = 0\r\n\t\twhile c ~= nil and guard < 100 do\r\n\t\t\tif c == t then return true end\r\n\t\t\tc = superOf(c)\r\n\t\t\tguard = guard + 1\r\n\t\tend\r\n\t\treturn false\r\n\tend\r\n\tlocal c = getmetatable(v)\r\n\twhile c ~= nil do\r\n\t\tif c == t then return true end\r\n\t\tc = rawget(c, \"__super\")\r\n\tend\r\n\treturn false\r\nend\r\n\r\n---------------------------------------------------------------------------- Array\r\n\r\nlocal Array = M.class(\"Array\")\r\nM.Array = Array\r\n\r\nfunction Array.__init(self) self.length = 0 end\r\n\r\n--- Wraps a table holding elements at 0..n-1 (as generated for `[a, b, c]`).\r\nfunction M.array(t, n)\r\n\tt.length = n\r\n\treturn setmetatable(t, Array)\r\nend\r\n\r\nfunction Array.append(self, v)\r\n\tlocal n = self.length\r\n\tself[n] = v\r\n\tself.length = n + 1\r\nend\r\nArray.push = Array.append\r\n\r\nfunction Array.pop(self)\r\n\tlocal n = self.length\r\n\tif n == 0 then return nil end\r\n\tn = n - 1\r\n\tlocal v = self[n]\r\n\tself[n] = nil\r\n\tself.length = n\r\n\treturn v\r\nend\r\n\r\nfunction Array.insert(self, i, v)\r\n\tfor j = self.length - 1, i, -1 do self[j + 1] = self[j] end\r\n\tself[i] = v\r\n\tself.length = self.length + 1\r\nend\r\n\r\nfunction Array.removeAt(self, i)\r\n\tlocal n = self.length\r\n\tif i < 0 or i >= n then return nil end\r\n\tlocal v = self[i]\r\n\tfor j = i, n - 2 do self[j] = self[j + 1] end\r\n\tself[n - 1] = nil\r\n\tself.length = n - 1\r\n\treturn v\r\nend\r\n\r\nfunction Array.indexOf(self, v)\r\n\tfor i = 0, self.length - 1 do\r\n\t\tif self[i] == v then return i end\r\n\tend\r\n\treturn -1\r\nend\r\n\r\nfunction Array.contains(self, v) return Array.indexOf(self, v) >= 0 end\r\n\r\nfunction Array.clear(self)\r\n\tfor i = 0, self.length - 1 do self[i] = nil end\r\n\tself.length = 0\r\nend\r\n\r\nfunction Array.join(self, sep)\r\n\tlocal parts = {}\r\n\tfor i = 0, self.length - 1 do parts[i + 1] = M.str(self[i]) end\r\n\treturn concat(parts, sep or \", \")\r\nend\r\n\r\nfunction Array.toString(self) return \"[\" .. Array.join(self, \", \") .. \"]\" end\r\n\r\n---------------------------------------------------------------------------- Dictionary\r\n\r\n-- Not a class: dictionaries have no __index, so `d[k]` and `d.k` only ever see stored entries.\r\n-- Methods are called as __fz.Dictionary.<name>(d, ...).\r\nlocal Dictionary = { __name = \"Dictionary\", __super = Object }\r\nDictionary.__tostring = Object.__tostring\r\nM.Dictionary = Dictionary\r\n\r\nfunction M.dict(t) return setmetatable(t, Dictionary) end\r\nfunction Dictionary.new() return setmetatable({}, Dictionary) end\r\n\r\nfunction Dictionary.keys(d)\r\n\tlocal a = M.array({}, 0)\r\n\tfor k in next, d do Array.append(a, k) end\r\n\treturn a\r\nend\r\n\r\nfunction Dictionary.values(d)\r\n\tlocal a = M.array({}, 0)\r\n\tfor _, v in next, d do Array.append(a, v) end\r\n\treturn a\r\nend\r\n\r\nfunction Dictionary.count(d)\r\n\tlocal n = 0\r\n\tfor _ in next, d do n = n + 1 end\r\n\treturn n\r\nend\r\n\r\nfunction Dictionary.containsKey(d, k) return rawget(d, k) ~= nil end\r\n\r\nfunction Dictionary.remove(d, k)\r\n\tlocal had = rawget(d, k) ~= nil\r\n\td[k] = nil\r\n\treturn had\r\nend\r\n\r\nfunction Dictionary.clear(d)\r\n\tfor k in next, d do d[k] = nil end\r\nend\r\n\r\nfunction Dictionary.toString(d)\r\n\tlocal parts = {}\r\n\tfor k, v in next, d do parts[#parts + 1] = M.str(k) .. \": \" .. M.str(v) end\r\n\treturn \"{\" .. concat(parts, \", \") .. \"}\"\r\nend\r\n\r\n--- Method call on a receiver whose type was unknown at compile time.\r\n--- `o.name(...)` when the type of `o` was unknown at compile time.\r\nfunction M.invoke(o, name, ...)\r\n\tif getmetatable(o) == Dictionary then return Dictionary[name](o, ...) end\r\n\tlocal f = o[name]\r\n\tif f == nil then error(\"no method '\" .. name .. \"' on \" .. M.str(o), 2) end\r\n\t-- a function stored on a class itself (as Haxe compiles statics) takes no `self`\r\n\tif type(o) == \"table\" and rawget(o, \"prototype\") ~= nil and rawget(o, name) ~= nil then\r\n\t\treturn f(...)\r\n\tend\r\n\treturn f(o, ...)\r\nend\r\n\r\n---------------------------------------------------------------------------- strings\r\n\r\n-- Chains to whatever indexed strings before (normally the `string` table), so a host that\r\n-- already added string methods keeps them.\r\nlocal stringMeta = getmetatable(\"\")\r\nlocal oldStringIndex = stringMeta.__index or string\r\nlocal StringMethods = {}\r\nif type(oldStringIndex) == \"function\" then\r\n\tstringMeta.__index = function(str, k)\r\n\t\tlocal m = StringMethods[k]\r\n\t\tif m ~= nil then return m end\r\n\t\treturn oldStringIndex(str, k)\r\n\tend\r\nelse\r\n\tsetmetatable(StringMethods, { __index = oldStringIndex })\r\n\tstringMeta.__index = StringMethods\r\nend\r\n\r\nfunction StringMethods.toUpper(s) return supper(s) end\r\nfunction StringMethods.toLower(s) return slower(s) end\r\nfunction StringMethods.trim(s) return smatch(s, \"^%s*(.-)%s*$\") end\r\nfunction StringMethods.toString(s) return s end\r\nfunction StringMethods.charAt(s, i) return ssub(s, i + 1, i + 1) end\r\nfunction StringMethods.contains(s, sub) return sfind(s, sub, 1, true) ~= nil end\r\nfunction StringMethods.startsWith(s, prefix) return ssub(s, 1, #prefix) == prefix end\r\nfunction StringMethods.endsWith(s, suffix) return suffix == \"\" or ssub(s, -#suffix) == suffix end\r\n\r\n--- 0-based index of `sub`, or -1.\r\nfunction StringMethods.indexOf(s, sub, from)\r\n\tlocal i = sfind(s, sub, (from or 0) + 1, true)\r\n\treturn i and i - 1 or -1\r\nend\r\n\r\n--- Characters from `first` up to (not including) `last`, 0-based.\r\nfunction StringMethods.substring(s, first, last)\r\n\treturn ssub(s, first + 1, last)\r\nend\r\n\r\nfunction StringMethods.split(s, sep)\r\n\tlocal out = M.array({}, 0)\r\n\tif sep == \"\" then\r\n\t\tfor i = 1, #s do Array.append(out, ssub(s, i, i)) end\r\n\t\treturn out\r\n\tend\r\n\tlocal pos = 1\r\n\twhile true do\r\n\t\tlocal a, b = sfind(s, sep, pos, true)\r\n\t\tif a == nil then break end\r\n\t\tArray.append(out, ssub(s, pos, a - 1))\r\n\t\tpos = b + 1\r\n\tend\r\n\tArray.append(out, ssub(s, pos))\r\n\treturn out\r\nend\r\n\r\nfunction StringMethods.replace(s, from, to)\r\n\tif from == \"\" then return s end\r\n\tlocal parts, pos = {}, 1\r\n\twhile true do\r\n\t\tlocal a, b = sfind(s, from, pos, true)\r\n\t\tif a == nil then break end\r\n\t\tparts[#parts + 1] = ssub(s, pos, a - 1)\r\n\t\tparts[#parts + 1] = to\r\n\t\tpos = b + 1\r\n\tend\r\n\tparts[#parts + 1] = ssub(s, pos)\r\n\treturn concat(parts)\r\nend\r\n\r\nfunction M.charAt(s, i) return ssub(s, i + 1, i + 1) end\r\n\r\n---------------------------------------------------------------------------- operators\r\n\r\n--- Converts any value to its fizzle string form.\r\n-- `o.name` where o is not known to be a fizzle object (a Lua or Haxe object, or a value of\r\n-- unknown type). Haxe compiles a property with a getter to a get_name method, and its field is\r\n-- nil, so the getter is called when there is one. A class table (with a `prototype`) has static\r\n-- getters, called without `self`.\r\nfunction M.get(o, name, getter)\r\n\tif type(o) == \"table\" then\r\n\t\tlocal f = o[getter]\r\n\t\tif type(f) == \"function\" then\r\n\t\t\tif rawget(o, \"prototype\") ~= nil and rawget(o, getter) ~= nil then return f() end\r\n\t\t\treturn f(o)\r\n\t\tend\r\n\telseif o == nil then\r\n\t\terror(\"attempt to index a nil value (reading '\" .. name .. \"')\", 2)\r\n\tend\r\n\treturn o[name]\r\nend\r\n\r\n-- `o.name = value`, the same way: through a set_name method when there is one.\r\nfunction M.set(o, name, setter, value)\r\n\tif type(o) == \"table\" then\r\n\t\tlocal f = o[setter]\r\n\t\tif type(f) == \"function\" then\r\n\t\t\tif rawget(o, \"prototype\") ~= nil and rawget(o, setter) ~= nil then f(value) else f(o, value) end\r\n\t\t\treturn\r\n\t\tend\r\n\telseif o == nil then\r\n\t\terror(\"attempt to index a nil value (setting '\" .. name .. \"')\", 2)\r\n\tend\r\n\to[name] = value\r\nend\r\n\r\nfunction M.str(v)\r\n\tlocal t = type(v)\r\n\tif t == \"string\" then return v end\r\n\tif t == \"nil\" then return \"null\" end\r\n\tif t == \"boolean\" then return v and \"true\" or \"false\" end\r\n\tif t == \"number\" then\r\n\t\tif v == floor(v) and v > -1e15 and v < 1e15 then return format(\"%d\", v) end\r\n\t\treturn tostring(v)\r\n\tend\r\n\tif t == \"table\" then\r\n\t\tlocal meta = getmetatable(v)\r\n\t\tif meta == Dictionary then return Dictionary.toString(v) end\r\n\t\tif meta ~= nil then\r\n\t\t\tlocal f = v.toString\r\n\t\t\tif f ~= nil then return f(v) end\r\n\t\tend\r\n\tend\r\n\treturn tostring(v)\r\nend\r\n\r\n--- `a + b` when the operand types were unknown at compile time.\r\nfunction M.add(a, b)\r\n\tif type(a) == \"string\" or type(b) == \"string\" then return M.str(a) .. M.str(b) end\r\n\treturn a + b\r\nend\r\n\r\n--- Integer division, truncating toward zero.\r\nfunction M.idiv(a, b)\r\n\tlocal q = a / b\r\n\tif q >= 0 then return floor(q) end\r\n\treturn ceil(q)\r\nend\r\n\r\n--- `%` with the sign of the dividend, as in C, Java and C#.\r\nM.mod = fmod\r\n\r\n--- `x.length`\r\nfunction M.len(v)\r\n\tlocal t = type(v)\r\n\tif t == \"string\" then return #v end\r\n\tif t == \"table\" then\r\n\t\tif getmetatable(v) == Dictionary then return Dictionary.count(v) end\r\n\t\treturn v.length\r\n\tend\r\n\terror(\"cannot take the length of \" .. M.str(v), 2)\r\nend\r\n\r\n--- Iterator for `foreach`: yields (position, item). Arrays and strings yield their items,\r\n--- dictionaries and plain tables yield their keys.\r\nfunction M.iter(v)\r\n\tlocal t = type(v)\r\n\tif t == \"table\" then\r\n\t\tlocal meta = getmetatable(v)\r\n\t\tif meta ~= Dictionary and meta ~= nil and v.length ~= nil then\r\n\t\t\tlocal i = -1\r\n\t\t\treturn function()\r\n\t\t\t\ti = i + 1\r\n\t\t\t\tif i < v.length then return i, v[i] end\r\n\t\t\tend\r\n\t\tend\r\n\t\tlocal k = nil\r\n\t\treturn function()\r\n\t\t\tk = next(v, k)\r\n\t\t\treturn k, k\r\n\t\tend\r\n\telseif t == \"string\" then\r\n\t\tlocal i = 0\r\n\t\treturn function()\r\n\t\t\ti = i + 1\r\n\t\t\tif i <= #v then return i, ssub(v, i, i) end\r\n\t\tend\r\n\tend\r\n\terror(\"cannot iterate over \" .. M.str(v), 2)\r\nend\r\n\r\n---------------------------------------------------------------------------- Std / Sys\r\n\r\nfunction M.print(...)\r\n\tlocal n = select(\"#\", ...)\r\n\tlocal parts = { ... }\r\n\tfor i = 1, n do parts[i] = M.str(parts[i]) end\r\n\t_print(concat(parts, \"\\t\", 1, n))\r\nend\r\n\r\nM.String = M.str\r\n\r\n-- Sys.args(): the program's command-line arguments (Lua's global `arg`, from index 1)\r\nfunction M.args()\r\n\tlocal a = rawget(_G, \"arg\")\r\n\tlocal out = {}\r\n\tlocal n = 0\r\n\tif type(a) == \"table\" then\r\n\t\tfor i = 1, #a do out[n] = tostring(a[i]) n = n + 1 end\r\n\tend\r\n\treturn M.array(out, n)\r\nend\r\n\r\nfunction M.Int(v)\r\n\tif type(v) == \"string\" then v = tonumber(v) end\r\n\tif type(v) == \"boolean\" then return v and 1 or 0 end\r\n\tif v == nil then return nil end\r\n\tif v >= 0 then return floor(v) end\r\n\treturn ceil(v)\r\nend\r\n\r\nfunction M.Float(v)\r\n\tif type(v) == \"string\" then return tonumber(v) end\r\n\tif type(v) == \"boolean\" then return v and 1 or 0 end\r\n\treturn v\r\nend\r\n\r\nfunction M.Bool(v)\r\n\tif type(v) == \"string\" then return v == \"true\" end\r\n\tif type(v) == \"number\" then return v ~= 0 end\r\n\treturn v == true\r\nend\r\n\r\nreturn M\r\n";
+  __fizzle_lua_LuaRuntime.SOURCE = "-- fizzle runtime for Lua 5.1.\n-- Code produced by the fizzle Lua transpiler loads it with:\n--   local __fz = require(\"fizzle_runtime\")\n--\n-- Representation of fizzle values in Lua:\n--   String, Int, Float, Bool, null  -> Lua string, number, boolean, nil\n--   Array<T>                         -> table with elements at 0..length-1 and a `length` field\n--   Dictionary<K, V>                 -> plain table of key/value pairs (methods live in __fz.Dictionary\n--                                       so they can never clash with keys)\n--   class instances                  -> tables whose metatable is the class\n--\n-- Note: loading this module adds fizzle string methods (toUpper, indexOf, split, ...) to the\n-- shared string metatable, so `s:toUpper()` works on every Lua string.\n\nlocal M = {}\n\nlocal type, tostring, tonumber, setmetatable, getmetatable, rawget, next, select, error =\n\ttype, tostring, tonumber, setmetatable, getmetatable, rawget, next, select, error\nlocal floor, ceil, fmod = math.floor, math.ceil, math.fmod\nlocal concat = table.concat\nlocal format, sfind, ssub, supper, slower, smatch = string.format, string.find, string.sub, string.upper, string.lower, string.match\nlocal _print = print\n\n---------------------------------------------------------------------------- classes\n\nlocal Object = {}\nObject.__index = Object\nObject.__name = \"Object\"\nObject.__tostring = function(o) return M.str(o) end\nfunction Object.__init(self) end\nfunction Object.toString(self) return getmetatable(self).__name end\nfunction Object.new(...)\n\tlocal o = setmetatable({}, Object)\n\to:__init(...)\n\treturn o\nend\nM.Object = Object\n\n--- Creates a class. Instances look up methods through the class, the class through its superclass.\nfunction M.class(name, super)\n\tsuper = super or Object\n\tlocal cls = setmetatable({}, { __index = super })\n\tcls.__index = cls\n\tcls.__name = name\n\tcls.__super = super\n\tcls.__tostring = Object.__tostring -- metamethods are not inherited through __index\n\tcls.new = function(...)\n\t\tlocal o = setmetatable({}, cls)\n\t\to:__init(...)\n\t\treturn o\n\tend\n\treturn cls\nend\n\n--- The built-in Error class (declared for the type checker in Project.PRELUDE).\n--- toString gives \"Name: message\", or just \"Name\" when the message is empty.\nlocal Error = M.class(\"Error\")\nfunction Error.__init(self, message)\n\tif message == nil then message = \"\" end\n\tself.message = message\nend\nfunction Error.toString(self)\n\tlocal name = getmetatable(self).__name\n\tif self.message == \"\" then return name end\n\treturn name .. \": \" .. M.str(self.message)\nend\nM.Error = Error\n\n--- Lua's own errors (e.g. indexing nil) as seen by fizzle's catch: message is Lua's message,\n--- including the \"file.fz:line:\" it starts with.\nlocal RuntimeError = M.class(\"RuntimeError\", Error)\nM.RuntimeError = RuntimeError\n\n-- The value last raised by `throw`, to tell a thrown string from a Lua error message.\nlocal lastThrown\n\n--- `throw v`\nfunction M.throw(v)\n\tlastThrown = v\n\terror(v, 0)\nend\n\n--- What a catch clause sees for error value `e`: thrown values as they are, Lua errors as\n--- RuntimeError.\nfunction M.caught(e)\n\tif type(e) == \"string\" and e ~= lastThrown then\n\t\treturn RuntimeError.new(e)\n\tend\n\treturn e\nend\n\n--------------------------------------------------------------- classes extending Lua/host classes\n\n-- A fizzle class whose superclass is a Lua value (e.g. `var App := require(\"sunaba.App\");`\n-- then `class Main extends App`) uses prototype-style classes, the layout Haxe's Lua output uses:\n--   cls.prototype        instance methods (instances look them up through it)\n--   cls.super(self, ...) the constructor\n--   cls.new(...)         creates an instance and runs cls.super on it\n-- so such classes can extend classes compiled from Haxe (Sunaba's API) and be used by them.\n\n--- Optional host hook: function(name, base) returning a new prototype-style class. Sunaba sets\n--- it to its `class` function, so the engine sees fizzle classes as its own.\nM.hostclass = nil\n\nlocal function protoOf(c)\n\tif c == nil then return nil end\n\treturn rawget(c, \"prototype\") or c\nend\n\n--- Creates a prototype-style class named `name` extending `base`.\nfunction M.extend(name, base)\n\tif M.hostclass ~= nil then\n\t\treturn M.hostclass(name, base)\n\tend\n\tlocal cls = { __name__ = name, __super__ = base }\n\tlocal proto = { __class__ = cls }\n\tcls.prototype = proto\n\tif base ~= nil then\n\t\tsetmetatable(proto, { __index = protoOf(base) })\n\tend\n\tlocal instanceMeta = { __index = proto, __tostring = function(o) return M.str(o) end }\n\tcls.super = function(self, ...)\n\t\tif base ~= nil then\n\t\t\tlocal init = rawget(base, \"super\") or base.__init\n\t\t\tif init ~= nil then init(self, ...) end\n\t\tend\n\tend\n\tcls.new = function(...)\n\t\tlocal o = setmetatable({}, instanceMeta)\n\t\tcls.super(o, ...)\n\t\treturn o\n\tend\n\treturn cls\nend\n\n--- Table holding the instance methods of a class of either kind.\nM.proto = protoOf\n\nlocal function superOf(c)\n\tlocal s = rawget(c, \"__super__\")\n\tif s == nil then\n\t\tlocal p = rawget(c, \"prototype\")\n\t\tif type(p) == \"table\" then s = rawget(p, \"__super__\") end\n\tend\n\treturn s\nend\n\nlocal function isInt(v) return type(v) == \"number\" and v == floor(v) and v - v == 0 end\nlocal function isNumber(v) return type(v) == \"number\" end\n\nlocal primitiveChecks = {\n\tString = function(v) return type(v) == \"string\" end,\n\tInt = isInt, Long = isInt,\n\tFloat = isNumber, Double = isNumber, Number = isNumber,\n\tBool = function(v) return type(v) == \"boolean\" end,\n\tAny = function(v) return v ~= nil end,\n}\n\n--- `v is T`. T is a class table, or the name of a primitive type.\nfunction M.is(v, t)\n\tif type(t) == \"string\" then\n\t\tlocal check = primitiveChecks[t]\n\t\treturn check ~= nil and check(v)\n\tend\n\tif type(v) ~= \"table\" or type(t) ~= \"table\" then return false end\n\tif rawget(t, \"prototype\") ~= nil then\n\t\t-- prototype-style class (Haxe's, or a fizzle class extending one)\n\t\tlocal c = v.__class__\n\t\tlocal guard = 0\n\t\twhile c ~= nil and guard < 100 do\n\t\t\tif c == t then return true end\n\t\t\tc = superOf(c)\n\t\t\tguard = guard + 1\n\t\tend\n\t\treturn false\n\tend\n\tlocal c = getmetatable(v)\n\twhile c ~= nil do\n\t\tif c == t then return true end\n\t\tc = rawget(c, \"__super\")\n\tend\n\treturn false\nend\n\n---------------------------------------------------------------------------- Array\n\nlocal Array = M.class(\"Array\")\nM.Array = Array\n\nfunction Array.__init(self) self.length = 0 end\n\n--- Wraps a table holding elements at 0..n-1 (as generated for `[a, b, c]`).\nfunction M.array(t, n)\n\tt.length = n\n\treturn setmetatable(t, Array)\nend\n\nfunction Array.append(self, v)\n\tlocal n = self.length\n\tself[n] = v\n\tself.length = n + 1\nend\nArray.push = Array.append\n\nfunction Array.pop(self)\n\tlocal n = self.length\n\tif n == 0 then return nil end\n\tn = n - 1\n\tlocal v = self[n]\n\tself[n] = nil\n\tself.length = n\n\treturn v\nend\n\nfunction Array.insert(self, i, v)\n\tfor j = self.length - 1, i, -1 do self[j + 1] = self[j] end\n\tself[i] = v\n\tself.length = self.length + 1\nend\n\nfunction Array.removeAt(self, i)\n\tlocal n = self.length\n\tif i < 0 or i >= n then return nil end\n\tlocal v = self[i]\n\tfor j = i, n - 2 do self[j] = self[j + 1] end\n\tself[n - 1] = nil\n\tself.length = n - 1\n\treturn v\nend\n\nfunction Array.indexOf(self, v)\n\tfor i = 0, self.length - 1 do\n\t\tif self[i] == v then return i end\n\tend\n\treturn -1\nend\n\nfunction Array.contains(self, v) return Array.indexOf(self, v) >= 0 end\n\nfunction Array.clear(self)\n\tfor i = 0, self.length - 1 do self[i] = nil end\n\tself.length = 0\nend\n\nfunction Array.join(self, sep)\n\tlocal parts = {}\n\tfor i = 0, self.length - 1 do parts[i + 1] = M.str(self[i]) end\n\treturn concat(parts, sep or \", \")\nend\n\nfunction Array.toString(self) return \"[\" .. Array.join(self, \", \") .. \"]\" end\n\n---------------------------------------------------------------------------- Dictionary\n\n-- Not a class: dictionaries have no __index, so `d[k]` and `d.k` only ever see stored entries.\n-- Methods are called as __fz.Dictionary.<name>(d, ...).\nlocal Dictionary = { __name = \"Dictionary\", __super = Object }\nDictionary.__tostring = Object.__tostring\nM.Dictionary = Dictionary\n\nfunction M.dict(t) return setmetatable(t, Dictionary) end\nfunction Dictionary.new() return setmetatable({}, Dictionary) end\n\nfunction Dictionary.keys(d)\n\tlocal a = M.array({}, 0)\n\tfor k in next, d do Array.append(a, k) end\n\treturn a\nend\n\nfunction Dictionary.values(d)\n\tlocal a = M.array({}, 0)\n\tfor _, v in next, d do Array.append(a, v) end\n\treturn a\nend\n\nfunction Dictionary.count(d)\n\tlocal n = 0\n\tfor _ in next, d do n = n + 1 end\n\treturn n\nend\n\nfunction Dictionary.containsKey(d, k) return rawget(d, k) ~= nil end\n\nfunction Dictionary.remove(d, k)\n\tlocal had = rawget(d, k) ~= nil\n\td[k] = nil\n\treturn had\nend\n\nfunction Dictionary.clear(d)\n\tfor k in next, d do d[k] = nil end\nend\n\nfunction Dictionary.toString(d)\n\tlocal parts = {}\n\tfor k, v in next, d do parts[#parts + 1] = M.str(k) .. \": \" .. M.str(v) end\n\treturn \"{\" .. concat(parts, \", \") .. \"}\"\nend\n\n--- Method call on a receiver whose type was unknown at compile time.\n--- `o.name(...)` when the type of `o` was unknown at compile time.\nfunction M.invoke(o, name, ...)\n\tif getmetatable(o) == Dictionary then return Dictionary[name](o, ...) end\n\tlocal f = o[name]\n\tif f == nil then error(\"no method '\" .. name .. \"' on \" .. M.str(o), 2) end\n\t-- a function stored on a class itself (as Haxe compiles statics) takes no `self`\n\tif type(o) == \"table\" and rawget(o, \"prototype\") ~= nil and rawget(o, name) ~= nil then\n\t\treturn f(...)\n\tend\n\treturn f(o, ...)\nend\n\n---------------------------------------------------------------------------- strings\n\n-- Chains to whatever indexed strings before (normally the `string` table), so a host that\n-- already added string methods keeps them.\nlocal stringMeta = getmetatable(\"\")\nlocal oldStringIndex = stringMeta.__index or string\nlocal StringMethods = {}\nif type(oldStringIndex) == \"function\" then\n\tstringMeta.__index = function(str, k)\n\t\tlocal m = StringMethods[k]\n\t\tif m ~= nil then return m end\n\t\treturn oldStringIndex(str, k)\n\tend\nelse\n\tsetmetatable(StringMethods, { __index = oldStringIndex })\n\tstringMeta.__index = StringMethods\nend\n\nfunction StringMethods.toUpper(s) return supper(s) end\nfunction StringMethods.toLower(s) return slower(s) end\nfunction StringMethods.trim(s) return smatch(s, \"^%s*(.-)%s*$\") end\nfunction StringMethods.toString(s) return s end\nfunction StringMethods.charAt(s, i) return ssub(s, i + 1, i + 1) end\nfunction StringMethods.contains(s, sub) return sfind(s, sub, 1, true) ~= nil end\nfunction StringMethods.startsWith(s, prefix) return ssub(s, 1, #prefix) == prefix end\nfunction StringMethods.endsWith(s, suffix) return suffix == \"\" or ssub(s, -#suffix) == suffix end\n\n--- 0-based index of `sub`, or -1.\nfunction StringMethods.indexOf(s, sub, from)\n\tlocal i = sfind(s, sub, (from or 0) + 1, true)\n\treturn i and i - 1 or -1\nend\n\n--- Characters from `first` up to (not including) `last`, 0-based.\nfunction StringMethods.substring(s, first, last)\n\treturn ssub(s, first + 1, last)\nend\n\nfunction StringMethods.split(s, sep)\n\tlocal out = M.array({}, 0)\n\tif sep == \"\" then\n\t\tfor i = 1, #s do Array.append(out, ssub(s, i, i)) end\n\t\treturn out\n\tend\n\tlocal pos = 1\n\twhile true do\n\t\tlocal a, b = sfind(s, sep, pos, true)\n\t\tif a == nil then break end\n\t\tArray.append(out, ssub(s, pos, a - 1))\n\t\tpos = b + 1\n\tend\n\tArray.append(out, ssub(s, pos))\n\treturn out\nend\n\nfunction StringMethods.replace(s, from, to)\n\tif from == \"\" then return s end\n\tlocal parts, pos = {}, 1\n\twhile true do\n\t\tlocal a, b = sfind(s, from, pos, true)\n\t\tif a == nil then break end\n\t\tparts[#parts + 1] = ssub(s, pos, a - 1)\n\t\tparts[#parts + 1] = to\n\t\tpos = b + 1\n\tend\n\tparts[#parts + 1] = ssub(s, pos)\n\treturn concat(parts)\nend\n\nfunction M.charAt(s, i) return ssub(s, i + 1, i + 1) end\n\n---------------------------------------------------------------------------- operators\n\n--- Converts any value to its fizzle string form.\n-- A method used as a value (`obj.method`, not called): calls it on obj.\nfunction M.bind(o, name)\n\tif o == nil then error(\"cannot take method '\" .. name .. \"' of null\", 2) end\n\treturn function(...) return o[name](o, ...) end\nend\n\n-- `o.name` where o is not known to be a fizzle object (a Lua or Haxe object, or a value of\n-- unknown type). Haxe compiles a property with a getter to a get_name method, and its field is\n-- nil, so the getter is called when there is one. A class table (with a `prototype`) has static\n-- getters, called without `self`.\nfunction M.get(o, name, getter)\n\tif type(o) == \"table\" then\n\t\tlocal f = o[getter]\n\t\tif type(f) == \"function\" then\n\t\t\tif rawget(o, \"prototype\") ~= nil and rawget(o, getter) ~= nil then return f() end\n\t\t\treturn f(o)\n\t\tend\n\telseif o == nil then\n\t\terror(\"attempt to index a nil value (reading '\" .. name .. \"')\", 2)\n\tend\n\treturn o[name]\nend\n\n-- `o.name = value`, the same way: through a set_name method when there is one.\nfunction M.set(o, name, setter, value)\n\tif type(o) == \"table\" then\n\t\tlocal f = o[setter]\n\t\tif type(f) == \"function\" then\n\t\t\tif rawget(o, \"prototype\") ~= nil and rawget(o, setter) ~= nil then f(value) else f(o, value) end\n\t\t\treturn\n\t\tend\n\telseif o == nil then\n\t\terror(\"attempt to index a nil value (setting '\" .. name .. \"')\", 2)\n\tend\n\to[name] = value\nend\n\nfunction M.str(v)\n\tlocal t = type(v)\n\tif t == \"string\" then return v end\n\tif t == \"nil\" then return \"null\" end\n\tif t == \"boolean\" then return v and \"true\" or \"false\" end\n\tif t == \"number\" then\n\t\tif v == floor(v) and v > -1e15 and v < 1e15 then return format(\"%d\", v) end\n\t\treturn tostring(v)\n\tend\n\tif t == \"table\" then\n\t\tlocal meta = getmetatable(v)\n\t\tif meta == Dictionary then return Dictionary.toString(v) end\n\t\tif meta ~= nil then\n\t\t\tlocal f = v.toString\n\t\t\tif f ~= nil then return f(v) end\n\t\tend\n\tend\n\treturn tostring(v)\nend\n\n--- `a + b` when the operand types were unknown at compile time.\nfunction M.add(a, b)\n\tif type(a) == \"string\" or type(b) == \"string\" then return M.str(a) .. M.str(b) end\n\treturn a + b\nend\n\n--- Integer division, truncating toward zero.\nfunction M.idiv(a, b)\n\tlocal q = a / b\n\tif q >= 0 then return floor(q) end\n\treturn ceil(q)\nend\n\n--- `%` with the sign of the dividend, as in C, Java and C#.\nM.mod = fmod\n\n--- `x.length`\nfunction M.len(v)\n\tlocal t = type(v)\n\tif t == \"string\" then return #v end\n\tif t == \"table\" then\n\t\tif getmetatable(v) == Dictionary then return Dictionary.count(v) end\n\t\treturn v.length\n\tend\n\terror(\"cannot take the length of \" .. M.str(v), 2)\nend\n\n--- Iterator for `foreach`: yields (position, item). Arrays and strings yield their items,\n--- dictionaries and plain tables yield their keys.\nfunction M.iter(v)\n\tlocal t = type(v)\n\tif t == \"table\" then\n\t\tlocal meta = getmetatable(v)\n\t\tif meta ~= Dictionary and meta ~= nil and v.length ~= nil then\n\t\t\tlocal i = -1\n\t\t\treturn function()\n\t\t\t\ti = i + 1\n\t\t\t\tif i < v.length then return i, v[i] end\n\t\t\tend\n\t\tend\n\t\tlocal k = nil\n\t\treturn function()\n\t\t\tk = next(v, k)\n\t\t\treturn k, k\n\t\tend\n\telseif t == \"string\" then\n\t\tlocal i = 0\n\t\treturn function()\n\t\t\ti = i + 1\n\t\t\tif i <= #v then return i, ssub(v, i, i) end\n\t\tend\n\tend\n\terror(\"cannot iterate over \" .. M.str(v), 2)\nend\n\n---------------------------------------------------------------------------- Std / Sys\n\nfunction M.print(...)\n\tlocal n = select(\"#\", ...)\n\tlocal parts = { ... }\n\tfor i = 1, n do parts[i] = M.str(parts[i]) end\n\t_print(concat(parts, \"\\t\", 1, n))\nend\n\nM.String = M.str\n\n-- Sys.args(): the program's command-line arguments (Lua's global `arg`, from index 1)\nfunction M.args()\n\tlocal a = rawget(_G, \"arg\")\n\tlocal out = {}\n\tlocal n = 0\n\tif type(a) == \"table\" then\n\t\tfor i = 1, #a do out[n] = tostring(a[i]) n = n + 1 end\n\tend\n\treturn M.array(out, n)\nend\n\nfunction M.Int(v)\n\tif type(v) == \"string\" then v = tonumber(v) end\n\tif type(v) == \"boolean\" then return v and 1 or 0 end\n\tif v == nil then return nil end\n\tif v >= 0 then return floor(v) end\n\treturn ceil(v)\nend\n\nfunction M.Float(v)\n\tif type(v) == \"string\" then return tonumber(v) end\n\tif type(v) == \"boolean\" then return v and 1 or 0 end\n\treturn v\nend\n\nfunction M.Bool(v)\n\tif type(v) == \"string\" then return v == \"true\" end\n\tif type(v) == \"number\" then return v ~= 0 end\n\treturn v == true\nend\n\nreturn M\n";
   
   __fizzle_sema_Completion.MARKER = "__fz_complete__";
   
@@ -13113,7 +13620,7 @@ local _hx_static_init = function()
   
   __fizzle_sema_Project.KNOWN_DIRECTIVES = _hx_tab_array({[0]="import"}, 1);
   
-  __fizzle_sema_Project.PRELUDE = "class Error {\r\n\tpublic var message : String;\r\n\tconstructor(message : String = \"\") {\r\n\t\tthis.message = message;\r\n\t}\r\n\tfunc toString() : String { // runtime: \"Name: message\", or \"Name\" if message is empty\r\n\t\treturn message;\r\n\t}\r\n}\r\nclass RuntimeError extends Error {\r\n}\r\n";
+  __fizzle_sema_Project.PRELUDE = "class Error {\n\tpublic var message : String;\n\tconstructor(message : String = \"\") {\n\t\tthis.message = message;\n\t}\n\tfunc toString() : String { // runtime: \"Name: message\", or \"Name\" if message is empty\n\t\treturn message;\n\t}\n}\nclass RuntimeError extends Error {\n}\n";
   
   __fizzle_sema_TypeChecker.ARRAY_MEMBERS = _hx_tab_array({[0]="length", "append", "push", "pop", "insert", "removeAt", "indexOf", "contains", "clear", "join", "toString"}, 11);
   

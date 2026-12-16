@@ -233,6 +233,12 @@ class Parser {
 				pos++;
 				return mk(SClass(parseClass([], start.pos, true)));
 
+			case TKeyword(KFunc) if (checkOp("(", 1)):
+				// an anonymous function used as a statement, as in `func() { ... }();`
+				final e = parseExpr();
+				expectOp(";", "after expression");
+				return mk(SExpr(e));
+
 			case TKeyword(KPublic | KPrivate | KProtected | KStatic | KVar | KFunc | KClass):
 				final mods = parseModifiers();
 				if (acceptForeign())
@@ -542,8 +548,27 @@ class Parser {
 
 	// ---------------------------------------------------------------- types
 
-	/** `A.B<T, U>[]` */
+	/** `A.B<T, U>[]`, or a function type: `(A, B) -> R`, `A -> R` (right-associative). */
 	function parseType():TypeHint {
+		if (checkOp("(")) {
+			pos++;
+			final args:Array<TypeHint> = [];
+			if (!checkOp(")")) {
+				do
+					args.push(parseType())
+				while (acceptOp(","));
+			}
+			expectOp(")", "to close function type parameters");
+			expectOp("->", "in function type");
+			return TFunc(args, parseType());
+		}
+		final t = parseSimpleType();
+		if (acceptOp("->"))
+			return TFunc(t.match(TPath(["Void"], [])) ? [] : [t], parseType());
+		return t;
+	}
+
+	function parseSimpleType():TypeHint {
 		final path = parseDottedPath(false);
 		final params:Array<TypeHint> = [];
 		if (acceptOp("<")) {
@@ -681,6 +706,37 @@ class Parser {
 		return args;
 	}
 
+	/** Is the `(` here the start of `(params) => ...`? */
+	function isArrowLambda():Bool {
+		var depth = 0;
+		var i = 0;
+		while (true) {
+			switch peek(i).def {
+				case TOp("(" | "[" | "{"):
+					depth++;
+				case TOp(")" | "]" | "}"):
+					depth--;
+					if (depth == 0)
+						return checkOp("=>", i + 1);
+				case TEof:
+					return false;
+				case _:
+			}
+			i++;
+		}
+	}
+
+	/** The body after `=>`: a block, or an expression that is returned. */
+	function lambda(params:Array<Param>, ret:Null<TypeHint>, arrow:Bool, start:Position):Expr {
+		if (checkOp("{")) {
+			final body = parseBlock();
+			return {expr: ELambda({params: params, ret: ret, body: body, exprBody: false, arrow: arrow}), pos: span(start)};
+		}
+		final e = parseExpr();
+		final body:Array<Stmt> = [{stmt: SReturn(e), pos: e.pos}];
+		return {expr: ELambda({params: params, ret: ret, body: body, exprBody: true, arrow: arrow}), pos: span(start)};
+	}
+
 	function parsePrimary():Expr {
 		final t = peek();
 		inline function mk(e:ExprDef):Expr
@@ -711,9 +767,26 @@ class Parser {
 			case TKeyword(KSuper):
 				pos++;
 				return mk(ESuper);
+			case TIdent(name) if (checkOp("=>", 1)):
+				// `x => body`
+				pos += 2;
+				final prm:Param = {name: name, type: null, defaultValue: null, pos: t.pos};
+				return lambda([prm], null, true, t.pos);
 			case TIdent(name):
 				pos++;
 				return mk(EIdent(name));
+			case TKeyword(KFunc) if (checkOp("(", 1)):
+				// `func(params) : T { body }`
+				pos++;
+				final params = parseParams();
+				final ret = acceptOp(":") ? parseType() : null;
+				final body = parseBlock();
+				return mk(ELambda({params: params, ret: ret, body: body, exprBody: false, arrow: false}));
+			case TOp("(") if (isArrowLambda()):
+				// `(params) => body`
+				final params = parseParams();
+				expectOp("=>");
+				return lambda(params, null, true, t.pos);
 			case TKeyword(KNew):
 				pos++;
 				final type = parseType();

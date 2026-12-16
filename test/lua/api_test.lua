@@ -117,6 +117,10 @@ local line_cases = {
 	{ "hoisted function", 4, "boom();\nfunc boom() {\n\tvar x : Any = null;\n\tx.go();\n}" },
 	{ "class method", 4, "class A {\n\tvar v : Int = 1;\n\tfunc f(o : Any) : Any {\n\t\treturn o.missing.deeper;\n\t}\n}\nnew A().f(null);" },
 	{ "field initializer", 2, "class B {\n\tvar bad : Any = 5.oops;\n}\nvar b := new B();" },
+	{ "multi-line lambda", 3, "var f := () => {\n\tvar t : Any = null;\n\tprint(t.y);\n};\nf();" },
+	{ "lambda starting on a later line", 5, "func run(f : () -> Void) { f(); }\nrun(\n\t() => {\n\t\tvar t : Any = null;\n\t\tprint(t.y);\n\t});" },
+	{ "second lambda in a statement", 7, "func run(f : () -> Void, g : () -> Void) { g(); }\nrun(() => {\n\tprint(1);\n}, () => {\n\tprint(2);\n\tvar t : Any = null;\n\tprint(t.y);\n});" },
+	{ "statement after a lambda", 5, "var f := () => {\n\tprint(1);\n};\nvar t : Any = null;\nprint(t.y);" },
 	{ "loop with continue", 4, "var xs : Array<Any> = [1, null];\nforeach (var x in xs) {\n\tif (x == 1) continue;\n\tprint(x.y);\n}" },
 }
 for _, case in ipairs(line_cases) do

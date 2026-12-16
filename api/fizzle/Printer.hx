@@ -199,7 +199,8 @@ class Printer {
 	public static function type(t:TypeHint):String {
 		return switch t {
 			case TPath(path, ps): path.join(".") + (ps.length > 0 ? "<" + ps.map(type).join(", ") + ">" : "");
-			case TArray(of): type(of) + "[]";
+			case TArray(of): (of.match(TFunc(_, _)) ? '(${type(of)})' : type(of)) + "[]";
+			case TFunc(args, ret): "(" + args.map(type).join(", ") + ") -> " + type(ret);
 		}
 	}
 
@@ -223,6 +224,26 @@ class Printer {
 
 	// Precedence levels: 0 assignment, 1 ternary, 2-7 binary (see Parser.binaryPrecedence + 1),
 	// 8 prefix unary, 9 postfix/call/field, 10 primary.
+
+	/** The expression a lambda's `=>` body returns. */
+	function lambdaExpr(f:LambdaDecl):String {
+		return switch f.body[0].stmt {
+			case SReturn(e) if (e != null):
+				final s = expr(e, 0);
+				s.charAt(0) == "{" ? '($s)' : s;
+			case _: "null";
+		}
+	}
+
+	/** A block inside an expression: its lines are indented one level more than the current line. */
+	function block(body:Array<Stmt>):String {
+		final pr = new Printer();
+		pr.indent = indent + 1;
+		for (s in body)
+			pr.stmt(s);
+		final tabs = [for (_ in 0...indent) "\t"].join("");
+		return "{\n" + pr.buf.toString() + tabs + "}";
+	}
 
 	function expr(e:Expr, minPrec:Int):String {
 		var prec = 10;
@@ -272,6 +293,13 @@ class Printer {
 				"[" + values.map(v -> expr(v, 0)).join(", ") + "]";
 			case EDictLit(entries):
 				entries.length == 0 ? "{}" : "{ " + entries.map(en -> expr(en.key, 0) + " : " + expr(en.value, 0)).join(", ") + " }";
+			case ELambda(f):
+				prec = 0;
+				final body = f.exprBody ? lambdaExpr(f) : block(f.body);
+				if (f.arrow)
+					"(" + params(f.params) + ") => " + body;
+				else
+					"func(" + params(f.params) + ")" + (f.ret != null ? ' : ${type(f.ret)}' : "") + " " + body;
 		}
 		return prec < minPrec ? '($s)' : s;
 	}

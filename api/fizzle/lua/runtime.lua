@@ -384,6 +384,12 @@ function M.charAt(s, i) return ssub(s, i + 1, i + 1) end
 ---------------------------------------------------------------------------- operators
 
 --- Converts any value to its fizzle string form.
+-- A method used as a value (`obj.method`, not called): calls it on obj.
+function M.bind(o, name)
+	if o == nil then error("cannot take method '" .. name .. "' of null", 2) end
+	return function(...) return o[name](o, ...) end
+end
+
 -- `o.name` where o is not known to be a fizzle object (a Lua or Haxe object, or a value of
 -- unknown type). Haxe compiles a property with a getter to a get_name method, and its field is
 -- nil, so the getter is called when there is one. A class table (with a `prototype`) has static

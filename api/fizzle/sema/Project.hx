@@ -378,6 +378,8 @@ class RuntimeError extends Error {
 				}
 			case TArray(_):
 				report.error('Class ${c.name} cannot extend an array type', c.decl.pos);
+			case TFunc(_, _):
+				report.error('Class ${c.name} cannot extend a function type', c.decl.pos);
 		}
 	}
 
@@ -465,6 +467,12 @@ class RuntimeError extends Error {
 		switch t {
 			case TArray(of):
 				return TyArray(resolveType(of, ctx, reportPos, asError));
+			case TFunc(args, ret):
+				// Any (null) becomes TyAny here: a function type is checker-only, and keeps its parts.
+				inline function any(t:Null<Ty>):Ty
+					return t == null ? TyAny : t;
+				return TyFun([for (a in args) any(resolveType(a, ctx, reportPos, asError))], args.length,
+					any(resolveType(ret, ctx, reportPos, asError)), false);
 			case TPath(path, params):
 				final p = [for (x in params) resolveType(x, ctx, reportPos, asError)];
 				var builtinName:Null<String> = null;
@@ -504,6 +512,7 @@ class RuntimeError extends Error {
 	public function isKnownType(t:TypeHint, ctx:Ctx):Bool {
 		return switch t {
 			case TArray(of): isKnownType(of, ctx);
+			case TFunc(args, ret): args.foreach(x -> isKnownType(x, ctx)) && isKnownType(ret, ctx);
 			case TPath(path, params):
 				if (!params.foreach(x -> isKnownType(x, ctx)))
 					false;

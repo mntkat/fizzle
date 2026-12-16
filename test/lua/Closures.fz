@@ -1,0 +1,133 @@
+// Anonymous functions, closures, function types and bound methods.
+
+// counter: each call to makeCounter gets its own count
+func makeCounter() : () -> Int {
+	var count := 0;
+	return () => {
+		count += 1;
+		return count;
+	};
+}
+var a := makeCounter();
+var b := makeCounter();
+a();
+a();
+print(a(), b());
+
+// the three forms
+var twice : (Int) -> Int = x => x * 2;
+var add := (x : Int, y : Int) => x + y;
+var greet := func(name : String) : String {
+	return "hi " + name;
+};
+print(twice(21), add(2, 3), greet("ann"));
+
+// parameter types come from the expected function type
+func apply(values : Array<Int>, f : (Int) -> Int) : Array<Int> {
+	var out : Array<Int> = [];
+	foreach (var v in values) out.append(f(v));
+	return out;
+}
+var offset := 100;
+print(apply([1, 2, 3], v => v + offset).join(","));
+offset = 1000;
+print(apply([1, 2, 3], v => v + offset).join(","));
+
+// a Void callback with an expression body
+func each(values : Array<String>, f : (String) -> Void) {
+	foreach (var v in values) f(v);
+}
+var seen := "";
+each(["x", "y"], s => seen += s);
+each(["p", "q"], func(s : String) {
+	print("item " + s);
+});
+print(seen);
+
+// closures made in a loop capture that iteration's variable
+var fns : Array<() -> String> = [];
+foreach (var name in ["one", "two", "three"]) {
+	fns.append(() => name);
+}
+var names : Array<String> = [];
+foreach (var f in fns) names.append(f());
+print(names.join(" "));
+
+// a function returning a function
+func adder(n : Int) : (Int) -> Int {
+	return x => x + n;
+}
+var add10 := adder(10);
+print(add10(5), adder(1)(1));
+
+// Int -> Int and () -> Void function types; a function stored in a field
+class Button {
+	public var label : String;
+	public var onClick : () -> Void;
+	constructor(l : String) {
+		label = l;
+		onClick = () => print("nothing for " + label);
+	}
+	func click() {
+		onClick();
+	}
+}
+var ok := new Button("ok");
+ok.click();
+var clicks := 0;
+ok.onClick = () => {
+	clicks++;
+	print("clicked " + ok.label + " " + clicks);
+};
+ok.click();
+ok.click();
+
+// `this` inside a lambda is the enclosing object; methods as values are bound to their object
+class Counter {
+	var total : Int = 0;
+	func addAll(values : Array<Int>) {
+		foreach (var v in values) {
+			var step : Int -> Void = x => this.total += x;
+			step(v);
+		}
+	}
+	func bump() {
+		total += 1;
+	}
+	func bumper() : () -> Void {
+		return bump;
+	}
+	get value() : Int {
+		return total;
+	}
+}
+var c := new Counter();
+c.addAll([1, 2, 3]);
+var bump := c.bump;
+bump();
+c.bumper()();
+print(c.value);
+
+// recursion through a local, immediately-invoked functions, nested closures
+var fib : (Int) -> Int = null;
+fib = n => n < 2 ? n : fib(n - 1) + fib(n - 2);
+print(fib(10));
+print(func(x : Int) : Int { return x * x; }(7));
+var outer := (x : Int) => (y : Int) => (z : Int) => x + y + z;
+print(outer(1)(2)(3));
+
+// sort with a comparison callback
+func sortBy(values : Array<Int>, less : (Int, Int) -> Bool) : Array<Int> {
+	for (var i := 0; i < values.length; i++) {
+		for (var j := i + 1; j < values.length; j++) {
+			if (less(values[j], values[i])) {
+				var tmp := values[i];
+				values[i] = values[j];
+				values[j] = tmp;
+			}
+		}
+	}
+	return values;
+}
+print(sortBy([3, 1, 2], (p, q) => p > q).join(","));
+

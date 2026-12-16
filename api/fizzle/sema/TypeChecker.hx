@@ -45,6 +45,11 @@ class TypeChecker {
 	/** Declared return type of the function being checked; null at the top level of a file. */
 	var retTy:Null<Ty> = null;
 	var funcLabel = "";
+	/**
+	 * Set while checking an anonymous function without a return type: the types its `return`
+	 * statements give (TyVoid for a bare `return;`), from which its return type is inferred.
+	 */
+	var inferRet:Null<Array<Ty>> = null;
 
 	/**
 	 * Used by `Completion`: called when checking reaches the identifier `Completion.MARKER`,
@@ -271,17 +276,25 @@ class TypeChecker {
 		staticCtx = prevStatic;
 	}
 
-	function checkFunction(params:Array<Param>, body:Array<Stmt>, ret:Ty, label:String, isCtor:Bool, pos:Position) {
-		final saved = {scopes: scopes, loopDepth: loopDepth, retTy: retTy, funcLabel: funcLabel, inCtor: inCtor};
+	/**
+	 * `paramTys`, when given, are the parameter types (an anonymous function's untyped parameters
+	 * take them from the function type expected there). `infer` collects the `return` types into
+	 * `inferRet` instead of checking them against `ret`.
+	 */
+	function checkFunction(params:Array<Param>, body:Array<Stmt>, ret:Ty, label:String, isCtor:Bool, pos:Position, ?paramTys:Array<Ty>,
+			infer = false) {
+		final saved = {scopes: scopes, loopDepth: loopDepth, retTy: retTy, funcLabel: funcLabel, inCtor: inCtor, inferRet: inferRet};
 		scopes = scopes.copy();
 		scopes.push(new Map());
 		loopDepth = 0;
 		retTy = ret;
 		funcLabel = label;
 		inCtor = isCtor;
+		inferRet = infer ? [] : null;
 		var sawDefault = false, sawOptional = false;
-		for (prm in params) {
-			final pty = annotation(prm.type, prm.pos);
+		for (i in 0...params.length) {
+			final prm = params[i];
+			final pty = paramTys != null ? paramTys[i] : annotation(prm.type, prm.pos);
 			if (prm.defaultValue != null) {
 				sawDefault = true;
 				expect(prm.defaultValue, pty, 'default value of \'${prm.name}\'');
@@ -300,14 +313,54 @@ class TypeChecker {
 			}
 		}
 		checkBlock(body);
-		if (ret != TyVoid && ret != TyAny && !returns(body))
+		if (!infer && ret != TyVoid && ret != TyAny && !returns(body))
 			report.error('$label must return a value of type ${typeName(ret)} on every path', pos);
+		final collected = inferRet;
 		scopes = saved.scopes;
 		loopDepth = saved.loopDepth;
 		retTy = saved.retTy;
 		funcLabel = saved.funcLabel;
 		inCtor = saved.inCtor;
+		inferRet = saved.inferRet;
+		return collected;
 	}
+
+	/**
+	 * An anonymous function. Untyped parameters, and a missing return type, come from the function
+	 * type expected where it is used (`expected`), as in `list.sort((a, b) => a - b)`; otherwise
+	 * parameters are Any and the return type is inferred from the `return` statements.
+	 */
+	function lambdaType(f:LambdaDecl, expected:Null<Ty>, pos:Position):Ty {
+		var expParams:Array<Ty> = [], expRet:Null<Ty> = null;
+		switch expected {
+			case TyFun(ps, _, r, _):
+				expParams = ps;
+				expRet = r;
+			case _:
+		}
+		final ptys = [
+			for (i in 0...f.params.length)
+				f.params[i].type != null ? annotation(f.params[i].type, f.params[i].pos) : (i < expParams.length ? expParams[i] : TyAny)
+		];
+		final label = "Anonymous function";
+		var ret:Null<Ty> = f.ret != null ? annotation(f.ret, pos) : (expRet != null && expRet != TyAny ? expRet : null);
+		var body = f.body;
+		if (f.exprBody && ret == TyVoid) {
+			// `x => print(x)` where nothing is returned: the expression is just run
+			switch body[0].stmt {
+				case SReturn(x) if (x != null): body = [{stmt: SExpr(x), pos: body[0].pos}];
+				case _:
+			}
+		}
+		if (ret != null) {
+			checkFunction(f.params, body, ret, label, false, pos, ptys);
+		} else {
+			final returned = checkFunction(f.params, body, TyAny, label, false, pos, ptys, true);
+			ret = if (returned.length == 0 || returned.foreach(t -> t == TyVoid)) TyVoid; else if (returned.exists(t -> t == TyVoid)) TyAny; else unifyAll(returned);
+		}
+		return TyFun(ptys, minArgs(f.params), ret, false);
+	}
+
 
 	// ================================================================== statements
 
@@ -424,7 +477,9 @@ class TypeChecker {
 				scopes.pop();
 
 			case SReturn(e):
-				if (retTy == null) {
+				if (inferRet != null) {
+					inferRet.push(e == null ? TyVoid : typeOf(e));
+				} else if (retTy == null) {
 					if (e != null)
 						typeOf(e);
 				} else if (retTy == TyVoid) {
@@ -664,6 +719,9 @@ class TypeChecker {
 					case _:
 				}
 				return TyArray(unifyAll(values.map(v -> value(typeOf(v), v.pos))));
+
+			case ELambda(f):
+				return lambdaType(f, expected, e.pos);
 
 			case EDictLit(entries):
 				switch expected {
@@ -1311,6 +1369,12 @@ class TypeChecker {
 			case [TyClass(a), TyClass(b)]: a.isSubclassOf(b);
 			case [TyArray(a), TyArray(b)]: sameOrAny(fix(a), fix(b));
 			case [TyDict(k1, v1), TyDict(k2, v2)]: sameOrAny(fix(k1), fix(k2)) && sameOrAny(fix(v1), fix(v2));
+			case [TyFun(p1, m1, r1, _), TyFun(p2, m2, r2, _)]:
+				// A function fits where it can be called the way the expected type is: it needs no
+				// more arguments than callers must pass, takes what they pass (it may ignore some),
+				// and returns what they expect (anything, when they expect Void).
+				m1 <= m2 && [for (i in 0...Std.int(Math.min(p1.length, p2.length))) assignable(p2[i], p1[i])].foreach(x -> x)
+					&& (r2 == TyVoid || (r1 != TyVoid && assignable(r1, r2)));
 			case _: same(from, to);
 		}
 	}

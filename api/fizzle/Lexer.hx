@@ -18,7 +18,7 @@ class Lexer {
 		"try" => KTry, "catch" => KCatch, "finally" => KFinally, "throw" => KThrow,
 	];
 
-	static final OPS2 = [":=", "==", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%="];
+	static final OPS2 = [":=", "==", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%=", "=>", "->"];
 	static final OPS1 = "+-*/%=<>!(){}[];,.:?@";
 
 	final src:String;
