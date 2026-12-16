@@ -68,12 +68,17 @@ class Completion {
 	/** Stands for the word at the caret. Not a name anyone would write. */
 	public static inline final MARKER = "__fz_complete__";
 
-	/** Type checks `source` as the contents of `path`. */
+	/**
+	 * Type checks `source` as the contents of `path`. Only that file's code is checked: the
+	 * files it imports give their declarations, and only their syntax errors are reported.
+	 */
 	public static function check(source:String, path:String, ?rootDir:String, ?read:String->Null<String>):Report {
 		final project = withSource(source, path, read, () -> {
 			final p = new Project(rootDir != null ? rootDir : Paths.directory(path));
-			p.addFile(path);
-			new TypeChecker(p).check();
+			final file = p.addFile(path);
+			final checker = new TypeChecker(p);
+			checker.checkOnly = file;
+			checker.check();
 			return p;
 		});
 		return project.report;
@@ -114,8 +119,9 @@ class Completion {
 			var found:Null<Array<CompletionItem>> = null;
 			withSource(text, path, read, () -> {
 				final p = new Project(rootDir != null ? rootDir : Paths.directory(path));
-				p.addFile(path);
+				final file = p.addFile(path);
 				final checker = new TypeChecker(p);
+				checker.checkOnly = file;
 				checker.onCompletion = items -> if (found == null) found = items;
 				checker.foreignMembers = foreignMembers;
 				checker.check();

@@ -72,10 +72,19 @@ class TypeChecker {
 		report = project.report;
 	}
 
+	/**
+	 * If set, only this file's code is checked; the files it imports are used for their
+	 * declarations, but their own code is not checked and their errors other than syntax
+	 * errors are not reported. Editors set it to check the file being edited quickly when it
+	 * imports large files.
+	 */
+	public var checkOnly:Null<FileInfo> = null;
+
 	public function check() {
 		p.analyze();
 		for (f in p.files)
-			checkTopLevel(f.program.body, p.rootNs, f);
+			if (checkOnly == null || f == checkOnly)
+				checkTopLevel(f.program.body, p.rootNs, f);
 		report.sort();
 	}
 
@@ -108,7 +117,7 @@ class TypeChecker {
 					final ret = fd.ret != null ? annotation(fd.ret, fd.pos) : implicitReturn(fd.body);
 					withScopes(() -> checkFunction(fd.params, fd.body, ret, 'Function \'${fd.name}\'', false, fd.pos));
 				case SClass(cd):
-					final c = p.classes.find(c -> c.decl == cd);
+					final c = p.classOf(cd);
 					if (c != null)
 						checkClass(c);
 				case SUsing(_) | SDirective(_, _):

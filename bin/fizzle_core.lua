@@ -612,17 +612,6 @@ Lambda.foreach = function(it,f)
   end;
   do return true end;
 end
-Lambda.find = function(it,f) 
-  local v = it:iterator();
-  while (v:hasNext()) do _hx_do_first_1 = false;
-    
-    local v = v:next();
-    if (f(v)) then 
-      do return v end;
-    end;
-  end;
-  do return nil end;
-end
 
 Math.new = {}
 Math.__name__ = true
@@ -4470,12 +4459,8 @@ __fizzle_lua_LuaGen.prototype.generate = function(self)
       local _g = _g[2];
       tmp = 2;
     elseif (tmp1) == 5 then 
-      local decl = _hx_tab_array({[0]=_g[2]}, 1);
-      local c = Lambda.find(self.t.project.classes, (function(decl) 
-        do return function(c) 
-          do return c.decl == decl[0] end;
-        end end;
-      end)(decl));
+      local decl = _g[2];
+      local c = self.t.project:classOf(decl);
       if ((c ~= nil) and not c.isForeign) then 
         if (c == nil) then 
           classOf_h[i] = __haxe_ds_IntMap.tnull;
@@ -7115,8 +7100,10 @@ __fizzle_sema_Completion.check = function(source,path,rootDir,read)
       _hx_1 = __fizzle_sema_Paths.directory(path); end
       return _hx_1
     end )());
-    p:addFile(path);
-    __fizzle_sema_TypeChecker.new(p):check();
+    local file = p:addFile(path);
+    local checker = __fizzle_sema_TypeChecker.new(p);
+    checker.checkOnly = file;
+    checker:check();
     do return p end;
   end);
   do return project.report end;
@@ -7193,8 +7180,9 @@ __fizzle_sema_Completion.complete = function(source,path,offset,rootDir,read,for
           _hx_1 = __fizzle_sema_Paths.directory(path); end
           return _hx_1
         end )());
-        p:addFile(path);
+        local file = p:addFile(path);
         local checker = __fizzle_sema_TypeChecker.new(p);
+        checker.checkOnly = file;
         checker.onCompletion = (function(found) 
           do return function(items) 
             if (found[0] == nil) then 
@@ -7673,6 +7661,7 @@ end
 __fizzle_sema_Project.super = function(self,rootDir) 
   self.analyzed = false;
   self.byPath = __haxe_ds_StringMap.new();
+  self.classByDecl = __haxe_ds_ObjectMap.new();
   self.classes = _hx_tab_array({}, 0);
   self.rootNs = __fizzle_sema_NsInfo.new("", "", nil);
   self.files = _hx_tab_array({}, 0);
@@ -7899,6 +7888,31 @@ __fizzle_sema_Project.super = function(self,rootDir)
   end;
 end
 __fizzle_sema_Project.__name__ = true
+__fizzle_sema_Project.parse = function(src,fileName) 
+  if (#src < __fizzle_sema_Project.PARSE_CACHE_MIN) then 
+    do return __fizzle_Parser.parseString(src, fileName) end;
+  end;
+  local ret = __fizzle_sema_Project.parseCache.h[fileName];
+  local cached = (function() 
+    local _hx_1
+    if (ret == __haxe_ds_StringMap.tnull) then 
+    _hx_1 = nil; else 
+    _hx_1 = ret; end
+    return _hx_1
+  end )();
+  if ((cached ~= nil) and (cached.src == src)) then 
+    do return cached.result end;
+  end;
+  local result = __fizzle_Parser.parseString(src, fileName);
+  local _this = __fizzle_sema_Project.parseCache;
+  local value = _hx_o({__fields__={src=true,result=true},src=src,result=result});
+  if (value == nil) then 
+    _this.h[fileName] = __haxe_ds_StringMap.tnull;
+  else
+    _this.h[fileName] = value;
+  end;
+  do return result end;
+end
 __fizzle_sema_Project.sanitize = function(part) 
   local b_b = ({});
   local b_length = 0;
@@ -8099,7 +8113,7 @@ __fizzle_sema_Project.prototype.followImports = function(self,file,baseDir)
   end;
 end
 __fizzle_sema_Project.prototype.addSource = function(self,src,module,fileName) 
-  local result = __fizzle_Parser.parseString(src, (function() 
+  local result = __fizzle_sema_Project.parse(src, (function() 
     local _hx_1
     if (fileName ~= nil) then 
     _hx_1 = fileName; else 
@@ -8156,6 +8170,9 @@ __fizzle_sema_Project.prototype.addSource = function(self,src,module,fileName)
     end;
   end;
   do return file end
+end
+__fizzle_sema_Project.prototype.classOf = function(self,decl) 
+  do return self.classByDecl.h[decl] end
 end
 __fizzle_sema_Project.prototype.moduleNameFor = function(self,full) 
   local rel = __fizzle_sema_Paths.withoutExtension(full);
@@ -8386,6 +8403,9 @@ __fizzle_sema_Project.prototype.collect = function(self,s,ns,file)
         self.report:error(Std.string(Std.string("Nested classes are not supported (") .. Std.string(inner.name)) .. Std.string(")"), m.pos); end;
     end;
     self.classes:push(c);
+    local _this = self.classByDecl;
+    _this.h[decl] = c;
+    _this.k[decl] = true;
     self:define(ns, decl.name, __fizzle_sema_Sym.SymClass(c), decl.pos);else end;
 end
 __fizzle_sema_Project.prototype.annotations = function(self,c) 
@@ -9124,6 +9144,7 @@ __fizzle_sema_TypeChecker.new = function(project)
   return self
 end
 __fizzle_sema_TypeChecker.super = function(self,project) 
+  self.checkOnly = nil;
   self.checkedInits = __haxe_ds_ObjectMap.new();
   self.inferring = __haxe_ds_ObjectMap.new();
   self.varTypes = __haxe_ds_ObjectMap.new();
@@ -10229,7 +10250,9 @@ __fizzle_sema_TypeChecker.prototype.check = function(self)
     
     local f = _g1[_g];
     _g = _g + 1;
-    self:checkTopLevel(f.program.body, self.p.rootNs, f);
+    if ((self.checkOnly == nil) or (f == self.checkOnly)) then 
+      self:checkTopLevel(f.program.body, self.p.rootNs, f);
+    end;
   end;
   self.report:sort();
 end
@@ -10302,12 +10325,8 @@ __fizzle_sema_TypeChecker.prototype.checkTopLevel = function(self,body,ns,f)
         end end;
       end)(ret, fd));
     elseif (tmp) == 5 then 
-      local cd = _hx_tab_array({[0]=_g[2]}, 1);
-      local c = Lambda.find(self.p.classes, (function(cd) 
-        do return function(c) 
-          do return c.decl == cd[0] end;
-        end end;
-      end)(cd));
+      local cd = _g[2];
+      local c = self.p:classOf(cd);
       if (c ~= nil) then 
         self:checkClass(c);
       end;else
@@ -13602,6 +13621,10 @@ local _hx_static_init = function()
   __fizzle_sema_Project.KNOWN_DIRECTIVES = _hx_tab_array({[0]="import"}, 1);
   
   __fizzle_sema_Project.PRELUDE = "class Error {\n\tpublic var message : String;\n\tconstructor(message : String = \"\") {\n\t\tthis.message = message;\n\t}\n\tfunc toString() : String { // runtime: \"Name: message\", or \"Name\" if message is empty\n\t\treturn message;\n\t}\n}\nclass RuntimeError extends Error {\n}\n";
+  
+  __fizzle_sema_Project.parseCache = __haxe_ds_StringMap.new();
+  
+  __fizzle_sema_Project.PARSE_CACHE_MIN = 20000;
   
   __fizzle_sema_TypeChecker.ARRAY_MEMBERS = _hx_tab_array({[0]="length", "append", "push", "pop", "insert", "removeAt", "indexOf", "contains", "clear", "join", "toString"}, 11);
   

@@ -119,7 +119,7 @@ class LuaTranspiler {
 		return o.module.split(".").join("/") + ".fz";
 
 	/** A Lua long string holding `s` exactly. */
-	static function longString(s:String):String {
+	public static function longString(s:String):String {
 		var eq = "";
 		while (s.indexOf("]" + eq + "]") >= 0 || StringTools.endsWith(s, "]" + eq))
 			eq += "=";

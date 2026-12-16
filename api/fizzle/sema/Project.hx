@@ -20,6 +20,7 @@ class Project {
 	public final files:Array<FileInfo> = [];
 	public final rootNs = new NsInfo("", "", null);
 	public final classes:Array<ClassInfo> = [];
+	final classByDecl = new haxe.ds.ObjectMap<ClassDecl, ClassInfo>();
 
 	final rootDir:Null<String>;
 	final byPath = new Map<String, FileInfo>();
@@ -130,7 +131,7 @@ class RuntimeError extends Error {
 
 	/** Adds source text directly (no file system). `#import`s in it are not followed. */
 	public function addSource(src:String, module:String, ?fileName:String):FileInfo {
-		final result = Parser.parseString(src, fileName != null ? fileName : module + ".fz");
+		final result = parse(src, fileName != null ? fileName : module + ".fz");
 		for (e in result.errors)
 			report.errors.push(e);
 		final file = new FileInfo(fileName != null ? fileName : module, module, result.program);
@@ -149,6 +150,32 @@ class RuntimeError extends Error {
 			}
 		}
 		return file;
+	}
+
+	/** The class a declaration made, or null (a declaration this project did not collect). */
+	public function classOf(decl:ClassDecl):Null<ClassInfo>
+		return classByDecl.get(decl);
+
+	/**
+	 * Parse results by file name, kept between projects: a file whose text has not changed
+	 * since it was last parsed (a large import such as Sunaba's bindings, checked again on
+	 * every keystroke in an editor) is not parsed again. Safe because nothing changes a
+	 * program once it is parsed: checkers keep what they work out in tables of their own.
+	 * Only files of at least `PARSE_CACHE_MIN` characters are kept.
+	 */
+	static final parseCache = new Map<String, {src:String, result:Parser.ParseResult}>();
+
+	public static var PARSE_CACHE_MIN = 20000;
+
+	static function parse(src:String, fileName:String):Parser.ParseResult {
+		if (src.length < PARSE_CACHE_MIN)
+			return Parser.parseString(src, fileName);
+		final cached = parseCache.get(fileName);
+		if (cached != null && cached.src == src)
+			return cached.result;
+		final result = Parser.parseString(src, fileName);
+		parseCache.set(fileName, {src: src, result: result});
+		return result;
 	}
 
 	function moduleNameFor(full:String):String {
@@ -268,6 +295,7 @@ class RuntimeError extends Error {
 					}
 				}
 				classes.push(c);
+				classByDecl.set(decl, c);
 				define(ns, decl.name, SymClass(c), decl.pos);
 			case _:
 		}

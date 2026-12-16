@@ -135,7 +135,7 @@ class LuaGen {
 				case SDirective("import", arg) if (arg != null): 0;
 				case SDirective(_, _) | SUsing(_): null;
 				case SClass(decl):
-					final c = t.classes.find(c -> c.decl == decl);
+					final c = t.project.classOf(decl);
 					if (c != null && !c.isForeign) classOf.set(i, c);
 					c != null && !c.isForeign ? 1 : null; // a foreign class already exists in Lua
 				case SFunc(_): 2;
