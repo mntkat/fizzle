@@ -154,6 +154,7 @@ local primitiveChecks = {
 	Float = isNumber, Double = isNumber, Number = isNumber,
 	Bool = function(v) return type(v) == "boolean" end,
 	Any = function(v) return v ~= nil end,
+	Func = function(v) return type(v) == "function" end,
 }
 
 --- `v is T`. T is a class table, or the name of a primitive type.

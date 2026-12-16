@@ -530,6 +530,7 @@ class RuntimeError extends Error {
 						case "Array": return TyArray(p[0]);
 						case "Dictionary" | "Map": return TyDict(p[0], p[1]);
 						case "Class": return TyClassOf(p[0] == null ? TyAny : p[0]);
+						case "Func": return anyFunc();
 						case _:
 					}
 				}
@@ -538,6 +539,17 @@ class RuntimeError extends Error {
 					asError ? report.error(msg, reportPos) : report.warn(msg, reportPos);
 				}
 				return null;
+		}
+	}
+
+	/** `Func`: any function. It takes any arguments and returns Any. */
+	public static function anyFunc():Ty
+		return TyFun([], 0, TyAny, true);
+
+	public static function isAnyFunc(t:Ty):Bool {
+		return switch t {
+			case TyFun(ps, 0, TyAny, true): ps.length == 0;
+			case _: false;
 		}
 	}
 

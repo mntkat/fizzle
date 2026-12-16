@@ -1532,6 +1532,7 @@ class TypeChecker {
 			case [TyInt, TyFloat]: true;
 			case [TyClass(a), TyClass(b)]: a.isSubclassOf(b);
 			case [TyClassOf(a), TyClassOf(b)]: assignable(a, b);
+			case [TyFun(_, _, _, _) | TyGeneric(_, _), _] if (Project.isAnyFunc(to)): true; // any function fits Func
 			case [TyParam(a), _]: same(from, to) || (a.constraint != null && assignable(a.constraint, to));
 			// a generic function used as a value works as one taking its constraints (or Any)
 			case [TyGeneric(ps, f), _]: assignable(erase(f, ps), to);
@@ -1623,6 +1624,7 @@ class TypeChecker {
 			case TyArray(e): 'Array<${typeName(fix(e))}>';
 			case TyDict(k, v): 'Dictionary<${typeName(fix(k))}, ${typeName(fix(v))}>';
 			case TyClass(c): c.qualifiedName;
+			case _ if (Project.isAnyFunc(t)): "Func";
 			case TyFun(ps, _, r, variadic): "(" + ps.map(typeName).join(", ") + (variadic ? "..." : "") + ") -> " + typeName(r);
 			case TyClassOf(c): 'Class<${typeName(c)}>';
 			case TyParam(tp): tp.name;

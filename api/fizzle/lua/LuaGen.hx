@@ -1301,6 +1301,7 @@ class LuaGen {
 			case TyArray(_): "__fz.Array";
 			case TyDict(_, _): "__fz.Dictionary";
 			case TyClass(c): LuaNames.cls(c);
+			case TyFun(_, _, _, _): '"Func"';
 			case _:
 				switch type {
 					case TPath(["Object"], _): "__fz.Object";

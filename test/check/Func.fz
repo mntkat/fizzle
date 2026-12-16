@@ -1,0 +1,47 @@
+// Func holds any function: it takes any arguments and returns Any.
+
+func add(a : Int, b : Int) : Int {
+	return a + b;
+}
+func first<T>(items : Array<T>) : T {
+	return items[0];
+}
+
+var f : Func = add;
+f = (s : String) => s.length;
+f = () => print("hi");
+f = x => x;
+f = first;
+f = null;
+f = 3;                                              // ERR: Expected Func but found Int
+f = "add";                                          // ERR: Expected Func but found String
+
+// calling one: any arguments, the result is Any
+var r := f(1, "two", 3.0);
+f();
+var n : Int = f(1, 2);
+
+// a Func fits where a function type is expected
+var typed : (Int, Int) -> Int = f;
+
+// as a parameter and in collections
+func callAll(handlers : Array<Func>) {
+	foreach (var h in handlers) h();
+}
+callAll([add, () => print("x")]);
+callAll([1]);                                       // ERR: Expected Func but found Int
+var table : Dictionary<String, Func> = new Dictionary<String, Func>();
+
+class Button {
+	public var onClick : Func;
+	func press() {
+		onClick(this);
+	}
+	func setup() {
+		onClick = press;
+	}
+}
+
+// `is Func` is a run-time test
+var any : Any = add;
+if (any is Func) print("function");

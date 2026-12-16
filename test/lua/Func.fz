@@ -1,0 +1,31 @@
+func add(a : Int, b : Int) : Int {
+	return a + b;
+}
+
+class Counter {
+	var count : Int = 0;
+	func bump() : Int {
+		count++;
+		return count;
+	}
+}
+
+var handlers : Dictionary<String, Func> = new Dictionary<String, Func>();
+handlers["add"] = add;
+handlers["greet"] = (name : String) => "hello " + name;
+var c := new Counter();
+handlers["bump"] = c.bump;
+
+print(handlers["add"](2, 3));
+print(handlers["greet"]("moon"));
+handlers["bump"]();
+print(handlers["bump"]());
+
+var f : Func = add;
+var typed : (Int, Int) -> Int = f;
+print(typed(10, 20));
+
+var a : Any = f;
+print(a is Func);
+var notFn : Any = "add";
+print(notFn is Func);

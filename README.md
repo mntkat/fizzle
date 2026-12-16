@@ -90,6 +90,7 @@ var label : String;      // no initializer: Int/Float get 0, Bool false, others 
 | `Dictionary<K, V>` | Key/value map |
 | `Any` | Dynamic: anything goes in and out, any member can be used. `Object` is the same. |
 | `(A, B) -> R` | A function taking `A` and `B` and returning `R`; see [Anonymous functions and closures](#anonymous-functions-and-closures) |
+| `Func` | Any function: it takes any arguments and returns `Any`; see [Anonymous functions and closures](#anonymous-functions-and-closures) |
 | `Class<T>` | A class itself, used as a value: `Sprite` has type `Class<Sprite>`; see [Generic functions](#generic-functions) |
 | class names | Any class you declare |
 
@@ -295,6 +296,16 @@ print(apply([1, 2, 3], v => v + 10).join(","));  // 11,12,13
 - **Fitting a function type:** a function can be used where a function type is expected if
   it needs no more arguments than that type passes (it may take fewer), its parameters accept
   the argument types, and its return type fits (anything fits `Void`).
+- **`Func`** holds any function, whatever its parameters and return type. Calling one takes
+  any arguments and returns `Any`, and a `Func` fits where a function type is expected.
+  `x is Func` tests at run time whether `x` is a function.
+
+  ```
+  var handlers : Dictionary<String, Func> = new Dictionary<String, Func>();
+  handlers["add"] = (a : Int, b : Int) => a + b;
+  handlers["shout"] = (s : String) => s.toUpper();
+  print(handlers["add"](2, 3));                  // 5
+  ```
 - **`this`** inside a lambda is the object of the method it was written in.
 - **Methods as values:** `obj.method` and a bare method name inside a class, when not
   called, give a function bound to that object: `button.onClick = this.save;`.
