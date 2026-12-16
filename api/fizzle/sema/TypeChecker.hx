@@ -114,8 +114,10 @@ class TypeChecker {
 				case SVar(v):
 					checkNsVar(v);
 				case SFunc(fd):
-					final ret = fd.ret != null ? annotation(fd.ret, fd.pos) : implicitReturn(fd.body);
-					withScopes(() -> checkFunction(fd.params, fd.body, ret, 'Function \'${fd.name}\'', false, fd.pos));
+					inGeneric(fd, () -> {
+						final ret = fd.ret != null ? annotation(fd.ret, fd.pos) : implicitReturn(fd.body);
+						withScopes(() -> checkFunction(fd.params, fd.body, ret, 'Function \'${fd.name}\'', false, fd.pos));
+					});
 				case SClass(cd):
 					final c = p.classOf(cd);
 					if (c != null)
@@ -199,9 +201,11 @@ class TypeChecker {
 					annotation(v.type, v.pos);
 				case FFunc(f):
 					staticCtx = f.modifiers.contains(MStatic);
-					params(f.params);
-					if (f.ret != null)
-						annotation(f.ret, f.pos);
+					inGeneric(f, () -> {
+						params(f.params);
+						if (f.ret != null)
+							annotation(f.ret, f.pos);
+					});
 					if (f.property != null)
 						checkAccessor(c, f);
 				case FConstructor(_, ps, _):
@@ -261,10 +265,12 @@ class TypeChecker {
 					}
 					if (f.property != null)
 						checkAccessor(c, f);
-					final ret = f.ret != null ? annotation(f.ret, f.pos) : implicitReturn(f.body);
 					final what = f.property == null ? 'Method \'$label.${f.name}\'' : (StringTools.startsWith(f.name, "get_") ? 'Getter' : 'Setter')
 						+ ' \'$label.${f.property}\'';
-					withScopes(() -> checkFunction(f.params, f.body, ret, what, false, f.pos));
+					inGeneric(f, () -> {
+						final ret = f.ret != null ? annotation(f.ret, f.pos) : implicitReturn(f.body);
+						withScopes(() -> checkFunction(f.params, f.body, ret, what, false, f.pos));
+					});
 
 				case FConstructor(_, params, body):
 					staticCtx = false;
@@ -283,6 +289,31 @@ class TypeChecker {
 		cls = prevCls;
 		ctx = prevCtx;
 		staticCtx = prevStatic;
+	}
+
+	/**
+	 * Runs `fn` with `f`'s type parameters in scope, so `T` in its signature and body is the
+	 * type parameter; checks their declarations first.
+	 */
+	function inGeneric(f:FuncDecl, fn:() -> Void) {
+		if (f.typeParams == null || f.typeParams.length == 0) {
+			fn();
+			return;
+		}
+		final saved = ctx;
+		ctx = p.genericCtx(f, ctx);
+		final seen = new Map<String, Bool>();
+		for (tp in f.typeParams) {
+			if (seen.exists(tp.name))
+				report.error('Type parameter \'${tp.name}\' is declared twice', tp.pos);
+			seen.set(tp.name, true);
+			if (tp.constraint != null)
+				annotation(tp.constraint, tp.pos);
+		}
+		if (f.property != null)
+			report.error('A getter or setter cannot have type parameters', f.pos);
+		fn();
+		ctx = saved;
 	}
 
 	/**
@@ -420,8 +451,10 @@ class TypeChecker {
 
 			case SFunc(f):
 				declare(f.name, funcType(f, ctx), true, f.pos);
-				final ret = f.ret != null ? annotation(f.ret, f.pos) : implicitReturn(f.body);
-				checkFunction(f.params, f.body, ret, 'Function \'${f.name}\'', false, f.pos);
+				inGeneric(f, () -> {
+					final ret = f.ret != null ? annotation(f.ret, f.pos) : implicitReturn(f.body);
+					checkFunction(f.params, f.body, ret, 'Function \'${f.name}\'', false, f.pos);
+				});
 
 			case SClass(c):
 				report.error('Class ${c.name} must be declared at the top level or directly in a namespace', s.pos);
@@ -702,6 +735,15 @@ class TypeChecker {
 			case EIs(x, type):
 				final xt = value(typeOf(x), x.pos);
 				final tt = fix(p.resolveType(type, ctx, e.pos, true));
+				switch tt {
+					case TyParam(tp):
+						report.error('Cannot test against type parameter ${tp.name}: it is not known at run time', e.pos);
+						return TyBool;
+					case TyClassOf(_):
+						report.error('Cannot test against a Class type', e.pos);
+						return TyBool;
+					case _:
+				}
 				if (xt != TyAny && xt != TyNull && tt != TyAny && !assignable(xt, tt) && !assignable(tt, xt))
 					report.warn('This is always false: a ${typeName(xt)} is never a ${typeName(tt)}', e.pos);
 				return TyBool;
@@ -865,6 +907,8 @@ class TypeChecker {
 
 	function applyCall(ft:Ty, args:Array<Expr>, pos:Position, name:String):Ty {
 		switch ft {
+			case TyGeneric(tps, TyFun(params, min, ret, variadic)):
+				return applyGenericCall(tps, params, min, ret, variadic, args, pos, name);
 			case TyFun(params, min, ret, variadic):
 				if (args.length < min || (!variadic && args.length > params.length)) {
 					final want = variadic ? '$min or more' : (min == params.length ? '$min' : '$min to ${params.length}');
@@ -886,6 +930,103 @@ class TypeChecker {
 					typeOf(a);
 				report.error('\'$name\' is not a function (it is ${typeName(ft)})', pos);
 				return TyAny;
+		}
+	}
+
+	/**
+	 * A call to a generic function. Its type parameters are worked out from the arguments: first
+	 * from those that are not anonymous functions, then from anonymous functions, whose untyped
+	 * parameters take the types found so far (`registerHandler(Ping, m => ...)` makes `m` a Ping).
+	 * A type parameter no argument decides is its constraint, or Any.
+	 */
+	function applyGenericCall(tps:Array<TypeParamInfo>, params:Array<Ty>, min:Int, ret:Ty, variadic:Bool, args:Array<Expr>, pos:Position,
+			name:String):Ty {
+		if (args.length < min || (!variadic && args.length > params.length)) {
+			final want = variadic ? '$min or more' : (min == params.length ? '$min' : '$min to ${params.length}');
+			report.error('\'$name\' expects $want argument(s) but got ${args.length}', pos);
+		}
+		final found = new Map<TypeParamInfo, Ty>();
+		final types:Array<Null<Ty>> = [for (_ in args) null];
+		for (lambdas in [false, true])
+			for (i in 0...args.length) {
+				if (i >= params.length || args[i].expr.match(ELambda(_)) != lambdas)
+					continue;
+				// what is known so far guides literals and anonymous functions
+				final guide = substitute(params[i], found, tps, !lambdas);
+				types[i] = typeOf(args[i], guide);
+				infer(params[i], types[i], tps, found);
+			}
+		final resolved = new Map<TypeParamInfo, Ty>();
+		for (tp in tps) {
+			final t = found.get(tp);
+			if (t == null) {
+				resolved.set(tp, tp.constraint != null ? tp.constraint : TyAny);
+			} else {
+				if (tp.constraint != null && !assignable(t, tp.constraint))
+					report.error('\'$name\' needs ${tp.name} to be ${typeName(tp.constraint)}, but it is ${typeName(t)} here', pos);
+				resolved.set(tp, t);
+			}
+		}
+		for (i in 0...args.length) {
+			if (i >= params.length) {
+				value(typeOf(args[i]), args[i].pos);
+				continue;
+			}
+			final want = substitute(params[i], resolved, tps, false);
+			final context = 'argument ${i + 1} of \'$name\'';
+			if (types[i] == TyVoid)
+				report.error('Expected ${typeName(want)} but this has no value ($context)', args[i].pos);
+			else if (!assignable(types[i], want))
+				report.error('Expected ${typeName(want)} but found ${typeName(types[i])} ($context)', args[i].pos);
+		}
+		return substitute(ret, resolved, tps, false);
+	}
+
+	/**
+	 * `t` with the type parameters in `tps` replaced by what `found` has for them. One it has
+	 * nothing for becomes Any when `toAny`, otherwise its constraint (or Any).
+	 */
+	static function substitute(t:Ty, found:Map<TypeParamInfo, Ty>, tps:Array<TypeParamInfo>, toAny:Bool):Ty {
+		final sub = (x:Ty) -> substitute(x, found, tps, toAny);
+		return switch t {
+			case TyParam(tp) if (tps.contains(tp)):
+				final f = found.get(tp);
+				f != null ? f : (toAny || tp.constraint == null ? TyAny : tp.constraint);
+			case TyArray(e): TyArray(sub(fix(e)));
+			case TyDict(k, v): TyDict(sub(fix(k)), sub(fix(v)));
+			case TyClassOf(c): TyClassOf(sub(c));
+			case TyFun(ps, m, r, v): TyFun(ps.map(sub), m, sub(r), v);
+			case TyGeneric(inner, fn): TyGeneric(inner, sub(fn));
+			case _: t;
+		}
+	}
+
+	/** Matches parameter type `param` against argument type `arg`, noting what the type parameters in `tps` must be. */
+	static function infer(param:Ty, arg:Ty, tps:Array<TypeParamInfo>, found:Map<TypeParamInfo, Ty>) {
+		switch [param, arg] {
+			case [TyParam(tp), _] if (tps.contains(tp)):
+				if (arg == TyNull || arg == TyVoid)
+					return;
+				final had = found.get(tp);
+				if (had == null) {
+					found.set(tp, arg);
+				} else {
+					final u = unify(had, arg);
+					if (u != null)
+						found.set(tp, u);
+				}
+			case [TyArray(a), TyArray(b)]:
+				infer(fix(a), fix(b), tps, found);
+			case [TyDict(k1, v1), TyDict(k2, v2)]:
+				infer(fix(k1), fix(k2), tps, found);
+				infer(fix(v1), fix(v2), tps, found);
+			case [TyClassOf(a), TyClassOf(b)]:
+				infer(a, b, tps, found);
+			case [TyFun(p1, _, r1, _), TyFun(p2, _, r2, _)]:
+				for (i in 0...Std.int(Math.min(p1.length, p2.length)))
+					infer(p1[i], p2[i], tps, found);
+				infer(r1, r2, tps, found);
+			case _:
 		}
 	}
 
@@ -935,8 +1076,9 @@ class TypeChecker {
 					TyAny;
 				} else bt;
 			case SymClass(c):
-				report.error('Class ${c.name} is not a value; use new ${c.name}(...) or ${c.name}.member', pos);
-				TyAny;
+				// the class itself, as in getComponent(Sprite): Class<Sprite>
+				checkFileAccess(c.decl.modifiers, c.ctx, name, pos);
+				TyClassOf(TyClass(c));
 			case SymNamespace(ns):
 				report.error('Namespace ${ns.name} is not a value', pos);
 				TyAny;
@@ -1006,6 +1148,9 @@ class TypeChecker {
 		switch t {
 			case TyAny:
 				return TyAny;
+			case TyParam(tp) if (tp.constraint != null && name != "toString"):
+				// T : Base has Base's members
+				return memberType(tp.constraint, name, pos);
 			case TyNull:
 				report.error('null has no member \'$name\'', pos);
 				return TyAny;
@@ -1118,7 +1263,11 @@ class TypeChecker {
 						return TyAny;
 					case _:
 				}
-				final t = value(typeOf(o), o.pos);
+				var t = value(typeOf(o), o.pos);
+				switch t {
+					case TyParam({constraint: c}) if (c != null): t = c; // T : Base has Base's members
+					case _:
+				}
 				switch t {
 					case TyClass(c):
 						final m = c.findMember(name);
@@ -1245,8 +1394,11 @@ class TypeChecker {
 	}
 
 	function funcType(f:FuncDecl, declCtx:Ctx):Ty {
-		return TyFun([for (prm in f.params) typeOfHint(prm.type, declCtx)], minArgs(f.params),
-			f.ret != null ? typeOfHint(f.ret, declCtx) : implicitReturn(f.body), false);
+		final inner = p.genericCtx(f, declCtx);
+		final fn = TyFun([for (prm in f.params) typeOfHint(prm.type, inner)], minArgs(f.params),
+			f.ret != null ? typeOfHint(f.ret, inner) : implicitReturn(f.body), false);
+		final tps = p.typeParamsOf(f, declCtx);
+		return tps.length > 0 ? TyGeneric(tps, fn) : fn;
 	}
 
 	/** Signature of `new C(...)`: C's constructor, or the nearest superclass's. */
@@ -1358,6 +1510,9 @@ class TypeChecker {
 			case [TyArray(x), TyArray(y)]: same(fix(x), fix(y));
 			case [TyDict(k1, v1), TyDict(k2, v2)]: same(fix(k1), fix(k2)) && same(fix(v1), fix(v2));
 			case [TyClass(x), TyClass(y)]: x == y;
+			case [TyParam(x), TyParam(y)]: x == y;
+			case [TyClassOf(x), TyClassOf(y)]: same(x, y);
+			case [TyGeneric(p1, f1), TyGeneric(p2, f2)]: p1.length == p2.length && same(f1, renamed(f2, p2, p1));
 			case [TyFun(p1, m1, r1, v1), TyFun(p2, m2, r2, v2)]:
 				p1.length == p2.length && m1 == m2 && v1 == v2 && same(r1, r2) && [for (i in 0...p1.length) same(p1[i], p2[i])].foreach(x -> x);
 			case _: Type.enumIndex(a) == Type.enumIndex(b) && Type.enumParameters(a).length == 0;
@@ -1376,6 +1531,11 @@ class TypeChecker {
 			case [TyNull, _]: true;
 			case [TyInt, TyFloat]: true;
 			case [TyClass(a), TyClass(b)]: a.isSubclassOf(b);
+			case [TyClassOf(a), TyClassOf(b)]: assignable(a, b);
+			case [TyParam(a), _]: same(from, to) || (a.constraint != null && assignable(a.constraint, to));
+			// a generic function used as a value works as one taking its constraints (or Any)
+			case [TyGeneric(ps, f), _]: assignable(erase(f, ps), to);
+			case [_, TyGeneric(ps, f)]: assignable(from, erase(f, ps));
 			case [TyArray(a), TyArray(b)]: sameOrAny(fix(a), fix(b));
 			case [TyDict(k1, v1), TyDict(k2, v2)]: sameOrAny(fix(k1), fix(k2)) && sameOrAny(fix(v1), fix(v2));
 			case [TyFun(p1, m1, r1, _), TyFun(p2, m2, r2, _)]:
@@ -1391,11 +1551,27 @@ class TypeChecker {
 	/** An override keeps the parameters and may narrow the return type. */
 	static function overrides(mine:Ty, theirs:Ty):Bool {
 		return switch [mine, theirs] {
+			case [TyGeneric(p1, f1), TyGeneric(p2, f2)]:
+				p1.length == p2.length && overrides(f1, renamed(f2, p2, p1));
+			case [TyGeneric(_, _), _] | [_, TyGeneric(_, _)]:
+				false;
 			case [TyFun(p1, m1, r1, _), TyFun(p2, m2, r2, _)]:
 				p1.length == p2.length && m1 == m2 && [for (i in 0...p1.length) same(p1[i], p2[i])].foreach(x -> x) && assignable(r1, r2);
 			case _: false;
 		}
 	}
+
+	/** `t` with type parameters `from` replaced by `to` (two generic functions' own, compared side by side). */
+	static function renamed(t:Ty, from:Array<TypeParamInfo>, to:Array<TypeParamInfo>):Ty {
+		final m = new Map<TypeParamInfo, Ty>();
+		for (i in 0...from.length)
+			m.set(from[i], TyParam(to[i]));
+		return substitute(t, m, from, true);
+	}
+
+	/** Generic function type `fn` with its type parameters `tps` replaced by their constraints, or Any. */
+	static function erase(fn:Ty, tps:Array<TypeParamInfo>):Ty
+		return substitute(fn, new Map(), tps, false);
 
 	/** The common type of two values, or null when they have none. */
 	static function unify(a:Ty, b:Ty):Null<Ty> {
@@ -1448,6 +1624,10 @@ class TypeChecker {
 			case TyDict(k, v): 'Dictionary<${typeName(fix(k))}, ${typeName(fix(v))}>';
 			case TyClass(c): c.qualifiedName;
 			case TyFun(ps, _, r, variadic): "(" + ps.map(typeName).join(", ") + (variadic ? "..." : "") + ") -> " + typeName(r);
+			case TyClassOf(c): 'Class<${typeName(c)}>';
+			case TyParam(tp): tp.name;
+			case TyGeneric(tps, fn):
+				"<" + [for (tp in tps) tp.name + (tp.constraint != null ? ' : ${typeName(tp.constraint)}' : "")].join(", ") + ">" + typeName(fn);
 		}
 	}
 
@@ -1662,6 +1842,7 @@ class TypeChecker {
 	function typeCompletions(t:Ty):Array<CompletionItem> {
 		final names = switch t {
 			case TyClass(c): return classCompletions(c, false);
+			case TyParam({constraint: c}) if (c != null): return typeCompletions(c);
 			case TyArray(_): ARRAY_MEMBERS;
 			case TyDict(_, _): DICT_MEMBERS;
 			case TyString: STRING_MEMBERS;

@@ -21,6 +21,7 @@ class Project {
 	public final rootNs = new NsInfo("", "", null);
 	public final classes:Array<ClassInfo> = [];
 	final classByDecl = new haxe.ds.ObjectMap<ClassDecl, ClassInfo>();
+	final typeParamsByDecl = new haxe.ds.ObjectMap<FuncDecl, Array<TypeParamInfo>>();
 
 	final rootDir:Null<String>;
 	final byPath = new Map<String, FileInfo>();
@@ -40,6 +41,7 @@ class Project {
 		"Dictionary" => SymBuiltin("Dictionary", null),
 		"Object" => SymBuiltin("Object", null),
 		"require" => SymBuiltin("require", TyAny),
+		"Class" => SymBuiltin("Class", null),
 	];
 
 	static final KNOWN_DIRECTIVES = ["import"];
@@ -501,6 +503,8 @@ class RuntimeError extends Error {
 					return t == null ? TyAny : t;
 				return TyFun([for (a in args) any(resolveType(a, ctx, reportPos, asError))], args.length,
 					any(resolveType(ret, ctx, reportPos, asError)), false);
+			case TPath([name], []) if (ctx.typeParams != null && ctx.typeParams.exists(name)):
+				return TyParam(ctx.typeParams.get(name));
 			case TPath(path, params):
 				final p = [for (x in params) resolveType(x, ctx, reportPos, asError)];
 				var builtinName:Null<String> = null;
@@ -525,6 +529,7 @@ class RuntimeError extends Error {
 						case "Any" | "Object" | "Dynamic": return null;
 						case "Array": return TyArray(p[0]);
 						case "Dictionary" | "Map": return TyDict(p[0], p[1]);
+						case "Class": return TyClassOf(p[0] == null ? TyAny : p[0]);
 						case _:
 					}
 				}
@@ -534,6 +539,37 @@ class RuntimeError extends Error {
 				}
 				return null;
 		}
+	}
+
+	/**
+	 * The type parameters of generic function `f`, declared in `ctx`. Each declaration has one
+	 * set, made the first time it is asked for, so the same `T` is the same TypeParamInfo
+	 * wherever it is seen.
+	 */
+	public function typeParamsOf(f:FuncDecl, ctx:Ctx):Array<TypeParamInfo> {
+		return f.typeParams == null || f.typeParams.length == 0 ? [] : genericInfo(f, ctx).infos;
+	}
+
+	/** `ctx` with `f`'s type parameters added, for the types in `f`'s signature and body. */
+	public function genericCtx(f:FuncDecl, ctx:Ctx):Ctx {
+		return f.typeParams == null || f.typeParams.length == 0 ? ctx : genericInfo(f, ctx).ctx;
+	}
+
+	function genericInfo(f:FuncDecl, ctx:Ctx):{infos:Array<TypeParamInfo>, ctx:Ctx} {
+		final map = ctx.typeParams != null ? ctx.typeParams.copy() : new Map<String, TypeParamInfo>();
+		final inner:Ctx = {file: ctx.file, ns: ctx.ns, typeParams: map};
+		var infos = typeParamsByDecl.get(f);
+		final fresh = infos == null;
+		if (fresh) {
+			infos = [for (tp in f.typeParams) new TypeParamInfo(tp.name)];
+			typeParamsByDecl.set(f, infos);
+		}
+		for (i in infos)
+			map.set(i.name, i);
+		if (fresh)
+			for (i in 0...infos.length)
+				infos[i].constraint = resolveType(f.typeParams[i].constraint, inner);
+		return {infos: infos, ctx: inner};
 	}
 
 	/** True when a type annotation names something that exists (Any counts). */

@@ -49,7 +49,7 @@ class Printer {
 			case SVar(v):
 				line(varDecl(v));
 			case SFunc(f):
-				line(mods(f.modifiers) + 'func ${f.name}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : "") + " {");
+				line(mods(f.modifiers) + 'func ${f.name}${typeParams(f.typeParams)}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : "") + " {");
 				blockBody(f.body);
 				line("}");
 			case SClass(c):
@@ -155,7 +155,7 @@ class Printer {
 				case FFunc(f) if (f.property != null):
 					member(mods(f.modifiers) + f.name.substr(0, 3) + ' ${f.property}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : ""), f.body);
 				case FFunc(f) if (foreign):
-					member(mods(f.modifiers) + 'func ${f.name}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : ""), f.body);
+					member(mods(f.modifiers) + 'func ${f.name}${typeParams(f.typeParams)}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : ""), f.body);
 				case FFunc(f):
 					stmt({stmt: SFunc(f), pos: m.pos});
 				case FConstructor(ms, ps, body):
@@ -187,6 +187,12 @@ class Printer {
 					case MStatic: "static ";
 				}
 		].join("");
+	}
+
+	static function typeParams(tps:Null<Array<TypeParamDecl>>):String {
+		if (tps == null || tps.length == 0)
+			return "";
+		return "<" + [for (tp in tps) tp.name + (tp.constraint != null ? ' : ${type(tp.constraint)}' : "")].join(", ") + ">";
 	}
 
 	function params(ps:Array<Param>):String {

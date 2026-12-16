@@ -1,0 +1,65 @@
+// Generic functions, and classes passed as Class<T> values to a class compiled from Haxe
+// (see Generics.host.lua).
+namespace Host {
+	@require("host.Component")
+	public foreign class Component {
+		get owner() : String;
+		set owner(value : String);
+	}
+
+	@require("host.Entity")
+	public foreign class Entity {
+		func addComponent<T>(type : Class<T>) : T;
+		func getComponent<T>(type : Class<T>) : T;
+		static func registerHandler<T>(type : Class<T>, handler : (T) -> Void) : Void;
+		static func dispatch(message : Any) : Void;
+	}
+}
+
+using Host;
+
+class Sprite extends Component {
+	public var texture : String = "none";
+}
+
+class Body extends Component {
+	public var mass : Float = 1.5;
+}
+
+class Ping extends Component {
+	public var count : Int = 3;
+}
+
+func first<T>(items : Array<T>) : T {
+	return items[0];
+}
+
+func map<T, R>(items : Array<T>, f : (T) -> R) : Array<R> {
+	var out : Array<R> = [];
+	foreach (var x in items) out.append(f(x));
+	return out;
+}
+
+func claim<T : Component>(items : Array<T>, who : String) : Int {
+	foreach (var c in items) c.owner = who;    // T : Component, so this calls set_owner
+	return items.length;
+}
+
+var e := new Entity();
+var s := e.addComponent(Sprite);
+s.texture = "hero.png";
+e.addComponent(Body);
+print(e.getComponent(Sprite).texture);
+print(e.getComponent(Body).mass);
+print(e.getComponent(Sprite) == s);
+
+Entity.registerHandler(Ping, p => print("ping " + p.count));
+Entity.dispatch(new Ping());
+
+print(first(["a", "b"]));
+print(map([1, 2, 3], x => x * 10).join(","));
+print(map(["a", "bb"], x => x.length).join(","));
+print(claim([s], "player") + " " + s.owner);
+
+var sprites : Class<Component> = Sprite;
+print(e.getComponent(sprites) == s);

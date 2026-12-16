@@ -140,6 +140,21 @@ class LuaTranspiler {
 	public function lookup(name:String, ctx:Ctx):Null<Sym>
 		return project.lookup(name, ctx);
 
+	/**
+	 * A type parameter is generated as its constraint (`T : Node` is used as a Node), or as
+	 * an unknown type; a `Class<T>` is a table of unknown members.
+	 */
 	public function resolveType(t:Null<TypeHint>, ctx:Ctx, ?warnPos:Position):Null<Ty>
-		return project.resolveType(t, ctx, typeCheck ? null : warnPos);
+		return erased(project.resolveType(t, ctx, typeCheck ? null : warnPos));
+
+	static function erased(t:Null<Ty>):Null<Ty> {
+		return switch t {
+			case null: null;
+			case TyParam(p): erased(p.constraint);
+			case TyClassOf(_) | TyGeneric(_, _): null;
+			case TyArray(e): TyArray(erased(e));
+			case TyDict(k, v): TyDict(erased(k), erased(v));
+			case _: t;
+		}
+	}
 }

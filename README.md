@@ -90,6 +90,7 @@ var label : String;      // no initializer: Int/Float get 0, Bool false, others 
 | `Dictionary<K, V>` | Key/value map |
 | `Any` | Dynamic: anything goes in and out, any member can be used. `Object` is the same. |
 | `(A, B) -> R` | A function taking `A` and `B` and returning `R`; see [Anonymous functions and closures](#anonymous-functions-and-closures) |
+| `Class<T>` | A class itself, used as a value: `Sprite` has type `Class<Sprite>`; see [Generic functions](#generic-functions) |
 | class names | Any class you declare |
 
 **Literals:**
@@ -301,6 +302,63 @@ print(apply([1, 2, 3], v => v + 10).join(","));  // 11,12,13
   own.
 - `return`, `break` and `continue` inside a lambda apply to the lambda, not to the code
   around it.
+
+### Generic functions
+
+A function can take **type parameters**, written after its name. Each call works them out
+from its arguments:
+
+```
+func first<T>(items : Array<T>) : T {
+	return items[0];
+}
+
+func map<T, R>(items : Array<T>, f : (T) -> R) : Array<R> {
+	var out : Array<R> = [];
+	foreach (var x in items) out.append(f(x));
+	return out;
+}
+
+var n := first([1, 2, 3]);                       // Int
+var lengths := map(["a", "bb"], s => s.length);  // Array<Int>: s is a String
+```
+
+- **Inference:** each call matches its arguments against the parameter types to find out what
+  `T` is. The arguments that are not anonymous functions go first, so an anonymous function's
+  untyped parameters get the types found from them. A type parameter that no argument decides
+  is its constraint, or `Any`.
+- **Constraints:** `T : Base` accepts only `Base` and its subclasses. Inside the function, a
+  `T` has `Base`'s members:
+
+  ```
+  func names<T : Animal>(items : Array<T>) : Array<String> {
+  	var out : Array<String> = [];
+  	foreach (var a in items) out.append(a.speak());
+  	return out;
+  }
+  ```
+
+- **Inside the function** a `T` without a constraint only has `toString()`, and it can only be
+  stored where a `T` (or `Any`) is expected. `x is T`, `new T()` and `catch (e : T)` are errors,
+  because type parameters do not exist at run time.
+- **Class values:** a class name used as a value is the class itself, of type `Class<C>`. This
+  is how Haxe APIs take a type, and `Class<T>` parameters decide `T`:
+
+  ```
+  foreign class Entity {
+  	func getComponent<T>(type : Class<T>) : T;
+  }
+  var sprite := entity.getComponent(Sprite);     // a Sprite
+  var c : Class<Component> = Sprite;             // a subclass's class fits
+  ```
+
+  At run time a class value is the class's Lua table, which is what Haxe code takes for a
+  `Class<T>`.
+- **Where:** functions, methods, static functions and foreign class members can be generic.
+  Constructors, getters, setters and anonymous functions cannot, and calls cannot give type
+  arguments explicitly (`f<Int>(x)`): they come from the arguments.
+- A generic function used as a value, without being called, works as if each type parameter
+  were its constraint, or `Any`.
 
 ### Classes
 
@@ -514,7 +572,8 @@ public foreign class BaseClass {
   getters and setters (`get name() : String;`) and a constructor, written as
   `constructor(...);` or `function new(...);`. A class without a constructor takes no
   arguments. Getters and setters are called as Haxe names them: `get_name()` and
-  `set_name(v)`.
+  `set_name(v)`. Methods can be [generic](#generic-functions), as Haxe's are:
+  `function getComponent<T>(type : Class<T>) : T;`.
 - **Only declared members can be used:** a misspelt member is an error, unlike a member of a
   `var X := require(...)` class, which is not checked.
 - **Inheritance:** a foreign class can extend another foreign class, and redeclare its
@@ -549,6 +608,8 @@ The checker runs before compiling and stops on errors.
   `Array<Float>`, but `Any` matches anything.
 - `var x := e` gives `x` the type of `e`. An untyped function that contains `return value;`
   returns `Any`; an untyped anonymous function returns the type of what it returns.
+- Generic functions find their type parameters from each call's arguments; see
+  [Generic functions](#generic-functions). `Class<A>` converts to `Class<B>` when `A` converts to `B`.
 - Function types check parameter types, argument counts and return types; see
   [Anonymous functions and closures](#anonymous-functions-and-closures).
 - Calls check the number of arguments and their types, and default values count.

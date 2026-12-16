@@ -416,10 +416,28 @@ class Parser {
 	function parseFunc(mods:Array<Modifier>, start:Position, foreign = false):FuncDecl {
 		expectKw(KFunc);
 		final name = expectIdent("function name");
+		final typeParams = checkOp("<") ? parseTypeParams() : null;
 		final params = parseParams();
 		final ret = acceptOp(":") ? parseType() : null;
 		final body = parseMemberBody(foreign);
-		return {modifiers: mods, name: name, params: params, ret: ret, body: body, pos: span(start)};
+		final f:FuncDecl = {modifiers: mods, name: name, params: params, ret: ret, body: body, pos: span(start)};
+		if (typeParams != null)
+			f.typeParams = typeParams;
+		return f;
+	}
+
+	/** `<T, U : Base>` after a function's name. */
+	function parseTypeParams():Array<TypeParamDecl> {
+		expectOp("<");
+		final out:Array<TypeParamDecl> = [];
+		do {
+			final start = peek().pos;
+			final name = expectIdent("type parameter name");
+			final constraint = acceptOp(":") ? parseType() : null;
+			out.push({name: name, constraint: constraint, pos: span(start)});
+		} while (acceptOp(","));
+		expectOp(">", "to close type parameters");
+		return out;
 	}
 
 	/**

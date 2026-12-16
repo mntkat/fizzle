@@ -22,6 +22,29 @@ enum Ty {
 	TyNull;
 	/** A function or method. Arguments past `minArgs` are optional; `variadic` takes any number. */
 	TyFun(params:Array<Ty>, minArgs:Int, ret:Ty, variadic:Bool);
+	/**
+	 * `Class<T>`: a class itself, used as a value, as in `entity.getComponent(Sprite)`. At run
+	 * time it is the class's table, which Haxe code takes where it wants a `Class<T>`.
+	 */
+	TyClassOf(of:Ty);
+	/** A type parameter of a generic function, inside that function: `T` in `func f<T>(x : T)`. */
+	TyParam(p:TypeParamInfo);
+	/**
+	 * A generic function: `fn` (a TyFun) mentions `params`, which each call works out from
+	 * its arguments.
+	 */
+	TyGeneric(params:Array<TypeParamInfo>, fn:Ty);
+}
+
+/** A generic function's type parameter. Compared by identity: each declaration has its own. */
+class TypeParamInfo {
+	public final name:String;
+	/** `T : Base`: only Base (or a subclass) can stand for T; inside the function, T has Base's members. */
+	public var constraint:Null<Ty> = null;
+
+	public function new(name:String) {
+		this.name = name;
+	}
 }
 
 enum Sym {
@@ -37,6 +60,8 @@ enum Sym {
 typedef Ctx = {
 	var file:FileInfo;
 	var ns:NsInfo;
+	/** Inside a generic function: its type parameters (and those of generic functions around it), by name. */
+	var ?typeParams:Map<String, TypeParamInfo>;
 }
 
 class FileInfo {

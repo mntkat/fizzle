@@ -85,6 +85,13 @@ typedef Param = {
 	var pos:Position;
 }
 
+/** A type parameter of a generic function: `T`, or `T : Base`, which only takes Base and its subclasses. */
+typedef TypeParamDecl = {
+	var name:String;
+	var constraint:Null<TypeHint>;
+	var pos:Position;
+}
+
 typedef VarDecl = {
 	var modifiers:Array<Modifier>;
 	var name:String;
@@ -103,6 +110,8 @@ typedef FuncDecl = {
 	 * property's name, "x". The method is named `get_x` or `set_x`, as Haxe names them.
 	 */
 	var ?property:String;
+	/** `func first<T>(items : Array<T>) : T`: the function's type parameters, if it has any. */
+	var ?typeParams:Array<TypeParamDecl>;
 	var params:Array<Param>;
 	var ret:Null<TypeHint>;
 	var body:Array<Stmt>;

@@ -1,0 +1,109 @@
+// Generic functions and Class<T>. Every line marked ERR or WARN must produce a diagnostic
+// containing the text after the marker, and no other line may produce one.
+class Component {
+	public var owner : String = "";
+	func describe() : String {
+		return "component";
+	}
+}
+
+class Sprite extends Component {
+	public var texture : String = "";
+}
+
+class Body extends Component {
+	public var mass : Float = 1;
+}
+
+class Message {
+	public var id : Int = 0;
+}
+
+foreign class Entity {
+	func addComponent<T>(type : Class<T>) : T;
+	func getComponent<T>(type : Class<T>) : T;
+	func getTyped<T : Component>(type : Class<T>, name : String) : T;
+	static func registerHandler<T : Message>(type : Class<T>, handler : (T) -> Void) : Void;
+}
+
+func first<T>(items : Array<T>) : T {
+	return items[0];
+}
+
+func pair<A, B>(a : A, b : B) : Dictionary<A, B> {
+	var d : Dictionary<A, B> = {};
+	d[a] = b;
+	return d;
+}
+
+func map<T, R>(items : Array<T>, f : (T) -> R) : Array<R> {
+	var out : Array<R> = [];
+	foreach (var x in items) out.append(f(x));
+	return out;
+}
+
+func owners<T : Component>(items : Array<T>) : Array<String> {
+	var out : Array<String> = [];
+	foreach (var c in items) {
+		out.append(c.owner + ":" + c.describe());
+		c.owner = "seen";
+	}
+	return out;
+}
+
+func identity<T>(x : T) : T {
+	return x;
+}
+
+func broken<T>(x : T) : T {
+	var n : Int = x; // ERR: Expected Int but found T
+	print(x.length); // ERR: T has no member 'length'
+	if (x is T) print("?"); // ERR: Cannot test against type parameter T
+	var y := new T(); // ERR: Cannot create an instance of T
+	return 5; // ERR: Expected T but found Int
+}
+
+func twice<T, T>(x : T) : Void { // ERR: Type parameter 'T' is declared twice
+}
+
+func bad<T : Missing>(x : T) : Void { // ERR: Unknown type 'Missing'
+}
+
+// Class<T> values, and inference from them
+var e := new Entity();
+var s := e.getComponent(Sprite);
+var tex : String = s.texture;
+var texN : Int = s.texture; // ERR: Expected Int but found String
+var sNope := s.nope; // ERR: Sprite has no member 'nope'
+var b : Body = e.addComponent(Body);
+var wrong : Sprite = e.getComponent(Body); // ERR: Expected Sprite but found Body
+var typed := e.getTyped(Sprite, "main");
+var notComp := e.getTyped(Message, "x"); // ERR: needs T to be Component, but it is Message
+var cls : Class<Component> = Sprite;
+var cls2 : Class<Sprite> = Component; // ERR: Expected Class<Sprite> but found Class<Component>
+var fromVar := e.getComponent(cls);
+var desc : String = fromVar.describe();
+
+// inference from arguments, and anonymous functions typed from what is known so far
+var n : Int = first([1, 2, 3]);
+var str : String = first(["a"]);
+var bad1 : String = first([1]); // ERR: Expected String but found Int
+var d := pair("a", 1);
+var dv : Int = d["a"];
+var lengths : Array<Int> = map(["a", "bb"], x => x.length);
+var nopes := map(["a"], x => x.nope); // ERR: String has no member 'nope'
+var typedNope := typed.nope; // ERR: Sprite has no member 'nope'
+var nN : String = n; // ERR: Expected String but found Int
+var labels : Array<String> = map([1, 2], x => "#" + x);
+var wrongMap : Array<String> = map([1, 2], x => x * 2); // ERR: Expected Array<String> but found Array<Int>
+Entity.registerHandler(Message, m => print(m.id));
+Entity.registerHandler(Message, m => print(m.nope)); // ERR: Message has no member 'nope'
+Entity.registerHandler(Sprite, m => print(m)); // ERR: needs T to be Message, but it is Sprite
+var widened : Float = identity(1);
+var none := first([]);
+var o : Array<String> = owners([new Sprite(), new Sprite()]);
+var o2 := owners([1, 2]); // ERR: needs T to be Component, but it is Int
+
+// generic functions as values take their constraints, or Any
+var f := first;
+var fromF : Int = f([4]);

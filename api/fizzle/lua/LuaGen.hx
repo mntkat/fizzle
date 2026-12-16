@@ -184,7 +184,7 @@ class LuaGen {
 				case SClass(_):
 					emitClass(classOf.get(i));
 				case SFunc(f):
-					emitFunction(LuaNames.member(it.ns, f.name), false, f.params, f.body, f.ret, f.pos);
+					inGeneric(f, () -> emitFunction(LuaNames.member(it.ns, f.name), false, f.params, f.body, f.ret, f.pos));
 				case SVar(v):
 					final ty = v.type != null ? t.resolveType(v.type, ctx, v.pos) : null;
 					final init = v.init != null ? exprR(v.init) : null;
@@ -320,8 +320,10 @@ class LuaGen {
 					});
 				case FFunc(f):
 					staticCtx = f.modifiers.contains(MStatic);
-					t.resolveType(f.ret, ctx, f.pos);
-					emitFunctionWith(staticCtx ? name : methods, f.name, !staticCtx, f.params, false, () -> statements(f.body));
+					inGeneric(f, () -> {
+						t.resolveType(f.ret, ctx, f.pos);
+						emitFunctionWith(staticCtx ? name : methods, f.name, !staticCtx, f.params, false, () -> statements(f.body));
+					});
 				case FClass(_):
 			}
 		}
@@ -329,6 +331,14 @@ class LuaGen {
 		cls = prevCls;
 		staticCtx = prevStatic;
 		ctx = prevCtx;
+	}
+
+	/** Runs `fn` with generic function `f`'s type parameters in scope. */
+	function inGeneric(f:FuncDecl, fn:() -> Void) {
+		final saved = ctx;
+		ctx = t.project.genericCtx(f, ctx);
+		fn();
+		ctx = saved;
 	}
 
 	/** A namespace-level or global function. */
@@ -422,8 +432,8 @@ class LuaGen {
 				line('local $lua' + (value != null ? ' = $value' : ""));
 
 			case SFunc(f):
-				final lua = declare(f.name, null, t.resolveType(f.ret, ctx));
-				emitFunction(lua, true, f.params, f.body, f.ret, f.pos);
+				final lua = declare(f.name, null, t.resolveType(f.ret, t.project.genericCtx(f, ctx)));
+				inGeneric(f, () -> emitFunction(lua, true, f.params, f.body, f.ret, f.pos));
 
 			case SClass(c):
 				t.error('Class ${c.name} must be declared at the top level or directly in a namespace', s.pos);

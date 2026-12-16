@@ -217,6 +217,7 @@ __fizzle_sema_Sym = _hx_e()
 __fizzle_sema_Ty = _hx_e()
 __fizzle_sema_Project = _hx_e()
 __fizzle_sema_Report = _hx_e()
+__fizzle_sema_TypeParamInfo = _hx_e()
 __fizzle_sema_FileInfo = _hx_e()
 __fizzle_sema_NsInfo = _hx_e()
 __fizzle_sema_MemberKind = _hx_e()
@@ -2364,16 +2365,48 @@ __fizzle_Parser.prototype.parseFunc = function(self,mods,start,foreign)
   end;
   self:expectKw(__fizzle_Keyword.KFunc);
   local name = self:expectIdent("function name");
-  local params = self:parseParams();
-  local ret = (function() 
+  local typeParams = (function() 
     local _hx_1
-    if (self:acceptOp(":")) then 
-    _hx_1 = self:parseType(); else 
+    if (self:checkOp("<")) then 
+    _hx_1 = self:parseTypeParams(); else 
     _hx_1 = nil; end
     return _hx_1
   end )();
+  local params = self:parseParams();
+  local ret = (function() 
+    local _hx_2
+    if (self:acceptOp(":")) then 
+    _hx_2 = self:parseType(); else 
+    _hx_2 = nil; end
+    return _hx_2
+  end )();
   local body = self:parseMemberBody(foreign);
-  do return _hx_o({__fields__={modifiers=true,name=true,params=true,ret=true,body=true,pos=true},modifiers=mods,name=name,params=params,ret=ret,body=body,pos=self:span(start)}) end
+  local f = _hx_o({__fields__={modifiers=true,name=true,params=true,ret=true,body=true,pos=true},modifiers=mods,name=name,params=params,ret=ret,body=body,pos=self:span(start)});
+  if (typeParams ~= nil) then 
+    f.typeParams = typeParams;
+  end;
+  do return f end
+end
+__fizzle_Parser.prototype.parseTypeParams = function(self) 
+  self:expectOp("<");
+  local out = _hx_tab_array({}, 0);
+  local _hx_do_first_1 = true;
+  while (self:acceptOp(",")) or _hx_do_first_1 do 
+    _hx_do_first_1 = false;
+    
+    local start = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].pos;
+    local name = self:expectIdent("type parameter name");
+    local constraint = (function() 
+      local _hx_1
+      if (self:acceptOp(":")) then 
+      _hx_1 = self:parseType(); else 
+      _hx_1 = nil; end
+      return _hx_1
+    end )();
+    out:push(_hx_o({__fields__={name=true,constraint=true,pos=true},name=name,constraint=constraint,pos=self:span(start)}));
+  end;
+  self:expectOp(">", "to close type parameters");
+  do return out end
 end
 __fizzle_Parser.prototype.parseMemberBody = function(self,foreign) 
   if (foreign) then 
@@ -2935,6 +2968,26 @@ end
 __fizzle_Printer.printExpr = function(e) 
   do return __fizzle_Printer.new():expr(e, 0) end;
 end
+__fizzle_Printer.typeParams = function(tps) 
+  if ((tps == nil) or (tps.length == 0)) then 
+    do return "" end;
+  end;
+  local _g = _hx_tab_array({}, 0);
+  local _g1 = 0;
+  while (_g1 < tps.length) do _hx_do_first_1 = false;
+    
+    local tp = tps[_g1];
+    _g1 = _g1 + 1;
+    _g:push(Std.string(tp.name) .. Std.string(((function() 
+      local _hx_1
+      if (tp.constraint ~= nil) then 
+      _hx_1 = Std.string(" : ") .. Std.string(__fizzle_Printer.type(tp.constraint)); else 
+      _hx_1 = ""; end
+      return _hx_1
+    end )())));
+  end;
+  do return Std.string(Std.string("<") .. Std.string(_g:join(", "))) .. Std.string(">") end;
+end
 __fizzle_Printer.type = function(t) 
   local tmp = t[1];
   if (tmp) == 0 then 
@@ -3101,7 +3154,7 @@ __fizzle_Printer.prototype.stmt = function(self,s)
     self:line(self:varDecl(v));
   elseif (tmp) == 4 then 
     local f = _g[2];
-    self:line(Std.string(Std.string(Std.string(self:mods(f.modifiers)) .. Std.string((Std.string(Std.string(Std.string(Std.string("func ") .. Std.string(f.name)) .. Std.string("(")) .. Std.string(self:params(f.params))) .. Std.string(")")))) .. Std.string(((function() 
+    self:line(Std.string(Std.string(Std.string(self:mods(f.modifiers)) .. Std.string((Std.string(Std.string(Std.string(Std.string(Std.string("func ") .. Std.string(f.name)) .. Std.string(__fizzle_Printer.typeParams(f.typeParams))) .. Std.string("(")) .. Std.string(self:params(f.params))) .. Std.string(")")))) .. Std.string(((function() 
       local _hx_2
       if (f.ret ~= nil) then 
       _hx_2 = Std.string(" : ") .. Std.string(__fizzle_Printer.type(f.ret)); else 
@@ -3340,7 +3393,7 @@ __fizzle_Printer.prototype.classDecl = function(self,c)
       else
         local f = _g;
         if (foreign) then 
-          member(Std.string(Std.string(self:mods(f.modifiers)) .. Std.string((Std.string(Std.string(Std.string(Std.string("func ") .. Std.string(f.name)) .. Std.string("(")) .. Std.string(self:params(f.params))) .. Std.string(")")))) .. Std.string(((function() 
+          member(Std.string(Std.string(self:mods(f.modifiers)) .. Std.string((Std.string(Std.string(Std.string(Std.string(Std.string("func ") .. Std.string(f.name)) .. Std.string(__fizzle_Printer.typeParams(f.typeParams))) .. Std.string("(")) .. Std.string(self:params(f.params))) .. Std.string(")")))) .. Std.string(((function() 
             local _hx_4
             if (f.ret ~= nil) then 
             _hx_4 = Std.string(" : ") .. Std.string(__fizzle_Printer.type(f.ret)); else 
@@ -4565,17 +4618,17 @@ __fizzle_lua_LuaGen.prototype.generate = function(self)
     if (kindOf[i] == nil) then 
       break;
     end;
-    local it = items[i];
-    self.ctx = _hx_o({__fields__={file=true,ns=true},file=self.file,ns=it.ns});
-    self.target = it.stmt.pos.line;
+    local it = _hx_tab_array({[0]=items[i]}, 1);
+    self.ctx = _hx_o({__fields__={file=true,ns=true},file=self.file,ns=it[0].ns});
+    self.target = it[0].stmt.pos.line;
     self:line(Std.string(Std.string("__def[") .. Std.string((order:indexOf(i) + 1))) .. Std.string("] = function()"));
     self.indent = self.indent + 1;
-    local _g = it.stmt.stmt;
+    local _g = it[0].stmt.stmt;
     local tmp = _g[1];
     if (tmp) == 2 then 
       local name = _g[2];
       local arg = _g[3];
-      self:directive(name, arg, it.stmt.pos);
+      self:directive(name, arg, it[0].stmt.pos);
     elseif (tmp) == 3 then 
       local v = _g[2];
       local ty = (function() 
@@ -4592,7 +4645,7 @@ __fizzle_lua_LuaGen.prototype.generate = function(self)
         _hx_5 = nil; end
         return _hx_5
       end )();
-      self:line(Std.string(Std.string(Std.string("") .. Std.string(__fizzle_lua_LuaNames.member(it.ns, v.name))) .. Std.string(" = ")) .. Std.string(((function() 
+      self:line(Std.string(Std.string(Std.string("") .. Std.string(__fizzle_lua_LuaNames.member(it[0].ns, v.name))) .. Std.string(" = ")) .. Std.string(((function() 
         local _hx_6
         if (init ~= nil) then 
         _hx_6 = init.code; else 
@@ -4600,8 +4653,12 @@ __fizzle_lua_LuaGen.prototype.generate = function(self)
         return _hx_6
       end )())));
     elseif (tmp) == 4 then 
-      local f = _g[2];
-      self:emitFunction(__fizzle_lua_LuaNames.member(it.ns, f.name), false, f.params, f.body, f.ret, f.pos);
+      local f = _hx_tab_array({[0]=_g[2]}, 1);
+      self:inGeneric(f[0], (function(f,it) 
+        do return function() 
+          _gthis:emitFunction(__fizzle_lua_LuaNames.member(it[0].ns, f[0].name), false, f[0].params, f[0].body, f[0].ret, f[0].pos);
+        end end;
+      end)(f, it));
     elseif (tmp) == 5 then 
       local _g = _g[2];
       local ret = classOf_h[i];
@@ -4609,7 +4666,7 @@ __fizzle_lua_LuaGen.prototype.generate = function(self)
         ret = nil;
       end;
       self:emitClass(ret);else
-    self:statementInBlock(it.stmt, true); end;
+    self:statementInBlock(it[0].stmt, true); end;
     self.indent = self.indent - 1;
     self:line("end");until true
     if _hx_continue_1 then 
@@ -4786,16 +4843,20 @@ __fizzle_lua_LuaGen.prototype.emitClass = function(self,c)
     elseif (tmp) == 1 then 
       local f = _hx_tab_array({[0]=_g[2]}, 1);
       self.staticCtx = f[0].modifiers:contains(__fizzle_Modifier.MStatic);
-      self.t:resolveType(f[0].ret, self.ctx, f[0].pos);
-      self:emitFunctionWith((function() 
-        local _hx_4
-        if (self.staticCtx) then 
-        _hx_4 = name; else 
-        _hx_4 = methods; end
-        return _hx_4
-      end )(), f[0].name, not self.staticCtx, f[0].params, false, (function(f) 
+      self:inGeneric(f[0], (function(f) 
         do return function() 
-          _gthis:statements(f[0].body);
+          _gthis.t:resolveType(f[0].ret, _gthis.ctx, f[0].pos);
+          _gthis:emitFunctionWith((function() 
+            local _hx_4
+            if (_gthis.staticCtx) then 
+            _hx_4 = name; else 
+            _hx_4 = methods; end
+            return _hx_4
+          end )(), f[0].name, not _gthis.staticCtx, f[0].params, false, (function(f) 
+            do return function() 
+              _gthis:statements(f[0].body);
+            end end;
+          end)(f));
         end end;
       end)(f));
     elseif (tmp) == 2 then 
@@ -4829,6 +4890,12 @@ __fizzle_lua_LuaGen.prototype.emitClass = function(self,c)
   self.cls = prevCls;
   self.staticCtx = prevStatic;
   self.ctx = prevCtx;
+end
+__fizzle_lua_LuaGen.prototype.inGeneric = function(self,f,fn) 
+  local saved = self.ctx;
+  self.ctx = self.t.project:genericCtx(f, self.ctx);
+  fn();
+  self.ctx = saved;
 end
 __fizzle_lua_LuaGen.prototype.emitFunction = function(self,target,isLocal,params,body,ret,pos) 
   local _gthis = self;
@@ -4938,6 +5005,7 @@ __fizzle_lua_LuaGen.prototype.statementInBlock = function(self,s,isLast)
   end;
 end
 __fizzle_lua_LuaGen.prototype.statement = function(self,s) 
+  local _gthis = self;
   self.target = s.pos.line;
   local _g = s.stmt;
   local tmp = _g[1];
@@ -4994,8 +5062,10 @@ __fizzle_lua_LuaGen.prototype.statement = function(self,s)
     end )())));
   elseif (tmp) == 4 then 
     local f = _g[2];
-    local lua = self:declare(f.name, nil, self.t:resolveType(f.ret, self.ctx));
-    self:emitFunction(lua, true, f.params, f.body, f.ret, f.pos);
+    local lua = self:declare(f.name, nil, self.t:resolveType(f.ret, self.t.project:genericCtx(f, self.ctx)));
+    self:inGeneric(f, function() 
+      _gthis:emitFunction(lua, true, f.params, f.body, f.ret, f.pos);
+    end);
   elseif (tmp) == 5 then 
     local c = _g[2];
     self.t:error(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" must be declared at the top level or directly in a namespace"), s.pos);
@@ -6983,6 +7053,31 @@ __fizzle_lua_LuaTranspiler.longString = function(s)
   end;
   do return Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("[") .. Std.string(eq)) .. Std.string("[\n")) .. Std.string(s)) .. Std.string("]")) .. Std.string(eq)) .. Std.string("]") end;
 end
+__fizzle_lua_LuaTranspiler.erased = function(t) 
+  if (t == nil) then 
+    do return nil end;
+  else
+    local tmp = t[1];
+    if (tmp) == 5 then 
+      local e = t[2];
+      do return __fizzle_sema_Ty.TyArray(__fizzle_lua_LuaTranspiler.erased(e)) end;
+    elseif (tmp) == 6 then 
+      local k = t[2];
+      local v = t[3];
+      do return __fizzle_sema_Ty.TyDict(__fizzle_lua_LuaTranspiler.erased(k), __fizzle_lua_LuaTranspiler.erased(v)) end;
+    elseif (tmp) == 11 then 
+      local _g = t[2];
+      do return nil end;
+    elseif (tmp) == 12 then 
+      local p = t[2];
+      do return __fizzle_lua_LuaTranspiler.erased(p.constraint) end;
+    elseif (tmp) == 13 then 
+      local _g = t[2];
+      local _g = t[3];
+      do return nil end;else
+    do return t end; end;
+  end;
+end
 __fizzle_lua_LuaTranspiler.prototype = _hx_e();
 __fizzle_lua_LuaTranspiler.prototype.get_errors = function(self) 
   do return self.project.report.errors end
@@ -7053,13 +7148,13 @@ __fizzle_lua_LuaTranspiler.prototype.lookup = function(self,name,ctx)
   do return self.project:lookup(name, ctx) end
 end
 __fizzle_lua_LuaTranspiler.prototype.resolveType = function(self,t,ctx,warnPos) 
-  do return self.project:resolveType(t, ctx, (function() 
+  do return __fizzle_lua_LuaTranspiler.erased(self.project:resolveType(t, ctx, (function() 
     local _hx_1
     if (self.typeCheck) then 
     _hx_1 = nil; else 
     _hx_1 = warnPos; end
     return _hx_1
-  end )()) end
+  end )())) end
 end
 
 __fizzle_lua_LuaTranspiler.prototype.__class__ =  __fizzle_lua_LuaTranspiler
@@ -7631,7 +7726,7 @@ __fizzle_sema_Sym.SymVar = function(v) local _x = _hx_tab_array({[0]="SymVar",2,
 __fizzle_sema_Sym.SymFunc = function(f) local _x = _hx_tab_array({[0]="SymFunc",3,f,__enum__=__fizzle_sema_Sym}, 3); return _x; end 
 __fizzle_sema_Sym.SymBuiltin = function(name,ret) local _x = _hx_tab_array({[0]="SymBuiltin",4,name,ret,__enum__=__fizzle_sema_Sym}, 4); return _x; end 
 __fizzle_sema_Sym.__empty_constructs__ = _hx_tab_array({}, 0)
-_hxClasses["fizzle.sema.Ty"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="TyString","TyInt","TyFloat","TyBool","TyVoid","TyArray","TyDict","TyClass","TyAny","TyNull","TyFun"},11)}
+_hxClasses["fizzle.sema.Ty"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="TyString","TyInt","TyFloat","TyBool","TyVoid","TyArray","TyDict","TyClass","TyAny","TyNull","TyFun","TyClassOf","TyParam","TyGeneric"},14)}
 __fizzle_sema_Ty = _hxClasses["fizzle.sema.Ty"];
 __fizzle_sema_Ty.TyString = _hx_tab_array({[0]="TyString",0,__enum__ = __fizzle_sema_Ty},2)
 
@@ -7651,6 +7746,9 @@ __fizzle_sema_Ty.TyAny = _hx_tab_array({[0]="TyAny",8,__enum__ = __fizzle_sema_T
 __fizzle_sema_Ty.TyNull = _hx_tab_array({[0]="TyNull",9,__enum__ = __fizzle_sema_Ty},2)
 
 __fizzle_sema_Ty.TyFun = function(params,minArgs,ret,variadic) local _x = _hx_tab_array({[0]="TyFun",10,params,minArgs,ret,variadic,__enum__=__fizzle_sema_Ty}, 6); return _x; end 
+__fizzle_sema_Ty.TyClassOf = function(of) local _x = _hx_tab_array({[0]="TyClassOf",11,of,__enum__=__fizzle_sema_Ty}, 3); return _x; end 
+__fizzle_sema_Ty.TyParam = function(p) local _x = _hx_tab_array({[0]="TyParam",12,p,__enum__=__fizzle_sema_Ty}, 3); return _x; end 
+__fizzle_sema_Ty.TyGeneric = function(params,fn) local _x = _hx_tab_array({[0]="TyGeneric",13,params,fn,__enum__=__fizzle_sema_Ty}, 4); return _x; end 
 __fizzle_sema_Ty.__empty_constructs__ = _hx_tab_array({[0] = __fizzle_sema_Ty.TyString,__fizzle_sema_Ty.TyInt,__fizzle_sema_Ty.TyFloat,__fizzle_sema_Ty.TyBool,__fizzle_sema_Ty.TyVoid,__fizzle_sema_Ty.TyAny,__fizzle_sema_Ty.TyNull}, 7)
 
 __fizzle_sema_Project.new = function(rootDir) 
@@ -7661,6 +7759,7 @@ end
 __fizzle_sema_Project.super = function(self,rootDir) 
   self.analyzed = false;
   self.byPath = __haxe_ds_StringMap.new();
+  self.typeParamsByDecl = __haxe_ds_ObjectMap.new();
   self.classByDecl = __haxe_ds_ObjectMap.new();
   self.classes = _hx_tab_array({}, 0);
   self.rootNs = __fizzle_sema_NsInfo.new("", "", nil);
@@ -8736,68 +8835,236 @@ __fizzle_sema_Project.prototype.resolveType = function(self,t,ctx,reportPos,asEr
   end;
   local tmp = t[1];
   if (tmp) == 0 then 
-    local path = t[2];
-    local params = t[3];
-    local _g = _hx_tab_array({}, 0);
-    local _g1 = 0;
-    while (_g1 < params.length) do _hx_do_first_1 = false;
-      
-      local x = params[_g1];
-      _g1 = _g1 + 1;
-      _g:push(self:resolveType(x, ctx, reportPos, asError));
-    end;
-    local p = _g;
-    local builtinName = nil;
-    local _g = self:resolvePath(path, ctx);
-    if (_g == nil) then 
-      if (path.length == 1) then 
-        builtinName = path[0];
-      end;
-    else
-      local tmp = _g[1];
-      if (tmp) == 1 then 
-        local c = _g[2];
-        do return __fizzle_sema_Ty.TyClass(c) end;
-      elseif (tmp) == 2 then 
-        local v = _g[2];
-        if (((path.length > 0) and __fizzle_sema_Project.isRequireVar(v.decl)) and (p.length == 0)) then 
+    local _g = t[2];
+    local _g1 = t[3];
+    if (_g.length == 1) then 
+      if (_g1.length == 0) then 
+        local name = _g[0];
+        if ((ctx.typeParams ~= nil) and (ctx.typeParams.h[name] ~= nil)) then 
+          local ret = ctx.typeParams.h[name];
+          do return __fizzle_sema_Ty.TyParam((function() 
+            local _hx_1
+            if (ret == __haxe_ds_StringMap.tnull) then 
+            _hx_1 = nil; else 
+            _hx_1 = ret; end
+            return _hx_1
+          end )()) end;
+        else
+          local path = _g;
+          local params = _g1;
+          local _g = _hx_tab_array({}, 0);
+          local _g1 = 0;
+          while (_g1 < params.length) do _hx_do_first_1 = false;
+            
+            local x = params[_g1];
+            _g1 = _g1 + 1;
+            _g:push(self:resolveType(x, ctx, reportPos, asError));
+          end;
+          local p = _g;
+          local builtinName = nil;
+          local _g = self:resolvePath(path, ctx);
+          if (_g == nil) then 
+            if (path.length == 1) then 
+              builtinName = path[0];
+            end;
+          else
+            local tmp = _g[1];
+            if (tmp) == 1 then 
+              local c = _g[2];
+              do return __fizzle_sema_Ty.TyClass(c) end;
+            elseif (tmp) == 2 then 
+              local v = _g[2];
+              if (((path.length > 0) and __fizzle_sema_Project.isRequireVar(v.decl)) and (p.length == 0)) then 
+                do return nil end;
+              end;
+            elseif (tmp) == 4 then 
+              local _g1 = _g[3];
+              local n = _g[2];
+              builtinName = n;else end;
+          end;
+          if (builtinName ~= nil) then 
+            if (builtinName ~= nil) then 
+              local builtinName = builtinName;
+              if (builtinName) == "Array" then 
+                do return __fizzle_sema_Ty.TyArray(p[0]) end;
+              elseif (builtinName) == "Bool" then 
+                do return __fizzle_sema_Ty.TyBool end;
+              elseif (builtinName) == "Class" then 
+                do return __fizzle_sema_Ty.TyClassOf((function() 
+                  local _hx_2
+                  if (p[0] == nil) then 
+                  _hx_2 = __fizzle_sema_Ty.TyAny; else 
+                  _hx_2 = p[0]; end
+                  return _hx_2
+                end )()) end;
+              elseif (builtinName) == "Any" or (builtinName) == "Dynamic" or (builtinName) == "Object" then 
+                do return nil end;
+              elseif (builtinName) == "Int" or (builtinName) == "Long" then 
+                do return __fizzle_sema_Ty.TyInt end;
+              elseif (builtinName) == "Dictionary" or (builtinName) == "Map" then 
+                do return __fizzle_sema_Ty.TyDict(p[0], p[1]) end;
+              elseif (builtinName) == "Double" or (builtinName) == "Float" or (builtinName) == "Number" then 
+                do return __fizzle_sema_Ty.TyFloat end;
+              elseif (builtinName) == "String" then 
+                do return __fizzle_sema_Ty.TyString end;
+              elseif (builtinName) == "Void" then 
+                do return __fizzle_sema_Ty.TyVoid end;else end;
+            end;
+          end;
+          if (reportPos ~= nil) then 
+            local msg = Std.string(Std.string("Unknown type '") .. Std.string(path:join("."))) .. Std.string("'");
+            if (asError) then 
+              self.report:error(msg, reportPos);
+            else
+              self.report:warn(msg, reportPos);
+            end;
+          end;
           do return nil end;
         end;
-      elseif (tmp) == 4 then 
-        local _g1 = _g[3];
-        local n = _g[2];
-        builtinName = n;else end;
-    end;
-    if (builtinName ~= nil) then 
-      if (builtinName ~= nil) then 
-        local builtinName = builtinName;
-        if (builtinName) == "Array" then 
-          do return __fizzle_sema_Ty.TyArray(p[0]) end;
-        elseif (builtinName) == "Bool" then 
-          do return __fizzle_sema_Ty.TyBool end;
-        elseif (builtinName) == "Any" or (builtinName) == "Dynamic" or (builtinName) == "Object" then 
-          do return nil end;
-        elseif (builtinName) == "Int" or (builtinName) == "Long" then 
-          do return __fizzle_sema_Ty.TyInt end;
-        elseif (builtinName) == "Dictionary" or (builtinName) == "Map" then 
-          do return __fizzle_sema_Ty.TyDict(p[0], p[1]) end;
-        elseif (builtinName) == "Double" or (builtinName) == "Float" or (builtinName) == "Number" then 
-          do return __fizzle_sema_Ty.TyFloat end;
-        elseif (builtinName) == "String" then 
-          do return __fizzle_sema_Ty.TyString end;
-        elseif (builtinName) == "Void" then 
-          do return __fizzle_sema_Ty.TyVoid end;else end;
-      end;
-    end;
-    if (reportPos ~= nil) then 
-      local msg = Std.string(Std.string("Unknown type '") .. Std.string(path:join("."))) .. Std.string("'");
-      if (asError) then 
-        self.report:error(msg, reportPos);
       else
-        self.report:warn(msg, reportPos);
+        local path = _g;
+        local params = _g1;
+        local _g = _hx_tab_array({}, 0);
+        local _g1 = 0;
+        while (_g1 < params.length) do _hx_do_first_1 = false;
+          
+          local x = params[_g1];
+          _g1 = _g1 + 1;
+          _g:push(self:resolveType(x, ctx, reportPos, asError));
+        end;
+        local p = _g;
+        local builtinName = nil;
+        local _g = self:resolvePath(path, ctx);
+        if (_g == nil) then 
+          if (path.length == 1) then 
+            builtinName = path[0];
+          end;
+        else
+          local tmp = _g[1];
+          if (tmp) == 1 then 
+            local c = _g[2];
+            do return __fizzle_sema_Ty.TyClass(c) end;
+          elseif (tmp) == 2 then 
+            local v = _g[2];
+            if (((path.length > 0) and __fizzle_sema_Project.isRequireVar(v.decl)) and (p.length == 0)) then 
+              do return nil end;
+            end;
+          elseif (tmp) == 4 then 
+            local _g1 = _g[3];
+            local n = _g[2];
+            builtinName = n;else end;
+        end;
+        if (builtinName ~= nil) then 
+          if (builtinName ~= nil) then 
+            local builtinName = builtinName;
+            if (builtinName) == "Array" then 
+              do return __fizzle_sema_Ty.TyArray(p[0]) end;
+            elseif (builtinName) == "Bool" then 
+              do return __fizzle_sema_Ty.TyBool end;
+            elseif (builtinName) == "Class" then 
+              do return __fizzle_sema_Ty.TyClassOf((function() 
+                local _hx_3
+                if (p[0] == nil) then 
+                _hx_3 = __fizzle_sema_Ty.TyAny; else 
+                _hx_3 = p[0]; end
+                return _hx_3
+              end )()) end;
+            elseif (builtinName) == "Any" or (builtinName) == "Dynamic" or (builtinName) == "Object" then 
+              do return nil end;
+            elseif (builtinName) == "Int" or (builtinName) == "Long" then 
+              do return __fizzle_sema_Ty.TyInt end;
+            elseif (builtinName) == "Dictionary" or (builtinName) == "Map" then 
+              do return __fizzle_sema_Ty.TyDict(p[0], p[1]) end;
+            elseif (builtinName) == "Double" or (builtinName) == "Float" or (builtinName) == "Number" then 
+              do return __fizzle_sema_Ty.TyFloat end;
+            elseif (builtinName) == "String" then 
+              do return __fizzle_sema_Ty.TyString end;
+            elseif (builtinName) == "Void" then 
+              do return __fizzle_sema_Ty.TyVoid end;else end;
+          end;
+        end;
+        if (reportPos ~= nil) then 
+          local msg = Std.string(Std.string("Unknown type '") .. Std.string(path:join("."))) .. Std.string("'");
+          if (asError) then 
+            self.report:error(msg, reportPos);
+          else
+            self.report:warn(msg, reportPos);
+          end;
+        end;
+        do return nil end;
       end;
+    else
+      local path = _g;
+      local params = _g1;
+      local _g = _hx_tab_array({}, 0);
+      local _g1 = 0;
+      while (_g1 < params.length) do _hx_do_first_1 = false;
+        
+        local x = params[_g1];
+        _g1 = _g1 + 1;
+        _g:push(self:resolveType(x, ctx, reportPos, asError));
+      end;
+      local p = _g;
+      local builtinName = nil;
+      local _g = self:resolvePath(path, ctx);
+      if (_g == nil) then 
+        if (path.length == 1) then 
+          builtinName = path[0];
+        end;
+      else
+        local tmp = _g[1];
+        if (tmp) == 1 then 
+          local c = _g[2];
+          do return __fizzle_sema_Ty.TyClass(c) end;
+        elseif (tmp) == 2 then 
+          local v = _g[2];
+          if (((path.length > 0) and __fizzle_sema_Project.isRequireVar(v.decl)) and (p.length == 0)) then 
+            do return nil end;
+          end;
+        elseif (tmp) == 4 then 
+          local _g1 = _g[3];
+          local n = _g[2];
+          builtinName = n;else end;
+      end;
+      if (builtinName ~= nil) then 
+        if (builtinName ~= nil) then 
+          local builtinName = builtinName;
+          if (builtinName) == "Array" then 
+            do return __fizzle_sema_Ty.TyArray(p[0]) end;
+          elseif (builtinName) == "Bool" then 
+            do return __fizzle_sema_Ty.TyBool end;
+          elseif (builtinName) == "Class" then 
+            do return __fizzle_sema_Ty.TyClassOf((function() 
+              local _hx_4
+              if (p[0] == nil) then 
+              _hx_4 = __fizzle_sema_Ty.TyAny; else 
+              _hx_4 = p[0]; end
+              return _hx_4
+            end )()) end;
+          elseif (builtinName) == "Any" or (builtinName) == "Dynamic" or (builtinName) == "Object" then 
+            do return nil end;
+          elseif (builtinName) == "Int" or (builtinName) == "Long" then 
+            do return __fizzle_sema_Ty.TyInt end;
+          elseif (builtinName) == "Dictionary" or (builtinName) == "Map" then 
+            do return __fizzle_sema_Ty.TyDict(p[0], p[1]) end;
+          elseif (builtinName) == "Double" or (builtinName) == "Float" or (builtinName) == "Number" then 
+            do return __fizzle_sema_Ty.TyFloat end;
+          elseif (builtinName) == "String" then 
+            do return __fizzle_sema_Ty.TyString end;
+          elseif (builtinName) == "Void" then 
+            do return __fizzle_sema_Ty.TyVoid end;else end;
+        end;
+      end;
+      if (reportPos ~= nil) then 
+        local msg = Std.string(Std.string("Unknown type '") .. Std.string(path:join("."))) .. Std.string("'");
+        if (asError) then 
+          self.report:error(msg, reportPos);
+        else
+          self.report:warn(msg, reportPos);
+        end;
+      end;
+      do return nil end;
     end;
-    do return nil end;
   elseif (tmp) == 1 then 
     local of = t[2];
     do return __fizzle_sema_Ty.TyArray(self:resolveType(of, ctx, reportPos, asError)) end;
@@ -8812,22 +9079,86 @@ __fizzle_sema_Project.prototype.resolveType = function(self,t,ctx,reportPos,asEr
       _g1 = _g1 + 1;
       local t = self:resolveType(a, ctx, reportPos, asError);
       _g:push((function() 
-        local _hx_1
+        local _hx_5
         if (t == nil) then 
-        _hx_1 = __fizzle_sema_Ty.TyAny; else 
-        _hx_1 = t; end
-        return _hx_1
+        _hx_5 = __fizzle_sema_Ty.TyAny; else 
+        _hx_5 = t; end
+        return _hx_5
       end )());
     end;
     local args = args.length;
     local t = self:resolveType(ret, ctx, reportPos, asError);
     do return __fizzle_sema_Ty.TyFun(_g, args, (function() 
-      local _hx_2
+      local _hx_6
       if (t == nil) then 
-      _hx_2 = __fizzle_sema_Ty.TyAny; else 
-      _hx_2 = t; end
-      return _hx_2
+      _hx_6 = __fizzle_sema_Ty.TyAny; else 
+      _hx_6 = t; end
+      return _hx_6
     end )(), false) end; end;
+end
+__fizzle_sema_Project.prototype.typeParamsOf = function(self,f,ctx) 
+  if ((f.typeParams == nil) or (f.typeParams.length == 0)) then 
+    do return _hx_tab_array({}, 0) end;
+  else
+    do return self:genericInfo(f, ctx).infos end;
+  end;
+end
+__fizzle_sema_Project.prototype.genericCtx = function(self,f,ctx) 
+  if ((f.typeParams == nil) or (f.typeParams.length == 0)) then 
+    do return ctx end;
+  else
+    do return self:genericInfo(f, ctx).ctx end;
+  end;
+end
+__fizzle_sema_Project.prototype.genericInfo = function(self,f,ctx) 
+  local map = (function() 
+    local _hx_1
+    if (ctx.typeParams ~= nil) then 
+    _hx_1 = ctx.typeParams:copy(); else 
+    _hx_1 = __haxe_ds_StringMap.new(); end
+    return _hx_1
+  end )();
+  local inner = _hx_o({__fields__={file=true,ns=true,typeParams=true},file=ctx.file,ns=ctx.ns,typeParams=map});
+  local infos = self.typeParamsByDecl.h[f];
+  local fresh = infos == nil;
+  if (fresh) then 
+    local _g = _hx_tab_array({}, 0);
+    local _g1 = 0;
+    local _g2 = f.typeParams;
+    while (_g1 < _g2.length) do _hx_do_first_1 = false;
+      
+      local tp = _g2[_g1];
+      _g1 = _g1 + 1;
+      _g:push(__fizzle_sema_TypeParamInfo.new(tp.name));
+    end;
+    infos = _g;
+    local _this = self.typeParamsByDecl;
+    _this.h[f] = infos;
+    _this.k[f] = true;
+  end;
+  local _g = 0;
+  while (_g < infos.length) do _hx_do_first_1 = false;
+    
+    local i = infos[_g];
+    _g = _g + 1;
+    local key = i.name;
+    if (i == nil) then 
+      map.h[key] = __haxe_ds_StringMap.tnull;
+    else
+      map.h[key] = i;
+    end;
+  end;
+  if (fresh) then 
+    local _g = 0;
+    local _g1 = infos.length;
+    while (_g < _g1) do _hx_do_first_1 = false;
+      
+      _g = _g + 1;
+      local i = _g - 1;
+      infos[i].constraint = self:resolveType(f.typeParams[i].constraint, inner);
+    end;
+  end;
+  do return _hx_o({__fields__={infos=true,ctx=true},infos=infos,ctx=inner}) end
 end
 __fizzle_sema_Project.prototype.isKnownType = function(self,t,ctx) 
   local _gthis = self;
@@ -8934,6 +9265,20 @@ __fizzle_sema_Report.prototype.sort = function(self)
 end
 
 __fizzle_sema_Report.prototype.__class__ =  __fizzle_sema_Report
+
+__fizzle_sema_TypeParamInfo.new = function(name) 
+  local self = _hx_new(__fizzle_sema_TypeParamInfo.prototype)
+  __fizzle_sema_TypeParamInfo.super(self,name)
+  return self
+end
+__fizzle_sema_TypeParamInfo.super = function(self,name) 
+  self.constraint = nil;
+  self.name = name;
+end
+__fizzle_sema_TypeParamInfo.__name__ = true
+__fizzle_sema_TypeParamInfo.prototype = _hx_e();
+
+__fizzle_sema_TypeParamInfo.prototype.__class__ =  __fizzle_sema_TypeParamInfo
 
 __fizzle_sema_FileInfo.new = function(path,module,program) 
   local self = _hx_new(__fizzle_sema_FileInfo.prototype)
@@ -9162,6 +9507,120 @@ __fizzle_sema_TypeChecker.super = function(self,project)
   self.report = project.report;
 end
 __fizzle_sema_TypeChecker.__name__ = true
+__fizzle_sema_TypeChecker.substitute = function(t,found,tps,toAny) 
+  local sub = function(x) 
+    do return __fizzle_sema_TypeChecker.substitute(x, found, tps, toAny) end;
+  end;
+  local tmp = t[1];
+  if (tmp) == 5 then 
+    local e = t[2];
+    do return __fizzle_sema_Ty.TyArray(sub(__fizzle_sema_TypeChecker.fix(e))) end;
+  elseif (tmp) == 6 then 
+    local k = t[2];
+    local v = t[3];
+    do return __fizzle_sema_Ty.TyDict(sub(__fizzle_sema_TypeChecker.fix(k)), sub(__fizzle_sema_TypeChecker.fix(v))) end;
+  elseif (tmp) == 10 then 
+    local ps = t[2];
+    local m = t[3];
+    local r = t[4];
+    local v = t[5];
+    local _g = _hx_tab_array({}, 0);
+    local _g1 = 0;
+    local _g2 = ps;
+    while (_g1 < _g2.length) do _hx_do_first_1 = false;
+      
+      local i = _g2[_g1];
+      _g1 = _g1 + 1;
+      _g:push(sub(i));
+    end;
+    do return __fizzle_sema_Ty.TyFun(_g, m, sub(r), v) end;
+  elseif (tmp) == 11 then 
+    local c = t[2];
+    do return __fizzle_sema_Ty.TyClassOf(sub(c)) end;
+  elseif (tmp) == 12 then 
+    local tp = t[2];
+    if (tps:contains(tp)) then 
+      local f = found.h[tp];
+      if (f ~= nil) then 
+        do return f end;
+      else
+        if (toAny or (tp.constraint == nil)) then 
+          do return __fizzle_sema_Ty.TyAny end;
+        else
+          do return tp.constraint end;
+        end;
+      end;
+    else
+      do return t end;
+    end;
+  elseif (tmp) == 13 then 
+    local inner = t[2];
+    local fn = t[3];
+    do return __fizzle_sema_Ty.TyGeneric(inner, sub(fn)) end;else
+  do return t end; end;
+end
+__fizzle_sema_TypeChecker.infer = function(param,arg,tps,found) 
+  local tmp = param[1];
+  if (tmp) == 5 then 
+    if (arg[1] == 5) then 
+      local b = arg[2];
+      local a = param[2];
+      __fizzle_sema_TypeChecker.infer(__fizzle_sema_TypeChecker.fix(a), __fizzle_sema_TypeChecker.fix(b), tps, found);
+    end;
+  elseif (tmp) == 6 then 
+    if (arg[1] == 6) then 
+      local k2 = arg[2];
+      local v2 = arg[3];
+      local v1 = param[3];
+      local k1 = param[2];
+      __fizzle_sema_TypeChecker.infer(__fizzle_sema_TypeChecker.fix(k1), __fizzle_sema_TypeChecker.fix(k2), tps, found);
+      __fizzle_sema_TypeChecker.infer(__fizzle_sema_TypeChecker.fix(v1), __fizzle_sema_TypeChecker.fix(v2), tps, found);
+    end;
+  elseif (tmp) == 10 then 
+    local _g = param[3];
+    local _g = param[5];
+    if (arg[1] == 10) then 
+      local _g = arg[3];
+      local _g = arg[5];
+      local p2 = arg[2];
+      local r2 = arg[4];
+      local r1 = param[4];
+      local p1 = param[2];
+      local _g = 0;
+      local _g1 = Std.int(Math.min(p1.length, p2.length));
+      while (_g < _g1) do _hx_do_first_1 = false;
+        
+        _g = _g + 1;
+        local i = _g - 1;
+        __fizzle_sema_TypeChecker.infer(p1[i], p2[i], tps, found);
+      end;
+      __fizzle_sema_TypeChecker.infer(r1, r2, tps, found);
+    end;
+  elseif (tmp) == 11 then 
+    if (arg[1] == 11) then 
+      local b = arg[2];
+      local a = param[2];
+      __fizzle_sema_TypeChecker.infer(a, b, tps, found);
+    end;
+  elseif (tmp) == 12 then 
+    local tp = param[2];
+    if (tps:contains(tp)) then 
+      if ((arg == __fizzle_sema_Ty.TyNull) or (arg == __fizzle_sema_Ty.TyVoid)) then 
+        do return end;
+      end;
+      local had = found.h[tp];
+      if (had == nil) then 
+        found.h[tp] = arg;
+        found.k[tp] = true;
+      else
+        local u = __fizzle_sema_TypeChecker.unify(had, arg);
+        if (u ~= nil) then 
+          found.h[tp] = u;
+          found.k[tp] = true;
+        end;
+      end;
+    end;else end;
+end
 __fizzle_sema_TypeChecker.calleeName = function(e) 
   local _g = e.expr;
   local tmp = _g[1];
@@ -9536,6 +9995,48 @@ __fizzle_sema_TypeChecker.same = function(a,b)
       else
         do return false end;
       end;
+    end;
+  elseif (tmp) == 11 then 
+    if (b[1] == 11) then 
+      local y = b[2];
+      local x = a[2];
+      do return __fizzle_sema_TypeChecker.same(x, y) end;
+    else
+      if (a[1] == b[1]) then 
+        do return a:slice(2).length == 0 end;
+      else
+        do return false end;
+      end;
+    end;
+  elseif (tmp) == 12 then 
+    if (b[1] == 12) then 
+      local y = b[2];
+      local x = a[2];
+      do return x == y end;
+    else
+      if (a[1] == b[1]) then 
+        do return a:slice(2).length == 0 end;
+      else
+        do return false end;
+      end;
+    end;
+  elseif (tmp) == 13 then 
+    if (b[1] == 13) then 
+      local p2 = b[2];
+      local f2 = b[3];
+      local f1 = a[3];
+      local p1 = a[2];
+      if (p1.length == p2.length) then 
+        do return __fizzle_sema_TypeChecker.same(f1, __fizzle_sema_TypeChecker.renamed(f2, p2, p1)) end;
+      else
+        do return false end;
+      end;
+    else
+      if (a[1] == b[1]) then 
+        do return a:slice(2).length == 0 end;
+      else
+        do return false end;
+      end;
     end;else
   if (a[1] == b[1]) then 
     do return a:slice(2).length == 0 end;
@@ -9556,56 +10057,80 @@ __fizzle_sema_TypeChecker.assignable = function(from,to)
   end;
   local tmp = from[1];
   if (tmp) == 1 then 
-    if (to[1] == 2) then 
+    local tmp = to[1];
+    if (tmp) == 2 then 
       do return true end;
-    else
-      do return __fizzle_sema_TypeChecker.same(from, to) end;
-    end;
+    elseif (tmp) == 13 then 
+      local ps = to[2];
+      local f = to[3];
+      do return __fizzle_sema_TypeChecker.assignable(from, __fizzle_sema_TypeChecker.erase(f, ps)) end;else
+    do return __fizzle_sema_TypeChecker.same(from, to) end; end;
   elseif (tmp) == 5 then 
-    if (to[1] == 5) then 
+    local _g = from[2];
+    local tmp = to[1];
+    if (tmp) == 5 then 
       local b = to[2];
-      local a = from[2];
+      local a = _g;
       do return __fizzle_sema_TypeChecker.sameOrAny(__fizzle_sema_TypeChecker.fix(a), __fizzle_sema_TypeChecker.fix(b)) end;
-    else
-      do return __fizzle_sema_TypeChecker.same(from, to) end;
-    end;
+    elseif (tmp) == 13 then 
+      local ps = to[2];
+      local f = to[3];
+      do return __fizzle_sema_TypeChecker.assignable(from, __fizzle_sema_TypeChecker.erase(f, ps)) end;else
+    do return __fizzle_sema_TypeChecker.same(from, to) end; end;
   elseif (tmp) == 6 then 
-    if (to[1] == 6) then 
+    local _g = from[2];
+    local _g1 = from[3];
+    local tmp = to[1];
+    if (tmp) == 6 then 
       local k2 = to[2];
       local v2 = to[3];
-      local v1 = from[3];
-      local k1 = from[2];
+      local v1 = _g1;
+      local k1 = _g;
       if (__fizzle_sema_TypeChecker.sameOrAny(__fizzle_sema_TypeChecker.fix(k1), __fizzle_sema_TypeChecker.fix(k2))) then 
         do return __fizzle_sema_TypeChecker.sameOrAny(__fizzle_sema_TypeChecker.fix(v1), __fizzle_sema_TypeChecker.fix(v2)) end;
       else
         do return false end;
       end;
-    else
-      do return __fizzle_sema_TypeChecker.same(from, to) end;
-    end;
+    elseif (tmp) == 13 then 
+      local ps = to[2];
+      local f = to[3];
+      do return __fizzle_sema_TypeChecker.assignable(from, __fizzle_sema_TypeChecker.erase(f, ps)) end;else
+    do return __fizzle_sema_TypeChecker.same(from, to) end; end;
   elseif (tmp) == 7 then 
-    if (to[1] == 7) then 
+    local _g = from[2];
+    local tmp = to[1];
+    if (tmp) == 7 then 
       local b = to[2];
-      local a = from[2];
+      local a = _g;
       do return a:isSubclassOf(b) end;
-    else
-      do return __fizzle_sema_TypeChecker.same(from, to) end;
-    end;
+    elseif (tmp) == 13 then 
+      local ps = to[2];
+      local f = to[3];
+      do return __fizzle_sema_TypeChecker.assignable(from, __fizzle_sema_TypeChecker.erase(f, ps)) end;else
+    do return __fizzle_sema_TypeChecker.same(from, to) end; end;
   elseif (tmp) == 9 then 
     local tmp = to[1];
     if (tmp) == 1 or (tmp) == 2 or (tmp) == 3 or (tmp) == 4 then 
-      do return false end;else
+      do return false end;
+    elseif (tmp) == 13 then 
+      local _g = to[2];
+      local _g = to[3];
+      do return true end;else
     do return true end; end;
   elseif (tmp) == 10 then 
-    local _g = from[5];
-    if (to[1] == 10) then 
-      local _g = to[5];
+    local _g = from[2];
+    local _g1 = from[3];
+    local _g2 = from[4];
+    local _g3 = from[5];
+    local tmp = to[1];
+    if (tmp) == 10 then 
+      local _g3 = to[5];
       local p2 = to[2];
       local m2 = to[3];
       local r2 = to[4];
-      local r1 = from[4];
-      local m1 = from[3];
-      local p1 = from[2];
+      local r1 = _g2;
+      local m1 = _g1;
+      local p1 = _g;
       local tmp;
       if (m1 <= m2) then 
         local _g = _hx_tab_array({}, 0);
@@ -9636,22 +10161,62 @@ __fizzle_sema_TypeChecker.assignable = function(from,to)
       else
         do return false end;
       end;
+    elseif (tmp) == 13 then 
+      local ps = to[2];
+      local f = to[3];
+      do return __fizzle_sema_TypeChecker.assignable(from, __fizzle_sema_TypeChecker.erase(f, ps)) end;else
+    do return __fizzle_sema_TypeChecker.same(from, to) end; end;
+  elseif (tmp) == 11 then 
+    local _g = from[2];
+    local tmp = to[1];
+    if (tmp) == 11 then 
+      local b = to[2];
+      local a = _g;
+      do return __fizzle_sema_TypeChecker.assignable(a, b) end;
+    elseif (tmp) == 13 then 
+      local ps = to[2];
+      local f = to[3];
+      do return __fizzle_sema_TypeChecker.assignable(from, __fizzle_sema_TypeChecker.erase(f, ps)) end;else
+    do return __fizzle_sema_TypeChecker.same(from, to) end; end;
+  elseif (tmp) == 12 then 
+    local a = from[2];
+    if (not __fizzle_sema_TypeChecker.same(from, to)) then 
+      if (a.constraint ~= nil) then 
+        do return __fizzle_sema_TypeChecker.assignable(a.constraint, to) end;
+      else
+        do return false end;
+      end;
     else
-      do return __fizzle_sema_TypeChecker.same(from, to) end;
-    end;else
-  do return __fizzle_sema_TypeChecker.same(from, to) end; end;
+      do return true end;
+    end;
+  elseif (tmp) == 13 then 
+    local ps = from[2];
+    local f = from[3];
+    do return __fizzle_sema_TypeChecker.assignable(__fizzle_sema_TypeChecker.erase(f, ps), to) end;else
+  if (to[1] == 13) then 
+    local ps = to[2];
+    local f = to[3];
+    do return __fizzle_sema_TypeChecker.assignable(from, __fizzle_sema_TypeChecker.erase(f, ps)) end;
+  else
+    do return __fizzle_sema_TypeChecker.same(from, to) end;
+  end; end;
 end
 __fizzle_sema_TypeChecker.overrides = function(mine,theirs) 
-  if (mine[1] == 10) then 
-    local _g = mine[5];
-    if (theirs[1] == 10) then 
-      local _g = theirs[5];
+  local tmp = mine[1];
+  if (tmp) == 10 then 
+    local _g = mine[2];
+    local _g1 = mine[3];
+    local _g2 = mine[4];
+    local _g3 = mine[5];
+    local tmp = theirs[1];
+    if (tmp) == 10 then 
+      local _g3 = theirs[5];
       local p2 = theirs[2];
       local m2 = theirs[3];
       local r2 = theirs[4];
-      local r1 = mine[4];
-      local m1 = mine[3];
-      local p1 = mine[2];
+      local r1 = _g2;
+      local m1 = _g1;
+      local p1 = _g;
       local tmp;
       if ((p1.length == p2.length) and (m1 == m2)) then 
         local _g = _hx_tab_array({}, 0);
@@ -9674,12 +10239,49 @@ __fizzle_sema_TypeChecker.overrides = function(mine,theirs)
       else
         do return false end;
       end;
+    elseif (tmp) == 13 then 
+      local _g = theirs[2];
+      local _g = theirs[3];
+      do return false end;else
+    do return false end; end;
+  elseif (tmp) == 13 then 
+    if (theirs[1] == 13) then 
+      local p2 = theirs[2];
+      local f2 = theirs[3];
+      local f1 = mine[3];
+      local p1 = mine[2];
+      if (p1.length == p2.length) then 
+        do return __fizzle_sema_TypeChecker.overrides(f1, __fizzle_sema_TypeChecker.renamed(f2, p2, p1)) end;
+      else
+        do return false end;
+      end;
     else
       do return false end;
-    end;
+    end;else
+  if (theirs[1] == 13) then 
+    local _g = theirs[2];
+    local _g = theirs[3];
+    do return false end;
   else
     do return false end;
+  end; end;
+end
+__fizzle_sema_TypeChecker.renamed = function(t,from,to) 
+  local m = __haxe_ds_ObjectMap.new();
+  local _g = 0;
+  local _g1 = from.length;
+  while (_g < _g1) do _hx_do_first_1 = false;
+    
+    _g = _g + 1;
+    local i = _g - 1;
+    local key = from[i];
+    m.h[key] = __fizzle_sema_Ty.TyParam(to[i]);
+    m.k[key] = true;
   end;
+  do return __fizzle_sema_TypeChecker.substitute(t, m, from, true) end;
+end
+__fizzle_sema_TypeChecker.erase = function(fn,tps) 
+  do return __fizzle_sema_TypeChecker.substitute(fn, __haxe_ds_ObjectMap.new(), tps, false) end;
 end
 __fizzle_sema_TypeChecker.unify = function(a,b) 
   if (__fizzle_sema_TypeChecker.same(a, b)) then 
@@ -9781,7 +10383,31 @@ __fizzle_sema_TypeChecker.typeName = function(t)
       _hx_1 = "..."; else 
       _hx_1 = ""; end
       return _hx_1
-    end )()))) .. Std.string(") -> ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(r)) end; end;
+    end )()))) .. Std.string(") -> ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(r)) end;
+  elseif (tmp) == 11 then 
+    local c = t[2];
+    do return Std.string(Std.string("Class<") .. Std.string(__fizzle_sema_TypeChecker.typeName(c))) .. Std.string(">") end;
+  elseif (tmp) == 12 then 
+    local tp = t[2];
+    do return tp.name end;
+  elseif (tmp) == 13 then 
+    local tps = t[2];
+    local fn = t[3];
+    local _g = _hx_tab_array({}, 0);
+    local _g1 = 0;
+    while (_g1 < tps.length) do _hx_do_first_1 = false;
+      
+      local tp = tps[_g1];
+      _g1 = _g1 + 1;
+      _g:push(Std.string(tp.name) .. Std.string(((function() 
+        local _hx_2
+        if (tp.constraint ~= nil) then 
+        _hx_2 = Std.string(" : ") .. Std.string(__fizzle_sema_TypeChecker.typeName(tp.constraint)); else 
+        _hx_2 = ""; end
+        return _hx_2
+      end )())));
+    end;
+    do return Std.string(Std.string(Std.string("<") .. Std.string(_g:join(", "))) .. Std.string(">")) .. Std.string(__fizzle_sema_TypeChecker.typeName(fn)) end; end;
 end
 __fizzle_sema_TypeChecker.isAccessorMethod = function(m) 
   local _g = m.kind;
@@ -10312,18 +10938,22 @@ __fizzle_sema_TypeChecker.prototype.checkTopLevel = function(self,body,ns,f)
       self:checkNsVar(v);
     elseif (tmp) == 4 then 
       local fd = _hx_tab_array({[0]=_g[2]}, 1);
-      local ret = _hx_tab_array({[0]=(function() 
-        local _hx_2
-        if (fd[0].ret ~= nil) then 
-        _hx_2 = self:annotation(fd[0].ret, fd[0].pos); else 
-        _hx_2 = __fizzle_sema_TypeChecker.implicitReturn(fd[0].body); end
-        return _hx_2
-      end )()}, 1);
-      self:withScopes((function(ret,fd) 
+      self:inGeneric(fd[0], (function(fd) 
         do return function() 
-          _gthis:checkFunction(fd[0].params, fd[0].body, ret[0], Std.string(Std.string("Function '") .. Std.string(fd[0].name)) .. Std.string("'"), false, fd[0].pos);
+          local ret = (function() 
+            local _hx_2
+            if (fd[0].ret ~= nil) then 
+            _hx_2 = _gthis:annotation(fd[0].ret, fd[0].pos); else 
+            _hx_2 = __fizzle_sema_TypeChecker.implicitReturn(fd[0].body); end
+            return _hx_2
+          end )();
+          _gthis:withScopes((function(fd) 
+            do return function() 
+              _gthis:checkFunction(fd[0].params, fd[0].body, ret, Std.string(Std.string("Function '") .. Std.string(fd[0].name)) .. Std.string("'"), false, fd[0].pos);
+            end end;
+          end)(fd));
         end end;
-      end)(ret, fd));
+      end)(fd));
     elseif (tmp) == 5 then 
       local cd = _g[2];
       local c = self.p:classOf(cd);
@@ -10467,14 +11097,18 @@ __fizzle_sema_TypeChecker.prototype.checkForeignClass = function(self,c)
       self.staticCtx = v.modifiers:contains(__fizzle_Modifier.MStatic);
       self:annotation(v.type, v.pos);
     elseif (tmp) == 1 then 
-      local f = _g[2];
-      self.staticCtx = f.modifiers:contains(__fizzle_Modifier.MStatic);
-      params(f.params);
-      if (f.ret ~= nil) then 
-        self:annotation(f.ret, f.pos);
-      end;
-      if (f.property ~= nil) then 
-        self:checkAccessor(c, f);
+      local f = _hx_tab_array({[0]=_g[2]}, 1);
+      self.staticCtx = f[0].modifiers:contains(__fizzle_Modifier.MStatic);
+      self:inGeneric(f[0], (function(f) 
+        do return function() 
+          params(f[0].params);
+          if (f[0].ret ~= nil) then 
+            _gthis:annotation(f[0].ret, f[0].pos);
+          end;
+        end end;
+      end)(f));
+      if (f[0].property ~= nil) then 
+        self:checkAccessor(c, f[0]);
       end;
     elseif (tmp) == 2 then 
       local _g1 = _g[2];
@@ -10574,31 +11208,35 @@ __fizzle_sema_TypeChecker.prototype.checkClass = function(self,c)
       if (f[0].property ~= nil) then 
         self:checkAccessor(c, f[0]);
       end;
-      local ret = _hx_tab_array({[0]=(function() 
+      local what = _hx_tab_array({[0]=(function() 
         local _hx_3
-        if (f[0].ret ~= nil) then 
-        _hx_3 = self:annotation(f[0].ret, f[0].pos); else 
-        _hx_3 = __fizzle_sema_TypeChecker.implicitReturn(f[0].body); end
+        if (f[0].property == nil) then 
+        _hx_3 = Std.string(Std.string(Std.string(Std.string("Method '") .. Std.string(label)) .. Std.string(".")) .. Std.string(f[0].name)) .. Std.string("'"); else 
+        _hx_3 = Std.string(((function() 
+          local _hx_4
+          if (StringTools.startsWith(f[0].name, "get_")) then 
+          _hx_4 = "Getter"; else 
+          _hx_4 = "Setter"; end
+          return _hx_4
+        end )())) .. Std.string((Std.string(Std.string(Std.string(Std.string(" '") .. Std.string(label)) .. Std.string(".")) .. Std.string(f[0].property)) .. Std.string("'"))); end
         return _hx_3
       end )()}, 1);
-      local what = _hx_tab_array({[0]=(function() 
-        local _hx_4
-        if (f[0].property == nil) then 
-        _hx_4 = Std.string(Std.string(Std.string(Std.string("Method '") .. Std.string(label)) .. Std.string(".")) .. Std.string(f[0].name)) .. Std.string("'"); else 
-        _hx_4 = Std.string(((function() 
-          local _hx_5
-          if (StringTools.startsWith(f[0].name, "get_")) then 
-          _hx_5 = "Getter"; else 
-          _hx_5 = "Setter"; end
-          return _hx_5
-        end )())) .. Std.string((Std.string(Std.string(Std.string(Std.string(" '") .. Std.string(label)) .. Std.string(".")) .. Std.string(f[0].property)) .. Std.string("'"))); end
-        return _hx_4
-      end )()}, 1);
-      self:withScopes((function(what,ret,f) 
+      self:inGeneric(f[0], (function(what,f) 
         do return function() 
-          _gthis:checkFunction(f[0].params, f[0].body, ret[0], what[0], false, f[0].pos);
+          local ret = (function() 
+            local _hx_5
+            if (f[0].ret ~= nil) then 
+            _hx_5 = _gthis:annotation(f[0].ret, f[0].pos); else 
+            _hx_5 = __fizzle_sema_TypeChecker.implicitReturn(f[0].body); end
+            return _hx_5
+          end )();
+          _gthis:withScopes((function(what,f) 
+            do return function() 
+              _gthis:checkFunction(f[0].params, f[0].body, ret, what[0], false, f[0].pos);
+            end end;
+          end)(what, f));
         end end;
-      end)(what, ret, f));
+      end)(what, f));
     elseif (tmp) == 2 then 
       local _g1 = _g[2];
       local params = _hx_tab_array({[0]=_g[3]}, 1);
@@ -10627,6 +11265,34 @@ __fizzle_sema_TypeChecker.prototype.checkClass = function(self,c)
   self.cls = prevCls;
   self.ctx = prevCtx;
   self.staticCtx = prevStatic;
+end
+__fizzle_sema_TypeChecker.prototype.inGeneric = function(self,f,fn) 
+  if ((f.typeParams == nil) or (f.typeParams.length == 0)) then 
+    fn();
+    do return end;
+  end;
+  local saved = self.ctx;
+  self.ctx = self.p:genericCtx(f, self.ctx);
+  local seen_h = ({});
+  local _g = 0;
+  local _g1 = f.typeParams;
+  while (_g < _g1.length) do _hx_do_first_1 = false;
+    
+    local tp = _g1[_g];
+    _g = _g + 1;
+    if (seen_h[tp.name] ~= nil) then 
+      self.report:error(Std.string(Std.string("Type parameter '") .. Std.string(tp.name)) .. Std.string("' is declared twice"), tp.pos);
+    end;
+    seen_h[tp.name] = true;
+    if (tp.constraint ~= nil) then 
+      self:annotation(tp.constraint, tp.pos);
+    end;
+  end;
+  if (f.property ~= nil) then 
+    self.report:error("A getter or setter cannot have type parameters", f.pos);
+  end;
+  fn();
+  self.ctx = saved;
 end
 __fizzle_sema_TypeChecker.prototype.checkFunction = function(self,params,body,ret,label,isCtor,pos,paramTys,infer) 
   if (infer == nil) then 
@@ -10816,6 +11482,7 @@ __fizzle_sema_TypeChecker.prototype.loop = function(self,s)
   self.loopDepth = self.loopDepth - 1;
 end
 __fizzle_sema_TypeChecker.prototype.checkStmt = function(self,s) 
+  local _gthis = self;
   local _g = s.stmt;
   local tmp = _g[1];
   if (tmp) == 0 then 
@@ -10858,14 +11525,16 @@ __fizzle_sema_TypeChecker.prototype.checkStmt = function(self,s)
   elseif (tmp) == 4 then 
     local f = _g[2];
     self:declare(f.name, self:funcType(f, self.ctx), true, f.pos);
-    local ret = (function() 
-      local _hx_2
-      if (f.ret ~= nil) then 
-      _hx_2 = self:annotation(f.ret, f.pos); else 
-      _hx_2 = __fizzle_sema_TypeChecker.implicitReturn(f.body); end
-      return _hx_2
-    end )();
-    self:checkFunction(f.params, f.body, ret, Std.string(Std.string("Function '") .. Std.string(f.name)) .. Std.string("'"), false, f.pos);
+    self:inGeneric(f, function() 
+      local ret = (function() 
+        local _hx_2
+        if (f.ret ~= nil) then 
+        _hx_2 = _gthis:annotation(f.ret, f.pos); else 
+        _hx_2 = __fizzle_sema_TypeChecker.implicitReturn(f.body); end
+        return _hx_2
+      end )();
+      _gthis:checkFunction(f.params, f.body, ret, Std.string(Std.string("Function '") .. Std.string(f.name)) .. Std.string("'"), false, f.pos);
+    end);
   elseif (tmp) == 5 then 
     local c = _g[2];
     self.report:error(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" must be declared at the top level or directly in a namespace"), s.pos);
@@ -11353,6 +12022,15 @@ __fizzle_sema_TypeChecker.prototype.typeOf = function(self,e,expected)
       local type = _g;
       local xt = self:value(self:typeOf(x), x.pos);
       local tt = __fizzle_sema_TypeChecker.fix(self.p:resolveType(type, self.ctx, e.pos, true));
+      local tmp = tt[1];
+      if (tmp) == 11 then 
+        local _g = tt[2];
+        self.report:error("Cannot test against a Class type", e.pos);
+        do return __fizzle_sema_Ty.TyBool end;
+      elseif (tmp) == 12 then 
+        local tp = tt[2];
+        self.report:error(Std.string(Std.string("Cannot test against type parameter ") .. Std.string(tp.name)) .. Std.string(": it is not known at run time"), e.pos);
+        do return __fizzle_sema_Ty.TyBool end;else end;
       if (((((xt ~= __fizzle_sema_Ty.TyAny) and (xt ~= __fizzle_sema_Ty.TyNull)) and (tt ~= __fizzle_sema_Ty.TyAny)) and not __fizzle_sema_TypeChecker.assignable(xt, tt)) and not __fizzle_sema_TypeChecker.assignable(tt, xt)) then 
         self.report:warn(Std.string(Std.string(Std.string("This is always false: a ") .. Std.string(__fizzle_sema_TypeChecker.typeName(xt))) .. Std.string(" is never a ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(tt)), e.pos);
       end;
@@ -11692,7 +12370,27 @@ __fizzle_sema_TypeChecker.prototype.applyCall = function(self,ft,args,pos,name)
         self:value(self:typeOf(args[i]), args[i].pos);
       end;
     end;
-    do return ret end;else
+    do return ret end;
+  elseif (tmp) == 13 then 
+    local _g = ft[3];
+    if (_g[1] == 10) then 
+      local params = _g[2];
+      local min = _g[3];
+      local ret = _g[4];
+      local variadic = _g[5];
+      local tps = ft[2];
+      do return self:applyGenericCall(tps, params, min, ret, variadic, args, pos, name) end;
+    else
+      local _g = 0;
+      while (_g < args.length) do _hx_do_first_1 = false;
+        
+        local a = args[_g];
+        _g = _g + 1;
+        self:typeOf(a);
+      end;
+      self.report:error(Std.string(Std.string(Std.string(Std.string("'") .. Std.string(name)) .. Std.string("' is not a function (it is ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(ft))) .. Std.string(")"), pos);
+      do return __fizzle_sema_Ty.TyAny end;
+    end;else
   local _g = 0;
   while (_g < args.length) do _hx_do_first_1 = false;
     
@@ -11702,6 +12400,120 @@ __fizzle_sema_TypeChecker.prototype.applyCall = function(self,ft,args,pos,name)
   end;
   self.report:error(Std.string(Std.string(Std.string(Std.string("'") .. Std.string(name)) .. Std.string("' is not a function (it is ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(ft))) .. Std.string(")"), pos);
   do return __fizzle_sema_Ty.TyAny end; end;
+end
+__fizzle_sema_TypeChecker.prototype.applyGenericCall = function(self,tps,params,min,ret,variadic,args,pos,name) 
+  if ((args.length < min) or (not variadic and (args.length > params.length))) then 
+    local want = (function() 
+      local _hx_1
+      if (variadic) then 
+      _hx_1 = Std.string(Std.string("") .. Std.string(min)) .. Std.string(" or more"); elseif (min == params.length) then 
+      _hx_1 = Std.string("") .. Std.string(min); else 
+      _hx_1 = Std.string(Std.string(Std.string("") .. Std.string(min)) .. Std.string(" to ")) .. Std.string(params.length); end
+      return _hx_1
+    end )();
+    self.report:error(Std.string(Std.string(Std.string(Std.string(Std.string("'") .. Std.string(name)) .. Std.string("' expects ")) .. Std.string(want)) .. Std.string(" argument(s) but got ")) .. Std.string(args.length), pos);
+  end;
+  local found = __haxe_ds_ObjectMap.new();
+  local _g = _hx_tab_array({}, 0);
+  local _g1 = 0;
+  while (_g1 < args.length) do _hx_do_first_1 = false;
+    
+    local _ = args[_g1];
+    _g1 = _g1 + 1;
+    _g:push(nil);
+  end;
+  local types = _g;
+  local _g = 0;
+  local _g1 = _hx_tab_array({[0]=false, true}, 2);
+  while (_g < _g1.length) do _hx_do_first_1 = false;
+    
+    local lambdas = _g1[_g];
+    _g = _g + 1;
+    local _g = 0;
+    local _g1 = args.length;
+    local _hx_continue_2 = false;
+    while (_g < _g1) do _hx_do_first_2 = false;
+      repeat 
+      _g = _g + 1;
+      local i = _g - 1;
+      local tmp;
+      if (i < params.length) then 
+        local _g = args[i].expr;
+        local tmp1;
+        if (_g[1] == 15) then 
+          local _g = _g[2];
+          tmp1 = true;
+        else
+          tmp1 = false;
+        end;
+        tmp = tmp1 ~= lambdas;
+      else
+        tmp = true;
+      end;
+      if (tmp) then 
+        break;
+      end;
+      local guide = __fizzle_sema_TypeChecker.substitute(params[i], found, tps, not lambdas);
+      types[i] = self:typeOf(args[i], guide);
+      __fizzle_sema_TypeChecker.infer(params[i], types[i], tps, found);until true
+      if _hx_continue_2 then 
+      _hx_continue_2 = false;
+      break;
+      end;
+      
+    end;
+  end;
+  local resolved = __haxe_ds_ObjectMap.new();
+  local _g = 0;
+  while (_g < tps.length) do _hx_do_first_1 = false;
+    
+    local tp = tps[_g];
+    _g = _g + 1;
+    local t = found.h[tp];
+    if (t == nil) then 
+      resolved.h[tp] = (function() 
+        local _hx_2
+        if (tp.constraint ~= nil) then 
+        _hx_2 = tp.constraint; else 
+        _hx_2 = __fizzle_sema_Ty.TyAny; end
+        return _hx_2
+      end )();
+      resolved.k[tp] = true;
+    else
+      if ((tp.constraint ~= nil) and not __fizzle_sema_TypeChecker.assignable(t, tp.constraint)) then 
+        self.report:error(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("'") .. Std.string(name)) .. Std.string("' needs ")) .. Std.string(tp.name)) .. Std.string(" to be ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(tp.constraint))) .. Std.string(", but it is ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(t))) .. Std.string(" here"), pos);
+      end;
+      resolved.h[tp] = t;
+      resolved.k[tp] = true;
+    end;
+  end;
+  local _g = 0;
+  local _g1 = args.length;
+  local _hx_continue_1 = false;
+  while (_g < _g1) do _hx_do_first_1 = false;
+    repeat 
+    _g = _g + 1;
+    local i = _g - 1;
+    if (i >= params.length) then 
+      self:value(self:typeOf(args[i]), args[i].pos);
+      break;
+    end;
+    local want = __fizzle_sema_TypeChecker.substitute(params[i], resolved, tps, false);
+    local context = Std.string(Std.string(Std.string(Std.string("argument ") .. Std.string((i + 1))) .. Std.string(" of '")) .. Std.string(name)) .. Std.string("'");
+    if (types[i] == __fizzle_sema_Ty.TyVoid) then 
+      self.report:error(Std.string(Std.string(Std.string(Std.string("Expected ") .. Std.string(__fizzle_sema_TypeChecker.typeName(want))) .. Std.string(" but this has no value (")) .. Std.string(context)) .. Std.string(")"), args[i].pos);
+    else
+      if (not __fizzle_sema_TypeChecker.assignable(types[i], want)) then 
+        self.report:error(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("Expected ") .. Std.string(__fizzle_sema_TypeChecker.typeName(want))) .. Std.string(" but found ")) .. Std.string(__fizzle_sema_TypeChecker.typeName(types[i]))) .. Std.string(" (")) .. Std.string(context)) .. Std.string(")"), args[i].pos);
+      end;
+    end;until true
+    if _hx_continue_1 then 
+    _hx_continue_1 = false;
+    break;
+    end;
+    
+  end;
+  do return __fizzle_sema_TypeChecker.substitute(ret, resolved, tps, false) end
 end
 __fizzle_sema_TypeChecker.prototype.identType = function(self,name,pos) 
   local l = self:findLocal(name);
@@ -11735,8 +12547,8 @@ __fizzle_sema_TypeChecker.prototype.symValueType = function(self,sym,name,pos)
     do return __fizzle_sema_Ty.TyAny end;
   elseif (tmp) == 1 then 
     local c = sym[2];
-    self.report:error(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("Class ") .. Std.string(c.name)) .. Std.string(" is not a value; use new ")) .. Std.string(c.name)) .. Std.string("(...) or ")) .. Std.string(c.name)) .. Std.string(".member"), pos);
-    do return __fizzle_sema_Ty.TyAny end;
+    self:checkFileAccess(c.decl.modifiers, c.ctx, name, pos);
+    do return __fizzle_sema_Ty.TyClassOf(__fizzle_sema_Ty.TyClass(c)) end;
   elseif (tmp) == 2 then 
     local v = sym[2];
     self:checkFileAccess(v.decl.modifiers, v.ctx, name, pos);
@@ -11901,7 +12713,19 @@ __fizzle_sema_TypeChecker.prototype.memberType = function(self,t,name,pos)
     do return __fizzle_sema_Ty.TyAny end;
   elseif (tmp) == 9 then 
     self.report:error(Std.string(Std.string("null has no member '") .. Std.string(name)) .. Std.string("'"), pos);
-    do return __fizzle_sema_Ty.TyAny end;else
+    do return __fizzle_sema_Ty.TyAny end;
+  elseif (tmp) == 12 then 
+    local tp = t[2];
+    if ((tp.constraint ~= nil) and (name ~= "toString")) then 
+      do return self:memberType(tp.constraint, name, pos) end;
+    else
+      local b = __fizzle_sema_TypeChecker.builtinMember(t, name);
+      if (b == nil) then 
+        self.report:error(Std.string(Std.string(Std.string(Std.string("") .. Std.string(__fizzle_sema_TypeChecker.typeName(t))) .. Std.string(" has no member '")) .. Std.string(name)) .. Std.string("'"), pos);
+        do return __fizzle_sema_Ty.TyAny end;
+      end;
+      do return b end;
+    end;else
   local b = __fizzle_sema_TypeChecker.builtinMember(t, name);
   if (b == nil) then 
     self.report:error(Std.string(Std.string(Std.string(Std.string("") .. Std.string(__fizzle_sema_TypeChecker.typeName(t))) .. Std.string(" has no member '")) .. Std.string(name)) .. Std.string("'"), pos);
@@ -12059,6 +12883,14 @@ __fizzle_sema_TypeChecker.prototype.lvalueType = function(self,e)
           do return __fizzle_sema_Ty.TyAny end;else end;
       end;
       local t = self:value(self:typeOf(o), o.pos);
+      if (t[1] == 12) then 
+        local _g = t[2];
+        local _g1 = _g.name;
+        local c = _g.constraint;
+        if (c ~= nil) then 
+          t = c;
+        end;
+      end;
       local tmp = t[1];
       if (tmp) == 7 then 
         local c = t[2];
@@ -12226,6 +13058,7 @@ __fizzle_sema_TypeChecker.prototype.propertyType = function(self,getter,setter,d
   do return __fizzle_sema_Ty.TyAny end
 end
 __fizzle_sema_TypeChecker.prototype.funcType = function(self,f,declCtx) 
+  local inner = self.p:genericCtx(f, declCtx);
   local _g = _hx_tab_array({}, 0);
   local _g1 = 0;
   local _g2 = f.params;
@@ -12233,15 +13066,21 @@ __fizzle_sema_TypeChecker.prototype.funcType = function(self,f,declCtx)
     
     local prm = _g2[_g1];
     _g1 = _g1 + 1;
-    _g:push(self:typeOfHint(prm.type, declCtx));
+    _g:push(self:typeOfHint(prm.type, inner));
   end;
-  do return __fizzle_sema_Ty.TyFun(_g, __fizzle_sema_TypeChecker.minArgs(f.params), (function() 
+  local fn = __fizzle_sema_Ty.TyFun(_g, __fizzle_sema_TypeChecker.minArgs(f.params), (function() 
     local _hx_1
     if (f.ret ~= nil) then 
-    _hx_1 = self:typeOfHint(f.ret, declCtx); else 
+    _hx_1 = self:typeOfHint(f.ret, inner); else 
     _hx_1 = __fizzle_sema_TypeChecker.implicitReturn(f.body); end
     return _hx_1
-  end )(), false) end
+  end )(), false);
+  local tps = self.p:typeParamsOf(f, declCtx);
+  if (tps.length > 0) then 
+    do return __fizzle_sema_Ty.TyGeneric(tps, fn) end;
+  else
+    do return fn end;
+  end;
 end
 __fizzle_sema_TypeChecker.prototype.ctorType = function(self,c) 
   local k = c;
@@ -12655,7 +13494,16 @@ __fizzle_sema_TypeChecker.prototype.typeCompletions = function(self,t)
     names = __fizzle_sema_TypeChecker.DICT_MEMBERS;
   elseif (names1) == 7 then 
     local c = t[2];
-    do return self:classCompletions(c, false) end;else
+    do return self:classCompletions(c, false) end;
+  elseif (names1) == 12 then 
+    local _g = t[2];
+    local _g1 = _g.name;
+    local c = _g.constraint;
+    if (c ~= nil) then 
+      do return self:typeCompletions(c) end;
+    else
+      names = _hx_tab_array({}, 0);
+    end;else
   names = _hx_tab_array({}, 0); end;
   local out = __fizzle_sema_CompletionList.new();
   local _g = 0;
@@ -13012,6 +13860,28 @@ __haxe_ds_StringMap.prototype.iterator = function(self)
   end,next=function(self) 
     do return _gthis.h[it:next()] end;
   end}) end
+end
+__haxe_ds_StringMap.prototype.copy = function(self) 
+  local copied = __haxe_ds_StringMap.new();
+  local key = self:keys();
+  while (key:hasNext()) do _hx_do_first_1 = false;
+    
+    local key = key:next();
+    local ret = self.h[key];
+    local value = (function() 
+      local _hx_1
+      if (ret == __haxe_ds_StringMap.tnull) then 
+      _hx_1 = nil; else 
+      _hx_1 = ret; end
+      return _hx_1
+    end )();
+    if (value == nil) then 
+      copied.h[key] = __haxe_ds_StringMap.tnull;
+    else
+      copied.h[key] = value;
+    end;
+  end;
+  do return copied end
 end
 
 __haxe_ds_StringMap.prototype.__class__ =  __haxe_ds_StringMap
@@ -13614,13 +14484,20 @@ local _hx_static_init = function()
       _g.h.require = value;
     end;
     
+    local value = __fizzle_sema_Sym.SymBuiltin("Class", nil);
+    if (value == nil) then 
+      _g.h.Class = __haxe_ds_StringMap.tnull;
+    else
+      _g.h.Class = value;
+    end;
+    
     _hx_2 = _g;
     return _hx_2
   end )();
   
   __fizzle_sema_Project.KNOWN_DIRECTIVES = _hx_tab_array({[0]="import"}, 1);
   
-  __fizzle_sema_Project.PRELUDE = "class Error {\n\tpublic var message : String;\n\tconstructor(message : String = \"\") {\n\t\tthis.message = message;\n\t}\n\tfunc toString() : String { // runtime: \"Name: message\", or \"Name\" if message is empty\n\t\treturn message;\n\t}\n}\nclass RuntimeError extends Error {\n}\n";
+  __fizzle_sema_Project.PRELUDE = "class Error {\r\n\tpublic var message : String;\r\n\tconstructor(message : String = \"\") {\r\n\t\tthis.message = message;\r\n\t}\r\n\tfunc toString() : String { // runtime: \"Name: message\", or \"Name\" if message is empty\r\n\t\treturn message;\r\n\t}\r\n}\r\nclass RuntimeError extends Error {\r\n}\r\n";
   
   __fizzle_sema_Project.parseCache = __haxe_ds_StringMap.new();
   
