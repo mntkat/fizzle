@@ -1,0 +1,51 @@
+// `const` declarations: they need a value and cannot be assigned again.
+using Sys;
+
+const LIMIT := 10;
+const GREETING : String = "hi";
+const MISSING : Int; // ERR: Constant 'MISSING' needs a value
+
+namespace Config {
+	const NAME := "fizzle";
+}
+
+class Counter {
+	static const MAX : Int = 3;
+	const step := 1;
+	var count : Int = 0;
+
+	func bump() : Void {
+		count += step;
+		step = 2; // ERR: Cannot assign to constant 'step'
+		this.step++; // ERR: Cannot assign to constant 'step'
+		if (count > MAX)
+			MAX = count; // ERR: Cannot assign to constant 'MAX'
+	}
+}
+
+func run() : Void {
+	const local := LIMIT * 2;
+	local = 3; // ERR: Cannot assign to constant 'local'
+	local += 1; // ERR: Cannot assign to constant 'local'
+	LIMIT = 1; // ERR: Cannot assign to constant 'LIMIT'
+	Config.NAME = "x"; // ERR: Cannot assign to constant 'NAME'
+	Counter.MAX = 4; // ERR: Cannot assign to constant 'MAX'
+	const items := [1, 2];
+	items.push(3); // the array itself can still change
+	items[0] = 5;
+	const s : String = GREETING; // a typed constant
+	var inferred : Int = local; // constants have their value's type
+	for (const i := 0; i < 1; ) {
+		print(i + inferred + s.length);
+		break;
+	}
+}
+
+foreign class Host {
+	const id : Int; // a foreign field needs no value
+}
+
+func touch(h : Host) : Void {
+	print(h.id);
+	h.id = 2; // ERR: Cannot assign to constant 'id'
+}

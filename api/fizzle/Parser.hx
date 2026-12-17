@@ -174,7 +174,7 @@ class Parser {
 					}
 				case TDirective(_) if (depth == 0):
 					return;
-				case TKeyword(KUsing | KNamespace | KVar | KFunc | KClass | KPublic | KPrivate | KProtected | KStatic | KIf | KFor | KForeach | KWhile |
+				case TKeyword(KUsing | KNamespace | KVar | KConst | KFunc | KClass | KPublic | KPrivate | KProtected | KStatic | KIf | KFor | KForeach | KWhile |
 					KReturn | KBreak | KContinue | KConstructor | KTry | KThrow) if (depth == 0):
 					return;
 				case _:
@@ -239,15 +239,15 @@ class Parser {
 				expectOp(";", "after expression");
 				return mk(SExpr(e));
 
-			case TKeyword(KPublic | KPrivate | KProtected | KStatic | KVar | KFunc | KClass):
+			case TKeyword(KPublic | KPrivate | KProtected | KStatic | KVar | KConst | KFunc | KClass):
 				final mods = parseModifiers();
 				if (acceptForeign())
 					return mk(SClass(parseClass(mods, start.pos, true)));
 				return switch peek().def {
-					case TKeyword(KVar): mk(SVar(parseVar(mods, start.pos)));
+					case TKeyword(KVar | KConst): mk(SVar(parseVar(mods, start.pos)));
 					case TKeyword(KFunc): mk(SFunc(parseFunc(mods, start.pos)));
 					case TKeyword(KClass): mk(SClass(parseClass(mods, start.pos)));
-					case _: throw unexpected("'var', 'func' or 'class'");
+					case _: throw unexpected("'var', 'const', 'func' or 'class'");
 				}
 
 			case TKeyword(KIf):
@@ -272,7 +272,7 @@ class Parser {
 				var init:Null<Stmt> = null;
 				if (!acceptOp(";")) {
 					final initStart = peek().pos;
-					if (checkKw(KVar)) {
+					if (checkKw(KVar) || checkKw(KConst)) {
 						init = {stmt: SVar(parseVar([], initStart)), pos: span(initStart)}; // consumes ';'
 					} else {
 						final e = parseExpr();
@@ -393,9 +393,11 @@ class Parser {
 	static function isAccess(m:Modifier):Bool
 		return m != MStatic;
 
-	/** `var name [: Type] [= expr | := expr];` */
-	function parseVar(mods:Array<Modifier>, start:Position):VarDecl {
-		expectKw(KVar);
+	/** `var name [: Type] [= expr | := expr];`, or `const name [: Type] (= expr | := expr);` */
+	function parseVar(mods:Array<Modifier>, start:Position, foreign = false):VarDecl {
+		final isConst = acceptKw(KConst);
+		if (!isConst)
+			expectKw(KVar);
 		final name = expectIdent("variable name");
 		var type:Null<TypeHint> = null;
 		var init:Null<Expr> = null;
@@ -409,8 +411,13 @@ class Parser {
 		} else if (acceptOp("=")) {
 			init = parseExpr();
 		}
-		expectOp(";", "after variable declaration");
-		return {modifiers: mods, name: name, type: type, init: init, pos: span(start)};
+		if (isConst && init == null && !foreign)
+			errors.push(new ParseError('Constant \'$name\' needs a value', span(start)));
+		expectOp(";", isConst ? "after constant declaration" : "after variable declaration");
+		final v:VarDecl = {modifiers: mods, name: name, type: type, init: init, pos: span(start)};
+		if (isConst)
+			v.isConst = true;
+		return v;
 	}
 
 	function parseFunc(mods:Array<Modifier>, start:Position, foreign = false):FuncDecl {
@@ -564,8 +571,8 @@ class Parser {
 		final start = peek().pos;
 		final mods = parseModifiers();
 		final kind = switch peek().def {
-			case TKeyword(KVar):
-				final v = parseVar(mods, start);
+			case TKeyword(KVar | KConst):
+				final v = parseVar(mods, start, foreign);
 				if (foreign && v.init != null)
 					errors.push(new ParseError('Field \'${v.name}\' of a foreign class cannot have an initial value', v.init.pos));
 				FVar(v);
@@ -581,7 +588,7 @@ class Parser {
 				pos++;
 				final params = parseParams();
 				FConstructor(mods, params, parseMemberBody(foreign));
-			case _: throw unexpected("'var', 'func', 'constructor' or 'class'");
+			case _: throw unexpected("'var', 'const', 'func', 'constructor' or 'class'");
 		}
 		return {kind: kind, pos: span(start)};
 	}

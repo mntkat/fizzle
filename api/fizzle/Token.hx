@@ -13,6 +13,7 @@ enum Keyword {
 	KUsing;
 	KNamespace;
 	KVar;
+	KConst;
 	KFunc;
 	KClass;
 	KExtends;
@@ -83,6 +84,7 @@ class TokenTools {
 			case KUsing: "using";
 			case KNamespace: "namespace";
 			case KVar: "var";
+			case KConst: "const";
 			case KFunc: "func";
 			case KClass: "class";
 			case KExtends: "extends";

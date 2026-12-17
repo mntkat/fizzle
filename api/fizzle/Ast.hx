@@ -99,6 +99,8 @@ typedef VarDecl = {
 	var type:Null<TypeHint>;
 	var init:Null<Expr>;
 	var pos:Position;
+	/** Declared with `const`: it needs a value and cannot be assigned again. */
+	var ?isConst:Bool;
 }
 
 typedef FuncDecl = {

@@ -169,7 +169,7 @@ class Printer {
 	}
 
 	function varDecl(v:VarDecl):String {
-		var s = mods(v.modifiers) + 'var ${v.name}';
+		var s = mods(v.modifiers) + (v.isConst == true ? 'const ' : 'var ') + v.name;
 		if (v.type != null)
 			s += ' : ${type(v.type)}';
 		if (v.init != null)

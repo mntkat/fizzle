@@ -79,6 +79,26 @@ var ratio := 0.5;        // `:=` infers the type from the value (Float here)
 var label : String;      // no initializer: Int/Float get 0, Bool false, others null
 ```
 
+`const` declares a constant. It takes the same forms as `var`, but it must have a value and
+the checker rejects any later assignment (`=`, `+=`, `++` ...) to it:
+
+```
+const LIMIT := 10;
+const GREETING : String = "hi";
+
+class Box {
+	static const SIDES := 6;   // fields can be constants too
+	const label := "box";
+}
+
+LIMIT = 11;                 // error: Cannot assign to constant 'LIMIT'
+const items := [1, 2];
+items.push(3);              // fine: the constant is the reference, not the array's contents
+```
+
+A field of a `foreign class` may be declared `const` without a value, to say Lua code
+should only read it.
+
 | Type | Notes |
 |---|---|
 | `Int` | Whole numbers. `Long` is the same type. |

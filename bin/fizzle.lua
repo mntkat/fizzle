@@ -203,12 +203,15 @@ local Enum = _hx_e();
 
 local _hx_exports = _hx_exports or {}
 local Array = _hx_e()
+local Date = _hx_e()
 local Lambda = _hx_e()
 local Math = _hx_e()
+local Reflect = _hx_e()
 local String = _hx_e()
 local Std = _hx_e()
 local StringBuf = _hx_e()
 local StringTools = _hx_e()
+local ValueType = _hx_e()
 local Type = _hx_e()
 __fizzle_TypeHint = _hx_e()
 __fizzle_Modifier = _hx_e()
@@ -227,6 +230,7 @@ __fizzle_lua_LuaCore = _hx_e()
 __fizzle_lua_LuaGen = _hx_e()
 __fizzle_lua_LuaNames = _hx_e()
 __fizzle_lua_LuaRuntime = _hx_e()
+__fizzle_lua_LuaSourceMap = _hx_e()
 __fizzle_lua_LuaTranspiler = _hx_e()
 __fizzle_sema_CompletionList = _hx_e()
 __fizzle_sema_Completion = _hx_e()
@@ -245,6 +249,7 @@ __fizzle_sema_MemberTools = _hx_e()
 __fizzle_sema_TypeChecker = _hx_e()
 __haxe_IMap = _hx_e()
 __haxe_Exception = _hx_e()
+__haxe_Json = _hx_e()
 __haxe_NativeStackTrace = _hx_e()
 __haxe_ValueException = _hx_e()
 __haxe_ds_IntMap = _hx_e()
@@ -252,6 +257,7 @@ __haxe_ds_ObjectMap = _hx_e()
 __haxe_ds_StringMap = _hx_e()
 __haxe_exceptions_PosException = _hx_e()
 __haxe_exceptions_NotImplementedException = _hx_e()
+__haxe_format_JsonPrinter = _hx_e()
 __haxe_iterators_ArrayIterator = _hx_e()
 __haxe_iterators_ArrayKeyValueIterator = _hx_e()
 __lua_Boot = _hx_e()
@@ -272,6 +278,7 @@ Array.super = function(self)
 end
 Array.__name__ = true
 Array.prototype = _hx_e();
+Array.prototype.length= nil;
 Array.prototype.concat = function(self,a) 
   local _g = _hx_tab_array({}, 0);
   local _g1 = 0;
@@ -608,8 +615,55 @@ end
 
 Array.prototype.__class__ =  Array
 
+Date.new = function(year,month,day,hour,min,sec) 
+  local self = _hx_new(Date.prototype)
+  Date.super(self,year,month,day,hour,min,sec)
+  return self
+end
+Date.super = function(self,year,month,day,hour,min,sec) 
+  self.t = _G.os.time(_hx_o({__fields__={year=true,month=true,day=true,hour=true,min=true,sec=true},year=year,month=month + 1,day=day,hour=hour,min=min,sec=sec}));
+  self.d = _G.os.date("*t", self.t);
+  self.dUTC = _G.os.date("!*t", self.t);
+end
+Date.__name__ = true
+Date.prototype = _hx_e();
+Date.prototype.d= nil;
+Date.prototype.dUTC= nil;
+Date.prototype.t= nil;
+Date.prototype.getHours = function(self) 
+  do return self.d.hour end
+end
+Date.prototype.getMinutes = function(self) 
+  do return self.d.min end
+end
+Date.prototype.getSeconds = function(self) 
+  do return self.d.sec end
+end
+Date.prototype.getFullYear = function(self) 
+  do return self.d.year end
+end
+Date.prototype.getMonth = function(self) 
+  do return self.d.month - 1 end
+end
+Date.prototype.getDate = function(self) 
+  do return self.d.day end
+end
+
+Date.prototype.__class__ =  Date
+
 Lambda.new = {}
 Lambda.__name__ = true
+Lambda.has = function(it,elt) 
+  local x = it:iterator();
+  while (x:hasNext()) do _hx_do_first_1 = false;
+    
+    local x = x:next();
+    if (x == elt) then 
+      do return true end;
+    end;
+  end;
+  do return false end;
+end
 Lambda.exists = function(it,f) 
   local x = it:iterator();
   while (x:hasNext()) do _hx_do_first_1 = false;
@@ -657,6 +711,57 @@ Math.min = function(a,b)
     do return (0/0) end;
   else
     do return _G.math.min(a, b) end;
+  end;
+end
+
+Reflect.new = {}
+Reflect.__name__ = true
+Reflect.field = function(o,field) 
+  if (_G.type(o) == "string") then 
+    if (field == "length") then 
+      do return _hx_wrap_if_string_field(o,'length') end;
+    else
+      do return String.prototype[field] end;
+    end;
+  else
+    local _hx_status, _hx_result = pcall(function() 
+    
+        do return o[field] end;
+      return _hx_pcall_default
+    end)
+    if not _hx_status and _hx_result == "_hx_pcall_break" then
+    elseif not _hx_status then 
+      local _g = _hx_result;
+      do return nil end;
+    elseif _hx_result ~= _hx_pcall_default then
+      return _hx_result
+    end;
+  end;
+end
+Reflect.fields = function(o) 
+  if (_G.type(o) == "string") then 
+    do return Reflect.fields(String.prototype) end;
+  else
+    do return _hx_field_arr(o) end;
+  end;
+end
+Reflect.isFunction = function(f) 
+  if (_G.type(f) == "function") then 
+    do return not ((function() 
+      local _hx_1
+      if (_G.type(f) ~= "table") then 
+      _hx_1 = false; else 
+      _hx_1 = f.__name__; end
+      return _hx_1
+    end )() or (function() 
+      local _hx_2
+      if (_G.type(f) ~= "table") then 
+      _hx_2 = false; else 
+      _hx_2 = f.__ename__; end
+      return _hx_2
+    end )()) end;
+  else
+    do return false end;
   end;
 end
 
@@ -731,6 +836,7 @@ String.fromCharCode = function(code)
   do return _G.string.char(code) end;
 end
 String.prototype = _hx_e();
+String.prototype.length= nil;
 String.prototype.toUpperCase = function(self) 
   do return _G.string.upper(self) end
 end
@@ -862,6 +968,8 @@ StringBuf.super = function(self)
 end
 StringBuf.__name__ = true
 StringBuf.prototype = _hx_e();
+StringBuf.prototype.b= nil;
+StringBuf.prototype.length= nil;
 
 StringBuf.prototype.__class__ =  StringBuf
 
@@ -897,6 +1005,19 @@ StringTools.ltrim = function(s)
   end;
   if (r > 0) then 
     do return String.prototype.substr(s, r, l - r) end;
+  else
+    do return s end;
+  end;
+end
+StringTools.rtrim = function(s) 
+  local l = #s;
+  local r = 0;
+  while ((r < l) and StringTools.isSpace(s, (l - r) - 1)) do _hx_do_first_1 = false;
+    
+    r = r + 1;
+  end;
+  if (r > 0) then 
+    do return String.prototype.substr(s, 0, l - r) end;
   else
     do return s end;
   end;
@@ -939,9 +1060,130 @@ end
 StringTools.replace = function(s,sub,by) 
   do return String.prototype.split(s, sub):join(by) end;
 end
+_hxClasses["ValueType"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="TNull","TInt","TFloat","TBool","TObject","TFunction","TClass","TEnum","TUnknown"},9)}
+ValueType = _hxClasses["ValueType"];
+ValueType.TNull = _hx_tab_array({[0]="TNull",0,__enum__ = ValueType},2)
+
+ValueType.TInt = _hx_tab_array({[0]="TInt",1,__enum__ = ValueType},2)
+
+ValueType.TFloat = _hx_tab_array({[0]="TFloat",2,__enum__ = ValueType},2)
+
+ValueType.TBool = _hx_tab_array({[0]="TBool",3,__enum__ = ValueType},2)
+
+ValueType.TObject = _hx_tab_array({[0]="TObject",4,__enum__ = ValueType},2)
+
+ValueType.TFunction = _hx_tab_array({[0]="TFunction",5,__enum__ = ValueType},2)
+
+ValueType.TClass = function(c) local _x = _hx_tab_array({[0]="TClass",6,c,__enum__=ValueType}, 3); return _x; end 
+ValueType.TEnum = function(e) local _x = _hx_tab_array({[0]="TEnum",7,e,__enum__=ValueType}, 3); return _x; end 
+ValueType.TUnknown = _hx_tab_array({[0]="TUnknown",8,__enum__ = ValueType},2)
+
+ValueType.__empty_constructs__ = _hx_tab_array({[0] = ValueType.TNull,ValueType.TInt,ValueType.TFloat,ValueType.TBool,ValueType.TObject,ValueType.TFunction,ValueType.TUnknown}, 7)
 
 Type.new = {}
 Type.__name__ = true
+Type.getClass = function(o) 
+  if (o == nil) then 
+    do return nil end;
+  end;
+  local o = o;
+  if (__lua_Boot.__instanceof(o, Array)) then 
+    do return Array end;
+  else
+    if (__lua_Boot.__instanceof(o, String)) then 
+      do return String end;
+    else
+      local cl = o.__class__;
+      if (cl ~= nil) then 
+        do return cl end;
+      else
+        do return nil end;
+      end;
+    end;
+  end;
+end
+Type.getInstanceFields = function(c) 
+  local p = c.prototype;
+  local a = _hx_tab_array({}, 0);
+  while (p ~= nil) do _hx_do_first_1 = false;
+    
+    local _g = 0;
+    local _g1 = Reflect.fields(p);
+    while (_g < _g1.length) do _hx_do_first_2 = false;
+      
+      local f = _g1[_g];
+      _g = _g + 1;
+      if (not Lambda.has(a, f)) then 
+        a:push(f);
+      end;
+    end;
+    local mt = _G.getmetatable(p);
+    if ((mt ~= nil) and (mt.__index ~= nil)) then 
+      p = mt.__index;
+    else
+      p = nil;
+    end;
+  end;
+  do return a end;
+end
+Type.typeof = function(v) 
+  local _g = _G.type(v);
+  if (_g) == "boolean" then 
+    do return ValueType.TBool end;
+  elseif (_g) == "function" then 
+    if ((function() 
+      local _hx_1
+      if (_G.type(v) ~= "table") then 
+      _hx_1 = false; else 
+      _hx_1 = v.__name__; end
+      return _hx_1
+    end )() or (function() 
+      local _hx_2
+      if (_G.type(v) ~= "table") then 
+      _hx_2 = false; else 
+      _hx_2 = v.__ename__; end
+      return _hx_2
+    end )()) then 
+      do return ValueType.TObject end;
+    end;
+    do return ValueType.TFunction end;
+  elseif (_g) == "nil" then 
+    do return ValueType.TNull end;
+  elseif (_g) == "number" then 
+    if (_G.math.ceil(v) == (_G.math.fmod(v, 2147483648.0))) then 
+      do return ValueType.TInt end;
+    end;
+    do return ValueType.TFloat end;
+  elseif (_g) == "string" then 
+    do return ValueType.TClass(String) end;
+  elseif (_g) == "table" then 
+    local e = v.__enum__;
+    if (e ~= nil) then 
+      do return ValueType.TEnum(e) end;
+    end;
+    local c;
+    if (__lua_Boot.__instanceof(v, Array)) then 
+      c = Array;
+    else
+      if (__lua_Boot.__instanceof(v, String)) then 
+        c = String;
+      else
+        local cl = v.__class__;
+        c = (function() 
+          local _hx_3
+          if (cl ~= nil) then 
+          _hx_3 = cl; else 
+          _hx_3 = nil; end
+          return _hx_3
+        end )();
+      end;
+    end;
+    if (c ~= nil) then 
+      do return ValueType.TClass(c) end;
+    end;
+    do return ValueType.TObject end;else
+  do return ValueType.TUnknown end; end;
+end
 Type.enumEq = function(a,b) 
   if (a == b) then 
     do return true end;
@@ -1064,7 +1306,7 @@ __fizzle_StmtDef.SContinue = _hx_tab_array({[0]="SContinue",14,__enum__ = __fizz
 __fizzle_StmtDef.STry = function(body,catches,finally_) local _x = _hx_tab_array({[0]="STry",15,body,catches,finally_,__enum__=__fizzle_StmtDef}, 5); return _x; end 
 __fizzle_StmtDef.SThrow = function(e) local _x = _hx_tab_array({[0]="SThrow",16,e,__enum__=__fizzle_StmtDef}, 3); return _x; end 
 __fizzle_StmtDef.__empty_constructs__ = _hx_tab_array({[0] = __fizzle_StmtDef.SBreak,__fizzle_StmtDef.SContinue}, 2)
-_hxClasses["fizzle.Keyword"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="KUsing","KNamespace","KVar","KFunc","KClass","KExtends","KConstructor","KPublic","KPrivate","KProtected","KStatic","KReturn","KIf","KElse","KFor","KForeach","KIn","KWhile","KBreak","KContinue","KNew","KThis","KSuper","KTrue","KFalse","KNull","KIs","KTry","KCatch","KFinally","KThrow"},31)}
+_hxClasses["fizzle.Keyword"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="KUsing","KNamespace","KVar","KConst","KFunc","KClass","KExtends","KConstructor","KPublic","KPrivate","KProtected","KStatic","KReturn","KIf","KElse","KFor","KForeach","KIn","KWhile","KBreak","KContinue","KNew","KThis","KSuper","KTrue","KFalse","KNull","KIs","KTry","KCatch","KFinally","KThrow"},32)}
 __fizzle_Keyword = _hxClasses["fizzle.Keyword"];
 __fizzle_Keyword.KUsing = _hx_tab_array({[0]="KUsing",0,__enum__ = __fizzle_Keyword},2)
 
@@ -1072,63 +1314,65 @@ __fizzle_Keyword.KNamespace = _hx_tab_array({[0]="KNamespace",1,__enum__ = __fiz
 
 __fizzle_Keyword.KVar = _hx_tab_array({[0]="KVar",2,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KFunc = _hx_tab_array({[0]="KFunc",3,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KConst = _hx_tab_array({[0]="KConst",3,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KClass = _hx_tab_array({[0]="KClass",4,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KFunc = _hx_tab_array({[0]="KFunc",4,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KExtends = _hx_tab_array({[0]="KExtends",5,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KClass = _hx_tab_array({[0]="KClass",5,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KConstructor = _hx_tab_array({[0]="KConstructor",6,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KExtends = _hx_tab_array({[0]="KExtends",6,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KPublic = _hx_tab_array({[0]="KPublic",7,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KConstructor = _hx_tab_array({[0]="KConstructor",7,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KPrivate = _hx_tab_array({[0]="KPrivate",8,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KPublic = _hx_tab_array({[0]="KPublic",8,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KProtected = _hx_tab_array({[0]="KProtected",9,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KPrivate = _hx_tab_array({[0]="KPrivate",9,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KStatic = _hx_tab_array({[0]="KStatic",10,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KProtected = _hx_tab_array({[0]="KProtected",10,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KReturn = _hx_tab_array({[0]="KReturn",11,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KStatic = _hx_tab_array({[0]="KStatic",11,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KIf = _hx_tab_array({[0]="KIf",12,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KReturn = _hx_tab_array({[0]="KReturn",12,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KElse = _hx_tab_array({[0]="KElse",13,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KIf = _hx_tab_array({[0]="KIf",13,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KFor = _hx_tab_array({[0]="KFor",14,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KElse = _hx_tab_array({[0]="KElse",14,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KForeach = _hx_tab_array({[0]="KForeach",15,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KFor = _hx_tab_array({[0]="KFor",15,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KIn = _hx_tab_array({[0]="KIn",16,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KForeach = _hx_tab_array({[0]="KForeach",16,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KWhile = _hx_tab_array({[0]="KWhile",17,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KIn = _hx_tab_array({[0]="KIn",17,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KBreak = _hx_tab_array({[0]="KBreak",18,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KWhile = _hx_tab_array({[0]="KWhile",18,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KContinue = _hx_tab_array({[0]="KContinue",19,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KBreak = _hx_tab_array({[0]="KBreak",19,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KNew = _hx_tab_array({[0]="KNew",20,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KContinue = _hx_tab_array({[0]="KContinue",20,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KThis = _hx_tab_array({[0]="KThis",21,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KNew = _hx_tab_array({[0]="KNew",21,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KSuper = _hx_tab_array({[0]="KSuper",22,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KThis = _hx_tab_array({[0]="KThis",22,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KTrue = _hx_tab_array({[0]="KTrue",23,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KSuper = _hx_tab_array({[0]="KSuper",23,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KFalse = _hx_tab_array({[0]="KFalse",24,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KTrue = _hx_tab_array({[0]="KTrue",24,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KNull = _hx_tab_array({[0]="KNull",25,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KFalse = _hx_tab_array({[0]="KFalse",25,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KIs = _hx_tab_array({[0]="KIs",26,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KNull = _hx_tab_array({[0]="KNull",26,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KTry = _hx_tab_array({[0]="KTry",27,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KIs = _hx_tab_array({[0]="KIs",27,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KCatch = _hx_tab_array({[0]="KCatch",28,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KTry = _hx_tab_array({[0]="KTry",28,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KFinally = _hx_tab_array({[0]="KFinally",29,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KCatch = _hx_tab_array({[0]="KCatch",29,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.KThrow = _hx_tab_array({[0]="KThrow",30,__enum__ = __fizzle_Keyword},2)
+__fizzle_Keyword.KFinally = _hx_tab_array({[0]="KFinally",30,__enum__ = __fizzle_Keyword},2)
 
-__fizzle_Keyword.__empty_constructs__ = _hx_tab_array({[0] = __fizzle_Keyword.KUsing,__fizzle_Keyword.KNamespace,__fizzle_Keyword.KVar,__fizzle_Keyword.KFunc,__fizzle_Keyword.KClass,__fizzle_Keyword.KExtends,__fizzle_Keyword.KConstructor,__fizzle_Keyword.KPublic,__fizzle_Keyword.KPrivate,__fizzle_Keyword.KProtected,__fizzle_Keyword.KStatic,__fizzle_Keyword.KReturn,__fizzle_Keyword.KIf,__fizzle_Keyword.KElse,__fizzle_Keyword.KFor,__fizzle_Keyword.KForeach,__fizzle_Keyword.KIn,__fizzle_Keyword.KWhile,__fizzle_Keyword.KBreak,__fizzle_Keyword.KContinue,__fizzle_Keyword.KNew,__fizzle_Keyword.KThis,__fizzle_Keyword.KSuper,__fizzle_Keyword.KTrue,__fizzle_Keyword.KFalse,__fizzle_Keyword.KNull,__fizzle_Keyword.KIs,__fizzle_Keyword.KTry,__fizzle_Keyword.KCatch,__fizzle_Keyword.KFinally,__fizzle_Keyword.KThrow}, 31)
+__fizzle_Keyword.KThrow = _hx_tab_array({[0]="KThrow",31,__enum__ = __fizzle_Keyword},2)
+
+__fizzle_Keyword.__empty_constructs__ = _hx_tab_array({[0] = __fizzle_Keyword.KUsing,__fizzle_Keyword.KNamespace,__fizzle_Keyword.KVar,__fizzle_Keyword.KConst,__fizzle_Keyword.KFunc,__fizzle_Keyword.KClass,__fizzle_Keyword.KExtends,__fizzle_Keyword.KConstructor,__fizzle_Keyword.KPublic,__fizzle_Keyword.KPrivate,__fizzle_Keyword.KProtected,__fizzle_Keyword.KStatic,__fizzle_Keyword.KReturn,__fizzle_Keyword.KIf,__fizzle_Keyword.KElse,__fizzle_Keyword.KFor,__fizzle_Keyword.KForeach,__fizzle_Keyword.KIn,__fizzle_Keyword.KWhile,__fizzle_Keyword.KBreak,__fizzle_Keyword.KContinue,__fizzle_Keyword.KNew,__fizzle_Keyword.KThis,__fizzle_Keyword.KSuper,__fizzle_Keyword.KTrue,__fizzle_Keyword.KFalse,__fizzle_Keyword.KNull,__fizzle_Keyword.KIs,__fizzle_Keyword.KTry,__fizzle_Keyword.KCatch,__fizzle_Keyword.KFinally,__fizzle_Keyword.KThrow}, 32)
 
 __fizzle_Lexer.new = function(src,file) 
   local self = _hx_new(__fizzle_Lexer.prototype)
@@ -1184,6 +1428,12 @@ __fizzle_Lexer.isIdentChar = function(ch)
   end;
 end
 __fizzle_Lexer.prototype = _hx_e();
+__fizzle_Lexer.prototype.src= nil;
+__fizzle_Lexer.prototype.file= nil;
+__fizzle_Lexer.prototype.i= nil;
+__fizzle_Lexer.prototype.line= nil;
+__fizzle_Lexer.prototype.lineStart= nil;
+__fizzle_Lexer.prototype.errors= nil;
 __fizzle_Lexer.prototype.tokenize = function(self) 
   local out = _hx_tab_array({}, 0);
   while (true) do _hx_do_first_1 = false;
@@ -1869,6 +2119,10 @@ __fizzle_Parser.binaryPrecedence = function(op)
   do return -1 end; end;
 end
 __fizzle_Parser.prototype = _hx_e();
+__fizzle_Parser.prototype.tokens= nil;
+__fizzle_Parser.prototype.file= nil;
+__fizzle_Parser.prototype.pos= nil;
+__fizzle_Parser.prototype.errors= nil;
 __fizzle_Parser.prototype.parseProgram = function(self) 
   local body = self:parseList(nil, _hx_bind(self,self.parseStatement));
   do return _hx_o({__fields__={file=true,body=true},file=self.file,body=body}) end
@@ -2037,7 +2291,7 @@ __fizzle_Parser.prototype.synchronize = function(self,start)
     local tmp = _g[1];
     if (tmp) == 1 then 
       local tmp = _g[2][1];
-      if (tmp) == 0 or (tmp) == 1 or (tmp) == 2 or (tmp) == 3 or (tmp) == 4 or (tmp) == 6 or (tmp) == 7 or (tmp) == 8 or (tmp) == 9 or (tmp) == 10 or (tmp) == 11 or (tmp) == 12 or (tmp) == 14 or (tmp) == 15 or (tmp) == 17 or (tmp) == 18 or (tmp) == 19 or (tmp) == 27 or (tmp) == 30 then 
+      if (tmp) == 0 or (tmp) == 1 or (tmp) == 2 or (tmp) == 3 or (tmp) == 4 or (tmp) == 5 or (tmp) == 7 or (tmp) == 8 or (tmp) == 9 or (tmp) == 10 or (tmp) == 11 or (tmp) == 12 or (tmp) == 13 or (tmp) == 15 or (tmp) == 16 or (tmp) == 18 or (tmp) == 19 or (tmp) == 20 or (tmp) == 28 or (tmp) == 31 then 
         if (depth == 0) then 
           do return end;
         end;else end;
@@ -2105,7 +2359,7 @@ __fizzle_Parser.prototype.parseStatement = function(self)
       local body = self:parseList("}", _hx_bind(self,self.parseStatement));
       self:expectOp("}", "to close namespace");
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SNamespace(path, body, false),pos=_gthis:span(start.pos)}) end;
-    elseif (tmp) == 3 then 
+    elseif (tmp) == 4 then 
       if (self:checkOp("(", 1)) then 
         local e = self:parseExpr();
         self:expectOp(";", "after expression");
@@ -2118,18 +2372,18 @@ __fizzle_Parser.prototype.parseStatement = function(self)
         local _g = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].def;
         if (_g[1] == 1) then 
           local tmp = _g[2][1];
-          if (tmp) == 2 then 
+          if (tmp) == 2 or (tmp) == 3 then 
             do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SVar(self:parseVar(mods, start.pos)),pos=_gthis:span(start.pos)}) end;
-          elseif (tmp) == 3 then 
-            do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SFunc(self:parseFunc(mods, start.pos)),pos=_gthis:span(start.pos)}) end;
           elseif (tmp) == 4 then 
+            do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SFunc(self:parseFunc(mods, start.pos)),pos=_gthis:span(start.pos)}) end;
+          elseif (tmp) == 5 then 
             do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SClass(self:parseClass(mods, start.pos)),pos=_gthis:span(start.pos)}) end;else
-          _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func' or 'class'")),0); end;
+          _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'const', 'func' or 'class'")),0); end;
         else
-          _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func' or 'class'")),0);
+          _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'const', 'func' or 'class'")),0);
         end;
       end;
-    elseif (tmp) == 2 or (tmp) == 4 or (tmp) == 7 or (tmp) == 8 or (tmp) == 9 or (tmp) == 10 then 
+    elseif (tmp) == 2 or (tmp) == 3 or (tmp) == 5 or (tmp) == 8 or (tmp) == 9 or (tmp) == 10 or (tmp) == 11 then 
       local mods = self:parseModifiers();
       if (self:acceptForeign()) then 
         do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SClass(self:parseClass(mods, start.pos, true)),pos=_gthis:span(start.pos)}) end;
@@ -2137,17 +2391,17 @@ __fizzle_Parser.prototype.parseStatement = function(self)
       local _g = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].def;
       if (_g[1] == 1) then 
         local tmp = _g[2][1];
-        if (tmp) == 2 then 
+        if (tmp) == 2 or (tmp) == 3 then 
           do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SVar(self:parseVar(mods, start.pos)),pos=_gthis:span(start.pos)}) end;
-        elseif (tmp) == 3 then 
-          do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SFunc(self:parseFunc(mods, start.pos)),pos=_gthis:span(start.pos)}) end;
         elseif (tmp) == 4 then 
+          do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SFunc(self:parseFunc(mods, start.pos)),pos=_gthis:span(start.pos)}) end;
+        elseif (tmp) == 5 then 
           do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SClass(self:parseClass(mods, start.pos)),pos=_gthis:span(start.pos)}) end;else
-        _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func' or 'class'")),0); end;
+        _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'const', 'func' or 'class'")),0); end;
       else
-        _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func' or 'class'")),0);
+        _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'const', 'func' or 'class'")),0);
       end;
-    elseif (tmp) == 11 then 
+    elseif (tmp) == 12 then 
       self.pos = self.pos + 1;
       local e = (function() 
         local _hx_1
@@ -2158,7 +2412,7 @@ __fizzle_Parser.prototype.parseStatement = function(self)
       end )();
       self:expectOp(";", "after return");
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SReturn(e),pos=_gthis:span(start.pos)}) end;
-    elseif (tmp) == 12 then 
+    elseif (tmp) == 13 then 
       self.pos = self.pos + 1;
       self:expectOp("(", "after 'if'");
       local cond = self:parseExpr();
@@ -2172,13 +2426,13 @@ __fizzle_Parser.prototype.parseStatement = function(self)
         return _hx_2
       end )();
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SIf(cond, _then, otherwise),pos=_gthis:span(start.pos)}) end;
-    elseif (tmp) == 14 then 
+    elseif (tmp) == 15 then 
       self.pos = self.pos + 1;
       self:expectOp("(", "after 'for'");
       local init = nil;
       if (not self:acceptOp(";")) then 
         local initStart = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].pos;
-        if (self:checkKw(__fizzle_Keyword.KVar)) then 
+        if (self:checkKw(__fizzle_Keyword.KVar) or self:checkKw(__fizzle_Keyword.KConst)) then 
           init = _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SVar(self:parseVar(_hx_tab_array({}, 0), initStart)),pos=self:span(initStart)});
         else
           local e = self:parseExpr();
@@ -2203,7 +2457,7 @@ __fizzle_Parser.prototype.parseStatement = function(self)
       end )();
       self:expectOp(")", "to close for header");
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SFor(init, cond, update, self:parseStatement()),pos=_gthis:span(start.pos)}) end;
-    elseif (tmp) == 15 then 
+    elseif (tmp) == 16 then 
       self.pos = self.pos + 1;
       self:expectOp("(", "after 'foreach'");
       local vStart = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].pos;
@@ -2221,21 +2475,21 @@ __fizzle_Parser.prototype.parseStatement = function(self)
       local iterable = self:parseExpr();
       self:expectOp(")", "to close foreach header");
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SForeach(v, iterable, self:parseStatement()),pos=_gthis:span(start.pos)}) end;
-    elseif (tmp) == 17 then 
+    elseif (tmp) == 18 then 
       self.pos = self.pos + 1;
       self:expectOp("(", "after 'while'");
       local cond = self:parseExpr();
       self:expectOp(")", "after while condition");
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SWhile(cond, self:parseStatement()),pos=_gthis:span(start.pos)}) end;
-    elseif (tmp) == 18 then 
+    elseif (tmp) == 19 then 
       self.pos = self.pos + 1;
       self:expectOp(";", "after 'break'");
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SBreak,pos=_gthis:span(start.pos)}) end;
-    elseif (tmp) == 19 then 
+    elseif (tmp) == 20 then 
       self.pos = self.pos + 1;
       self:expectOp(";", "after 'continue'");
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.SContinue,pos=_gthis:span(start.pos)}) end;
-    elseif (tmp) == 27 then 
+    elseif (tmp) == 28 then 
       self.pos = self.pos + 1;
       local body = self:parseBlock();
       local catches = _hx_tab_array({}, 0);
@@ -2267,7 +2521,7 @@ __fizzle_Parser.prototype.parseStatement = function(self)
         _G.error(__haxe_Exception.thrown(self:unexpected("'catch' or 'finally' after try block")),0);
       end;
       do return _hx_o({__fields__={stmt=true,pos=true},stmt=__fizzle_StmtDef.STry(body, catches, fin),pos=_gthis:span(start.pos)}) end;
-    elseif (tmp) == 30 then 
+    elseif (tmp) == 31 then 
       self.pos = self.pos + 1;
       local e = self:parseExpr();
       self:expectOp(";", "after throw");
@@ -2333,13 +2587,13 @@ __fizzle_Parser.prototype.parseModifiers = function(self)
     local _g = t.def;
     if (_g[1] == 1) then 
       local m1 = _g[2][1];
-      if (m1) == 7 then 
+      if (m1) == 8 then 
         m = __fizzle_Modifier.MPublic;
-      elseif (m1) == 8 then 
-        m = __fizzle_Modifier.MPrivate;
       elseif (m1) == 9 then 
-        m = __fizzle_Modifier.MProtected;
+        m = __fizzle_Modifier.MPrivate;
       elseif (m1) == 10 then 
+        m = __fizzle_Modifier.MProtected;
+      elseif (m1) == 11 then 
         m = __fizzle_Modifier.MStatic;else
       do return mods end; end;
     else
@@ -2356,8 +2610,14 @@ __fizzle_Parser.prototype.parseModifiers = function(self)
     mods:push(m);
   end;
 end
-__fizzle_Parser.prototype.parseVar = function(self,mods,start) 
-  self:expectKw(__fizzle_Keyword.KVar);
+__fizzle_Parser.prototype.parseVar = function(self,mods,start,foreign) 
+  if (foreign == nil) then 
+    foreign = false;
+  end;
+  local isConst = self:acceptKw(__fizzle_Keyword.KConst);
+  if (not isConst) then 
+    self:expectKw(__fizzle_Keyword.KVar);
+  end;
   local name = self:expectIdent("variable name");
   local type = nil;
   local init = nil;
@@ -2375,8 +2635,21 @@ __fizzle_Parser.prototype.parseVar = function(self,mods,start)
       init = self:parseExpr();
     end;
   end;
-  self:expectOp(";", "after variable declaration");
-  do return _hx_o({__fields__={modifiers=true,name=true,type=true,init=true,pos=true},modifiers=mods,name=name,type=type,init=init,pos=self:span(start)}) end
+  if ((isConst and (init == nil)) and not foreign) then 
+    self.errors:push(__fizzle_ParseError.new(Std.string(Std.string("Constant '") .. Std.string(name)) .. Std.string("' needs a value"), self:span(start)));
+  end;
+  self:expectOp(";", (function() 
+    local _hx_1
+    if (isConst) then 
+    _hx_1 = "after constant declaration"; else 
+    _hx_1 = "after variable declaration"; end
+    return _hx_1
+  end )());
+  local v = _hx_o({__fields__={modifiers=true,name=true,type=true,init=true,pos=true},modifiers=mods,name=name,type=type,init=init,pos=self:span(start)});
+  if (isConst) then 
+    v.isConst = true;
+  end;
+  do return v end
 end
 __fizzle_Parser.prototype.parseFunc = function(self,mods,start,foreign) 
   if (foreign == nil) then 
@@ -2524,19 +2797,29 @@ __fizzle_Parser.prototype.parseParams = function(self)
   self:expectOp(")", "to close parameter list");
   do return params end
 end
-__fizzle_Parser.prototype.parseClass = function(self,mods,start,foreign,meta) 
+__fizzle_Parser.prototype.parseClass = function(self,mods,start,foreign,meta,nested) 
+  if (nested == nil) then 
+    nested = false;
+  end;
   if (foreign == nil) then 
     foreign = false;
   end;
   local _gthis = self;
+  local kw = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))];
   self:expectKw(__fizzle_Keyword.KClass);
-  local name = self:expectIdent("class name");
-  local superClass = (function() 
+  local name = (function() 
     local _hx_1
-    if (self:acceptKw(__fizzle_Keyword.KExtends)) then 
-    _hx_1 = self:parseType(); else 
-    _hx_1 = nil; end
+    if (self:checkKw(__fizzle_Keyword.KExtends) or self:checkOp("{")) then 
+    _hx_1 = self:impliedClassName(kw.pos, nested); else 
+    _hx_1 = self:expectIdent("class name"); end
     return _hx_1
+  end )();
+  local superClass = (function() 
+    local _hx_2
+    if (self:acceptKw(__fizzle_Keyword.KExtends)) then 
+    _hx_2 = self:parseType(); else 
+    _hx_2 = nil; end
+    return _hx_2
   end )();
   self:expectOp("{", "to start class body");
   local members = self:parseList("}", function() 
@@ -2551,6 +2834,23 @@ __fizzle_Parser.prototype.parseClass = function(self,mods,start,foreign,meta)
     c.meta = meta;
   end;
   do return c end
+end
+__fizzle_Parser.prototype.impliedClassName = function(self,pos,nested) 
+  if (nested) then 
+    self.errors:push(__fizzle_ParseError.new("A nested class needs a name", pos));
+    do return "<anonymous>" end;
+  end;
+  local base = self.file;
+  local q = String.prototype.indexOf(base, "?");
+  if ((__fizzle_sema_Paths.scheme(base) ~= nil) and (q >= 0)) then 
+    base = String.prototype.substr(base, 0, q);
+  end;
+  local name = __fizzle_sema_Paths.withoutExtension(__fizzle_sema_Paths.withoutDirectory(base));
+  if (not __fizzle_sema_Paths.isIdentifier(name)) then 
+    self.errors:push(__fizzle_ParseError.new(Std.string(Std.string("Class needs a name: the file name '") .. Std.string(name)) .. Std.string("' is not a valid class name"), pos));
+    do return "<anonymous>" end;
+  end;
+  do return name end
 end
 __fizzle_Parser.prototype.parseMember = function(self,foreign) 
   if (foreign == nil) then 
@@ -2581,18 +2881,18 @@ __fizzle_Parser.prototype.parseMember = function(self,foreign)
       if (kind1 and self:checkOp("(", 2)) then 
         kind = __fizzle_ClassMemberKind.FFunc(self:parseAccessor(accessor, mods, start, foreign));
       else
-        _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0);
+        _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'const', 'func', 'constructor' or 'class'")),0);
       end;else
-    _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0); end;
+    _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'const', 'func', 'constructor' or 'class'")),0); end;
   elseif (kind1) == 1 then 
     local kind1 = _g[2][1];
-    if (kind1) == 2 then 
-      local v = self:parseVar(mods, start);
+    if (kind1) == 2 or (kind1) == 3 then 
+      local v = self:parseVar(mods, start, foreign);
       if (foreign and (v.init ~= nil)) then 
         self.errors:push(__fizzle_ParseError.new(Std.string(Std.string("Field '") .. Std.string(v.name)) .. Std.string("' of a foreign class cannot have an initial value"), v.init.pos));
       end;
       kind = __fizzle_ClassMemberKind.FVar(v);
-    elseif (kind1) == 3 then 
+    elseif (kind1) == 4 then 
       if (self:checkKw(__fizzle_Keyword.KNew, 1)) then 
         local kind1 = self;
         kind1.pos = kind1.pos + 2;
@@ -2601,14 +2901,14 @@ __fizzle_Parser.prototype.parseMember = function(self,foreign)
       else
         kind = __fizzle_ClassMemberKind.FFunc(self:parseFunc(mods, start, foreign));
       end;
-    elseif (kind1) == 4 then 
-      kind = __fizzle_ClassMemberKind.FClass(self:parseClass(mods, start));
-    elseif (kind1) == 6 then 
+    elseif (kind1) == 5 then 
+      kind = __fizzle_ClassMemberKind.FClass(self:parseClass(mods, start, false, nil, true));
+    elseif (kind1) == 7 then 
       self.pos = self.pos + 1;
       local params = self:parseParams();
       kind = __fizzle_ClassMemberKind.FConstructor(mods, params, self:parseMemberBody(foreign));else
-    _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0); end;else
-  _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'func', 'constructor' or 'class'")),0); end;
+    _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'const', 'func', 'constructor' or 'class'")),0); end;else
+  _G.error(__haxe_Exception.thrown(self:unexpected("'var', 'const', 'func', 'constructor' or 'class'")),0); end;
   do return _hx_o({__fields__={kind=true,pos=true},kind=kind,pos=self:span(start)}) end
 end
 __fizzle_Parser.prototype.parseType = function(self) 
@@ -2718,7 +3018,7 @@ __fizzle_Parser.prototype.parseBinary = function(self,minPrec)
     local _g = self.tokens[Std.int(Math.min(self.pos, self.tokens.length - 1))].def;
     local op1 = _g[1];
     if (op1) == 1 then 
-      if (_g[2][1] == 26) then 
+      if (_g[2][1] == 27) then 
         op = "is";
       else
         break;
@@ -2858,7 +3158,7 @@ __fizzle_Parser.prototype.parsePrimary = function(self)
     end;
   elseif (tmp) == 1 then 
     local tmp = _g[2][1];
-    if (tmp) == 3 then 
+    if (tmp) == 4 then 
       if (self:checkOp("(", 1)) then 
         self.pos = self.pos + 1;
         local params = self:parseParams();
@@ -2875,7 +3175,7 @@ __fizzle_Parser.prototype.parsePrimary = function(self)
       else
         _G.error(__haxe_Exception.thrown(self:unexpected("expression")),0);
       end;
-    elseif (tmp) == 20 then 
+    elseif (tmp) == 21 then 
       self.pos = self.pos + 1;
       local type = self:parseType();
       local args = (function() 
@@ -2886,19 +3186,19 @@ __fizzle_Parser.prototype.parsePrimary = function(self)
         return _hx_2
       end )();
       do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.ENew(type, args),pos=_gthis:span(t.pos)}) end;
-    elseif (tmp) == 21 then 
-      self.pos = self.pos + 1;
-      do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.EThis,pos=_gthis:span(t.pos)}) end;
     elseif (tmp) == 22 then 
       self.pos = self.pos + 1;
-      do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.ESuper,pos=_gthis:span(t.pos)}) end;
+      do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.EThis,pos=_gthis:span(t.pos)}) end;
     elseif (tmp) == 23 then 
       self.pos = self.pos + 1;
-      do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.EConst(__fizzle_Constant.CBool(true)),pos=_gthis:span(t.pos)}) end;
+      do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.ESuper,pos=_gthis:span(t.pos)}) end;
     elseif (tmp) == 24 then 
       self.pos = self.pos + 1;
-      do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.EConst(__fizzle_Constant.CBool(false)),pos=_gthis:span(t.pos)}) end;
+      do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.EConst(__fizzle_Constant.CBool(true)),pos=_gthis:span(t.pos)}) end;
     elseif (tmp) == 25 then 
+      self.pos = self.pos + 1;
+      do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.EConst(__fizzle_Constant.CBool(false)),pos=_gthis:span(t.pos)}) end;
+    elseif (tmp) == 26 then 
       self.pos = self.pos + 1;
       do return _hx_o({__fields__={expr=true,pos=true},expr=__fizzle_ExprDef.EConst(__fizzle_Constant.CNull),pos=_gthis:span(t.pos)}) end;else
     _G.error(__haxe_Exception.thrown(self:unexpected("expression")),0); end;
@@ -3110,6 +3410,8 @@ __fizzle_Printer.quote = function(s)
   do return _G.table.concat(b_b) end;
 end
 __fizzle_Printer.prototype = _hx_e();
+__fizzle_Printer.prototype.buf= nil;
+__fizzle_Printer.prototype.indent= nil;
 __fizzle_Printer.prototype.line = function(self,s) 
   local _g = 0;
   local _g1 = self.indent;
@@ -3437,17 +3739,23 @@ __fizzle_Printer.prototype.classDecl = function(self,c)
   self:line("}");
 end
 __fizzle_Printer.prototype.varDecl = function(self,v) 
-  local s = Std.string(self:mods(v.modifiers)) .. Std.string((Std.string("var ") .. Std.string(v.name)));
+  local s = Std.string(Std.string(self:mods(v.modifiers)) .. Std.string(((function() 
+    local _hx_1
+    if (v.isConst == true) then 
+    _hx_1 = "const "; else 
+    _hx_1 = "var "; end
+    return _hx_1
+  end )()))) .. Std.string(v.name);
   if (v.type ~= nil) then 
     s = Std.string(s) .. Std.string((Std.string(" : ") .. Std.string(__fizzle_Printer.type(v.type))));
   end;
   if (v.init ~= nil) then 
     s = Std.string(s) .. Std.string((Std.string(((function() 
-      local _hx_1
+      local _hx_2
       if (v.type ~= nil) then 
-      _hx_1 = " = "; else 
-      _hx_1 = " := "; end
-      return _hx_1
+      _hx_2 = " = "; else 
+      _hx_2 = " := "; end
+      return _hx_2
     end )())) .. Std.string(self:expr(v.init, 0))));
   end;
   do return Std.string(s) .. Std.string(";") end
@@ -3746,6 +4054,8 @@ __fizzle_ParseError.super = function(self,message,pos)
 end
 __fizzle_ParseError.__name__ = true
 __fizzle_ParseError.prototype = _hx_e();
+__fizzle_ParseError.prototype.message= nil;
+__fizzle_ParseError.prototype.pos= nil;
 __fizzle_ParseError.prototype.toString = function(self) 
   do return Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(self.pos.file)) .. Std.string(":")) .. Std.string(self.pos.line)) .. Std.string(":")) .. Std.string(self.pos.col)) .. Std.string(": ")) .. Std.string(self.message) end
 end
@@ -3763,60 +4073,62 @@ __fizzle_TokenTools.keywordName = function(k)
   elseif (tmp) == 2 then 
     do return "var" end;
   elseif (tmp) == 3 then 
-    do return "func" end;
+    do return "const" end;
   elseif (tmp) == 4 then 
-    do return "class" end;
+    do return "func" end;
   elseif (tmp) == 5 then 
-    do return "extends" end;
+    do return "class" end;
   elseif (tmp) == 6 then 
-    do return "constructor" end;
+    do return "extends" end;
   elseif (tmp) == 7 then 
-    do return "public" end;
+    do return "constructor" end;
   elseif (tmp) == 8 then 
-    do return "private" end;
+    do return "public" end;
   elseif (tmp) == 9 then 
-    do return "protected" end;
+    do return "private" end;
   elseif (tmp) == 10 then 
-    do return "static" end;
+    do return "protected" end;
   elseif (tmp) == 11 then 
-    do return "return" end;
+    do return "static" end;
   elseif (tmp) == 12 then 
-    do return "if" end;
+    do return "return" end;
   elseif (tmp) == 13 then 
-    do return "else" end;
+    do return "if" end;
   elseif (tmp) == 14 then 
-    do return "for" end;
+    do return "else" end;
   elseif (tmp) == 15 then 
-    do return "foreach" end;
+    do return "for" end;
   elseif (tmp) == 16 then 
-    do return "in" end;
+    do return "foreach" end;
   elseif (tmp) == 17 then 
-    do return "while" end;
+    do return "in" end;
   elseif (tmp) == 18 then 
-    do return "break" end;
+    do return "while" end;
   elseif (tmp) == 19 then 
-    do return "continue" end;
+    do return "break" end;
   elseif (tmp) == 20 then 
-    do return "new" end;
+    do return "continue" end;
   elseif (tmp) == 21 then 
-    do return "this" end;
+    do return "new" end;
   elseif (tmp) == 22 then 
-    do return "super" end;
+    do return "this" end;
   elseif (tmp) == 23 then 
-    do return "true" end;
+    do return "super" end;
   elseif (tmp) == 24 then 
-    do return "false" end;
+    do return "true" end;
   elseif (tmp) == 25 then 
-    do return "null" end;
+    do return "false" end;
   elseif (tmp) == 26 then 
-    do return "is" end;
+    do return "null" end;
   elseif (tmp) == 27 then 
-    do return "try" end;
+    do return "is" end;
   elseif (tmp) == 28 then 
-    do return "catch" end;
+    do return "try" end;
   elseif (tmp) == 29 then 
-    do return "finally" end;
+    do return "catch" end;
   elseif (tmp) == 30 then 
+    do return "finally" end;
+  elseif (tmp) == 31 then 
     do return "throw" end; end;
 end
 __fizzle_TokenTools.describe = function(t) 
@@ -3941,7 +4253,7 @@ __fizzle_lua_LuaCore.result = function(t,out,entry)
       local o = ordered[_g];
       _g = _g + 1;
       n = n + 1;
-      modules[n] = _hx_o({__fields__={name=true,lua=true,source=true},name=o.module,lua=o.lua,source=o.source});
+      modules[n] = _hx_o({__fields__={name=true,lua=true,source=true,map=true},name=o.module,lua=o.lua,source=o.source,map=o.map});
     end;
   end;
   do return _hx_o({__fields__={errors=true,warnings=true,modules=true},errors=__fizzle_lua_LuaCore.join(t.project.report.errors),warnings=__fizzle_lua_LuaCore.join(t.project.report.warnings),modules=modules}) end;
@@ -3992,6 +4304,7 @@ __fizzle_lua_LuaGen.super = function(self,t,file)
   self.scopes = _hx_tab_array({}, 0);
   self.staticCtx = false;
   self.cls = nil;
+  self.mappedLines = 0;
   self.fnDepth = 0;
   self.target = 1;
   self.indent = 0;
@@ -4457,6 +4770,23 @@ __fizzle_lua_LuaGen.exprHasSuperCall = function(x)
   do return false end; end;
 end
 __fizzle_lua_LuaGen.prototype = _hx_e();
+__fizzle_lua_LuaGen.prototype.t= nil;
+__fizzle_lua_LuaGen.prototype.file= nil;
+__fizzle_lua_LuaGen.prototype.lines= nil;
+__fizzle_lua_LuaGen.prototype.extraLines= nil;
+__fizzle_lua_LuaGen.prototype.lineBase= nil;
+__fizzle_lua_LuaGen.prototype.lambdaEnd= nil;
+__fizzle_lua_LuaGen.prototype.indent= nil;
+__fizzle_lua_LuaGen.prototype.target= nil;
+__fizzle_lua_LuaGen.prototype.fnDepth= nil;
+__fizzle_lua_LuaGen.prototype.mappedLines= nil;
+__fizzle_lua_LuaGen.prototype.ctx= nil;
+__fizzle_lua_LuaGen.prototype.cls= nil;
+__fizzle_lua_LuaGen.prototype.staticCtx= nil;
+__fizzle_lua_LuaGen.prototype.scopes= nil;
+__fizzle_lua_LuaGen.prototype.loops= nil;
+__fizzle_lua_LuaGen.prototype.tryFrames= nil;
+__fizzle_lua_LuaGen.prototype.tempId= nil;
 __fizzle_lua_LuaGen.prototype.generate = function(self) 
   local _gthis = self;
   self.scopes:push(__haxe_ds_StringMap.new());
@@ -4694,6 +5024,7 @@ __fizzle_lua_LuaGen.prototype.generate = function(self)
     end;
     
   end;
+  self.mappedLines = self.lines.length + self.extraLines;
   self.target = (self.lines.length + self.extraLines) + 1;
   self:line(Std.string(Std.string("for __i = 1, ") .. Std.string(order.length)) .. Std.string(" do local __stop, __value = __def[__i]() if __stop then return __value end end"));
   self.target = (self.lines.length + self.extraLines) + 1;
@@ -7016,6 +7347,88 @@ end
 __fizzle_lua_LuaRuntime.new = {}
 __fizzle_lua_LuaRuntime.__name__ = true
 
+__fizzle_lua_LuaSourceMap.new = {}
+__fizzle_lua_LuaSourceMap.__name__ = true
+__fizzle_lua_LuaSourceMap.lineAligned = function(lua,mappedLines,source,file) 
+  local lines = String.prototype.split(lua, "\n");
+  local mappings_b = ({});
+  local mappings_length = 0;
+  local previousSourceLine = 0;
+  local _g = 0;
+  local _g1 = lines.length;
+  local _hx_continue_1 = false;
+  while (_g < _g1) do _hx_do_first_1 = false;
+    repeat 
+    _g = _g + 1;
+    local i = _g - 1;
+    if (i > 0) then 
+      local str = ";";
+      _G.table.insert(mappings_b, str);
+      mappings_length = mappings_length + #str;
+    end;
+    local text = StringTools.rtrim(lines[i]);
+    if ((i >= mappedLines) or (text == "")) then 
+      break;
+    end;
+    local column = 0;
+    while ((column < #text) and StringTools.isSpace(text, column)) do _hx_do_first_2 = false;
+      
+      column = column + 1;
+    end;
+    local str = Std.string(__fizzle_lua_LuaSourceMap.vlq(column));
+    _G.table.insert(mappings_b, str);
+    mappings_length = mappings_length + #str;
+    local str = Std.string(__fizzle_lua_LuaSourceMap.vlq(0));
+    _G.table.insert(mappings_b, str);
+    mappings_length = mappings_length + #str;
+    local str = Std.string(__fizzle_lua_LuaSourceMap.vlq(i - previousSourceLine));
+    _G.table.insert(mappings_b, str);
+    mappings_length = mappings_length + #str;
+    local str = Std.string(__fizzle_lua_LuaSourceMap.vlq(0));
+    _G.table.insert(mappings_b, str);
+    mappings_length = mappings_length + #str;
+    previousSourceLine = i;until true
+    if _hx_continue_1 then 
+    _hx_continue_1 = false;
+    break;
+    end;
+    
+  end;
+  local fields = _hx_tab_array({[0]="\"version\":3"}, 1);
+  if (file ~= nil) then 
+    fields:push(Std.string("\"file\":") .. Std.string(__haxe_Json.stringify(file)));
+  end;
+  fields:push(Std.string(Std.string("\"sources\":[") .. Std.string(__haxe_Json.stringify(source))) .. Std.string("]"));
+  fields:push("\"names\":[]");
+  fields:push(Std.string("\"mappings\":") .. Std.string(__haxe_Json.stringify(_G.table.concat(mappings_b))));
+  do return Std.string(Std.string("{") .. Std.string(fields:join(","))) .. Std.string("}") end;
+end
+__fizzle_lua_LuaSourceMap.vlq = function(value) 
+  local v = (function() 
+    local _hx_1
+    if (value < 0) then 
+    _hx_1 = _hx_bit.bor(_hx_bit.lshift(-value,1),1); else 
+    _hx_1 = _hx_bit.lshift(value,1); end
+    return _hx_1
+  end )();
+  local b_b = ({});
+  local b_length = 0;
+  local _hx_do_first_1 = true;
+  while (v > 0) or _hx_do_first_1 do 
+    _hx_do_first_1 = false;
+    
+    local digit = _hx_bit.band(v,31);
+    v = _hx_bit.rshift(v,5);
+    if (v > 0) then 
+      digit = _hx_bit.bor(digit,32);
+    end;
+    local str = Std.string(_G.string.sub(__fizzle_lua_LuaSourceMap.BASE64, digit + 1, digit + 1));
+    _G.table.insert(b_b, str);
+    b_length = b_length + #str;
+  end;
+  do return _G.table.concat(b_b) end;
+end
+
 __fizzle_lua_LuaTranspiler.new = function(rootDir) 
   local self = _hx_new(__fizzle_lua_LuaTranspiler.prototype)
   __fizzle_lua_LuaTranspiler.super(self,rootDir)
@@ -7104,6 +7517,8 @@ __fizzle_lua_LuaTranspiler.erased = function(t)
   end;
 end
 __fizzle_lua_LuaTranspiler.prototype = _hx_e();
+__fizzle_lua_LuaTranspiler.prototype.project= nil;
+__fizzle_lua_LuaTranspiler.prototype.typeCheck= nil;
 __fizzle_lua_LuaTranspiler.prototype.get_errors = function(self) 
   do return self.project.report.errors end
 end
@@ -7154,7 +7569,10 @@ __fizzle_lua_LuaTranspiler.prototype.transpile = function(self)
     
     local f = _g1[_g];
     _g = _g + 1;
-    out:push(_hx_o({__fields__={module=true,path=true,source=true,lua=true},module=f.module,path=Std.string(String.prototype.split(f.module, "."):join("/")) .. Std.string(".lua"),source=f.path,lua=__fizzle_lua_LuaGen.new(self, f):generate()}));
+    local gen = __fizzle_lua_LuaGen.new(self, f);
+    local lua = gen:generate();
+    local path = Std.string(String.prototype.split(f.module, "."):join("/")) .. Std.string(".lua");
+    out:push(_hx_o({__fields__={module=true,path=true,source=true,lua=true,map=true},module=f.module,path=path,source=f.path,lua=lua,map=__fizzle_lua_LuaSourceMap.lineAligned(lua, gen.mappedLines, f.path, __fizzle_sema_Paths.withoutDirectory(path))}));
   end;
   self.project.report:sort();
   do return out end
@@ -7195,6 +7613,8 @@ __fizzle_sema_CompletionList.super = function(self)
 end
 __fizzle_sema_CompletionList.__name__ = true
 __fizzle_sema_CompletionList.prototype = _hx_e();
+__fizzle_sema_CompletionList.prototype.items= nil;
+__fizzle_sema_CompletionList.prototype.seen= nil;
 __fizzle_sema_CompletionList.prototype.add = function(self,label,kind,detail) 
   self:push(_hx_o({__fields__={label=true,kind=true,detail=true},label=label,kind=kind,detail=detail}));
 end
@@ -8204,6 +8624,15 @@ __fizzle_sema_Project.editDistance = function(a,b)
   do return prev[#b] end;
 end
 __fizzle_sema_Project.prototype = _hx_e();
+__fizzle_sema_Project.prototype.report= nil;
+__fizzle_sema_Project.prototype.files= nil;
+__fizzle_sema_Project.prototype.rootNs= nil;
+__fizzle_sema_Project.prototype.classes= nil;
+__fizzle_sema_Project.prototype.classByDecl= nil;
+__fizzle_sema_Project.prototype.typeParamsByDecl= nil;
+__fizzle_sema_Project.prototype.rootDir= nil;
+__fizzle_sema_Project.prototype.byPath= nil;
+__fizzle_sema_Project.prototype.analyzed= nil;
 __fizzle_sema_Project.prototype.addFile = function(self,path,importedFrom) 
   local full = __fizzle_sema_FileIO.fullPath(__fizzle_sema_FileIO.resolveUrl(path));
   local ret = self.byPath.h[full];
@@ -9263,6 +9692,8 @@ __fizzle_sema_Report.super = function(self)
 end
 __fizzle_sema_Report.__name__ = true
 __fizzle_sema_Report.prototype = _hx_e();
+__fizzle_sema_Report.prototype.errors= nil;
+__fizzle_sema_Report.prototype.warnings= nil;
 __fizzle_sema_Report.prototype.error = function(self,msg,pos) 
   self.errors:push(__fizzle_ParseError.new(msg, pos));
 end
@@ -9331,6 +9762,8 @@ __fizzle_sema_TypeParamInfo.super = function(self,name)
 end
 __fizzle_sema_TypeParamInfo.__name__ = true
 __fizzle_sema_TypeParamInfo.prototype = _hx_e();
+__fizzle_sema_TypeParamInfo.prototype.name= nil;
+__fizzle_sema_TypeParamInfo.prototype.constraint= nil;
 
 __fizzle_sema_TypeParamInfo.prototype.__class__ =  __fizzle_sema_TypeParamInfo
 
@@ -9348,6 +9781,11 @@ __fizzle_sema_FileInfo.super = function(self,path,module,program)
 end
 __fizzle_sema_FileInfo.__name__ = true
 __fizzle_sema_FileInfo.prototype = _hx_e();
+__fizzle_sema_FileInfo.prototype.path= nil;
+__fizzle_sema_FileInfo.prototype.module= nil;
+__fizzle_sema_FileInfo.prototype.program= nil;
+__fizzle_sema_FileInfo.prototype.usings= nil;
+__fizzle_sema_FileInfo.prototype.imports= nil;
 
 __fizzle_sema_FileInfo.prototype.__class__ =  __fizzle_sema_FileInfo
 
@@ -9364,6 +9802,10 @@ __fizzle_sema_NsInfo.super = function(self,name,shortName,parent)
 end
 __fizzle_sema_NsInfo.__name__ = true
 __fizzle_sema_NsInfo.prototype = _hx_e();
+__fizzle_sema_NsInfo.prototype.name= nil;
+__fizzle_sema_NsInfo.prototype.shortName= nil;
+__fizzle_sema_NsInfo.prototype.parent= nil;
+__fizzle_sema_NsInfo.prototype.members= nil;
 
 __fizzle_sema_NsInfo.prototype.__class__ =  __fizzle_sema_NsInfo
 _hxClasses["fizzle.sema.MemberKind"] = { __ename__ = true, __constructs__ = _hx_tab_array({[0]="MField","MMethod","MProperty"},3)}
@@ -9399,6 +9841,17 @@ __fizzle_sema_ClassInfo.super = function(self,decl,ns,file)
 end
 __fizzle_sema_ClassInfo.__name__ = true
 __fizzle_sema_ClassInfo.prototype = _hx_e();
+__fizzle_sema_ClassInfo.prototype.name= nil;
+__fizzle_sema_ClassInfo.prototype.qualifiedName= nil;
+__fizzle_sema_ClassInfo.prototype.decl= nil;
+__fizzle_sema_ClassInfo.prototype.ctx= nil;
+__fizzle_sema_ClassInfo.prototype.members= nil;
+__fizzle_sema_ClassInfo.prototype.superClass= nil;
+__fizzle_sema_ClassInfo.prototype.ctor= nil;
+__fizzle_sema_ClassInfo.prototype.isBuiltin= nil;
+__fizzle_sema_ClassInfo.prototype.foreignSuper= nil;
+__fizzle_sema_ClassInfo.prototype.isForeign= nil;
+__fizzle_sema_ClassInfo.prototype.requirePath= nil;
 __fizzle_sema_ClassInfo.prototype.hasForeignAncestor = function(self) 
   local c = self;
   local guard = 0;
@@ -10946,6 +11399,23 @@ __fizzle_sema_TypeChecker.exprHasSuperCall = function(x)
   do return false end; end;
 end
 __fizzle_sema_TypeChecker.prototype = _hx_e();
+__fizzle_sema_TypeChecker.prototype.p= nil;
+__fizzle_sema_TypeChecker.prototype.report= nil;
+__fizzle_sema_TypeChecker.prototype.ctx= nil;
+__fizzle_sema_TypeChecker.prototype.cls= nil;
+__fizzle_sema_TypeChecker.prototype.staticCtx= nil;
+__fizzle_sema_TypeChecker.prototype.inCtor= nil;
+__fizzle_sema_TypeChecker.prototype.scopes= nil;
+__fizzle_sema_TypeChecker.prototype.loopDepth= nil;
+__fizzle_sema_TypeChecker.prototype.retTy= nil;
+__fizzle_sema_TypeChecker.prototype.funcLabel= nil;
+__fizzle_sema_TypeChecker.prototype.inferRet= nil;
+__fizzle_sema_TypeChecker.prototype.onCompletion= nil;
+__fizzle_sema_TypeChecker.prototype.foreignMembers= nil;
+__fizzle_sema_TypeChecker.prototype.varTypes= nil;
+__fizzle_sema_TypeChecker.prototype.inferring= nil;
+__fizzle_sema_TypeChecker.prototype.checkedInits= nil;
+__fizzle_sema_TypeChecker.prototype.checkOnly= nil;
 __fizzle_sema_TypeChecker.prototype.check = function(self) 
   self.p:analyze();
   local _g = 0;
@@ -11589,7 +12059,7 @@ __fizzle_sema_TypeChecker.prototype.checkStmt = function(self,s)
         ty = __fizzle_sema_Ty.TyAny;
       end;
     end;
-    self:declare(v.name, ty, false, v.pos);
+    self:declare(v.name, ty, false, v.pos, v.isConst == true);
     if ((self.foreignMembers ~= nil) and (ty == __fizzle_sema_Ty.TyAny)) then 
       self:noteForeign(v.name, (function() 
         local _hx_1
@@ -12880,6 +13350,10 @@ __fizzle_sema_TypeChecker.prototype.lvalueType = function(self,e)
     if (l ~= nil) then 
       if (l.isFunc) then 
         self.report:error(Std.string(Std.string("Cannot assign to function '") .. Std.string(name)) .. Std.string("'"), e.pos);
+      else
+        if (l.isConst == true) then 
+          self:constAssigned(name, e.pos);
+        end;
       end;
       do return l.ty end;
     end;
@@ -12894,6 +13368,9 @@ __fizzle_sema_TypeChecker.prototype.lvalueType = function(self,e)
       if (_g[1] == 2) then 
         local v = _g[2];
         self:checkFileAccess(v.decl.modifiers, v.ctx, name, e.pos);
+        if (v.decl.isConst == true) then 
+          self:constAssigned(name, e.pos);
+        end;
         do return self:varTypeOf(v.decl, v.ctx, nil, true) end;
       else
         self.report:error(Std.string(Std.string("Cannot assign to '") .. Std.string(name)) .. Std.string("'"), e.pos);
@@ -12941,6 +13418,9 @@ __fizzle_sema_TypeChecker.prototype.lvalueType = function(self,e)
             if (_g[1] == 2) then 
               local v = _g[2];
               self:checkFileAccess(v.decl.modifiers, v.ctx, name, e.pos);
+              if (v.decl.isConst == true) then 
+                self:constAssigned(name, e.pos);
+              end;
               do return self:varTypeOf(v.decl, v.ctx, nil, true) end;
             else
               self.report:error(Std.string(Std.string(Std.string("Cannot assign to ") .. Std.string(ns.name)) .. Std.string(".")) .. Std.string(name), e.pos);
@@ -13025,7 +13505,10 @@ __fizzle_sema_TypeChecker.prototype.memberLvalue = function(self,m,pos,viaInstan
   local _g = m.kind;
   local tmp = _g[1];
   if (tmp) == 0 then 
-    local _g = _g[2];
+    local v = _g[2];
+    if (v.isConst == true) then 
+      self:constAssigned(m.name, pos);
+    end;
     do return self:memberValueType(m) end;
   elseif (tmp) == 1 then 
     local _g = _g[2];
@@ -13035,6 +13518,9 @@ __fizzle_sema_TypeChecker.prototype.memberLvalue = function(self,m,pos,viaInstan
     local _g1 = _g[2];
     local _g = _g[3];
     do return self:memberValueType(m) end; end;
+end
+__fizzle_sema_TypeChecker.prototype.constAssigned = function(self,name,pos) 
+  self.report:error(Std.string(Std.string("Cannot assign to constant '") .. Std.string(name)) .. Std.string("'"), pos);
 end
 __fizzle_sema_TypeChecker.prototype.checkAccess = function(self,m,pos) 
   local mods = __fizzle_sema_MemberTools.modifiers(m);
@@ -13322,7 +13808,7 @@ __fizzle_sema_TypeChecker.prototype.globalCompletions = function(self,ctx)
     _g = _g + 1;
     local tmp;
     local tmp1 = k[1];
-    if (tmp1) == 21 or (tmp1) == 22 then 
+    if (tmp1) == 22 or (tmp1) == 23 then 
       tmp = true;else
     tmp = false; end;
     if (not tmp) then 
@@ -13686,12 +14172,15 @@ __fizzle_sema_TypeChecker.prototype.withScopes = function(self,fn)
   self.retTy = saved_retTy;
   self.inCtor = saved_inCtor;
 end
-__fizzle_sema_TypeChecker.prototype.declare = function(self,name,ty,isFunc,pos) 
+__fizzle_sema_TypeChecker.prototype.declare = function(self,name,ty,isFunc,pos,isConst) 
+  if (isConst == nil) then 
+    isConst = false;
+  end;
   local scope = self.scopes[self.scopes.length - 1];
   if (scope.h[name] ~= nil) then 
     self.report:error(Std.string(Std.string("'") .. Std.string(name)) .. Std.string("' is already declared in this scope"), pos);
   end;
-  local value = _hx_o({__fields__={ty=true,isFunc=true},ty=ty,isFunc=isFunc});
+  local value = _hx_o({__fields__={ty=true,isFunc=true,isConst=true},ty=ty,isFunc=isFunc,isConst=isConst});
   if (value == nil) then 
     scope.h[name] = __haxe_ds_StringMap.tnull;
   else
@@ -13726,6 +14215,8 @@ __fizzle_sema_TypeChecker.prototype.__class__ =  __fizzle_sema_TypeChecker
 __haxe_IMap.new = {}
 __haxe_IMap.__name__ = true
 __haxe_IMap.prototype = _hx_e();
+__haxe_IMap.prototype.get= nil;
+__haxe_IMap.prototype.keys= nil;
 
 __haxe_IMap.prototype.__class__ =  __haxe_IMap
 
@@ -13765,6 +14256,11 @@ __haxe_Exception.thrown = function(value)
   end;
 end
 __haxe_Exception.prototype = _hx_e();
+__haxe_Exception.prototype.__exceptionMessage= nil;
+__haxe_Exception.prototype.__nativeStack= nil;
+__haxe_Exception.prototype.__skipStack= nil;
+__haxe_Exception.prototype.__nativeException= nil;
+__haxe_Exception.prototype.__previousException= nil;
 __haxe_Exception.prototype.unwrap = function(self) 
   do return self.__nativeException end
 end
@@ -13779,6 +14275,12 @@ __haxe_Exception.prototype.get_native = function(self)
 end
 
 __haxe_Exception.prototype.__class__ =  __haxe_Exception
+
+__haxe_Json.new = {}
+__haxe_Json.__name__ = true
+__haxe_Json.stringify = function(value,replacer,space) 
+  do return __haxe_format_JsonPrinter.print(value, replacer, space) end;
+end
 
 __haxe_NativeStackTrace.new = {}
 __haxe_NativeStackTrace.__name__ = true
@@ -13814,6 +14316,7 @@ __haxe_ValueException.super = function(self,value,previous,native)
 end
 __haxe_ValueException.__name__ = true
 __haxe_ValueException.prototype = _hx_e();
+__haxe_ValueException.prototype.value= nil;
 __haxe_ValueException.prototype.unwrap = function(self) 
   do return self.value end
 end
@@ -13833,6 +14336,7 @@ end
 __haxe_ds_IntMap.__name__ = true
 __haxe_ds_IntMap.__interfaces__ = {__haxe_IMap}
 __haxe_ds_IntMap.prototype = _hx_e();
+__haxe_ds_IntMap.prototype.h= nil;
 __haxe_ds_IntMap.prototype.get = function(self,key) 
   local ret = self.h[key];
   if (ret == __haxe_ds_IntMap.tnull) then 
@@ -13867,6 +14371,8 @@ end
 __haxe_ds_ObjectMap.__name__ = true
 __haxe_ds_ObjectMap.__interfaces__ = {__haxe_IMap}
 __haxe_ds_ObjectMap.prototype = _hx_e();
+__haxe_ds_ObjectMap.prototype.h= nil;
+__haxe_ds_ObjectMap.prototype.k= nil;
 __haxe_ds_ObjectMap.prototype.get = function(self,key) 
   do return self.h[key] end
 end
@@ -13903,6 +14409,7 @@ end
 __haxe_ds_StringMap.__name__ = true
 __haxe_ds_StringMap.__interfaces__ = {__haxe_IMap}
 __haxe_ds_StringMap.prototype = _hx_e();
+__haxe_ds_StringMap.prototype.h= nil;
 __haxe_ds_StringMap.prototype.get = function(self,key) 
   local ret = self.h[key];
   if (ret == __haxe_ds_StringMap.tnull) then 
@@ -13979,6 +14486,7 @@ __haxe_exceptions_PosException.super = function(self,message,previous,pos)
 end
 __haxe_exceptions_PosException.__name__ = true
 __haxe_exceptions_PosException.prototype = _hx_e();
+__haxe_exceptions_PosException.prototype.posInfos= nil;
 __haxe_exceptions_PosException.prototype.toString = function(self) 
   do return Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string("") .. Std.string(__haxe_Exception.prototype.toString(self))) .. Std.string(" in ")) .. Std.string(self.posInfos.className)) .. Std.string(".")) .. Std.string(self.posInfos.methodName)) .. Std.string(" at ")) .. Std.string(self.posInfos.fileName)) .. Std.string(":")) .. Std.string(self.posInfos.lineNumber) end
 end
@@ -14005,6 +14513,336 @@ __haxe_exceptions_NotImplementedException.prototype.__class__ =  __haxe_exceptio
 __haxe_exceptions_NotImplementedException.__super__ = __haxe_exceptions_PosException
 setmetatable(__haxe_exceptions_NotImplementedException.prototype,{__index=__haxe_exceptions_PosException.prototype})
 
+__haxe_format_JsonPrinter.new = function(replacer,space) 
+  local self = _hx_new(__haxe_format_JsonPrinter.prototype)
+  __haxe_format_JsonPrinter.super(self,replacer,space)
+  return self
+end
+__haxe_format_JsonPrinter.super = function(self,replacer,space) 
+  self.replacer = replacer;
+  self.indent = space;
+  self.pretty = space ~= nil;
+  self.nind = 0;
+  self.buf = StringBuf.new();
+end
+__haxe_format_JsonPrinter.__name__ = true
+__haxe_format_JsonPrinter.print = function(o,replacer,space) 
+  local printer = __haxe_format_JsonPrinter.new(replacer, space);
+  printer:write("", o);
+  do return _G.table.concat(printer.buf.b) end;
+end
+__haxe_format_JsonPrinter.prototype = _hx_e();
+__haxe_format_JsonPrinter.prototype.buf= nil;
+__haxe_format_JsonPrinter.prototype.replacer= nil;
+__haxe_format_JsonPrinter.prototype.indent= nil;
+__haxe_format_JsonPrinter.prototype.pretty= nil;
+__haxe_format_JsonPrinter.prototype.nind= nil;
+__haxe_format_JsonPrinter.prototype.write = function(self,k,v) 
+  if (self.replacer ~= nil) then 
+    v = self.replacer(k, v);
+  end;
+  local _g = Type.typeof(v);
+  local tmp = _g[1];
+  if (tmp) == 0 then 
+    local _this = self.buf;
+    local str = "null";
+    _G.table.insert(_this.b, str);
+    local _this = _this;
+    _this.length = _this.length + #str;
+  elseif (tmp) == 1 then 
+    local _this = self.buf;
+    local str = Std.string(v);
+    _G.table.insert(_this.b, str);
+    local _this = _this;
+    _this.length = _this.length + #str;
+  elseif (tmp) == 2 then 
+    local v = (function() 
+      local _hx_1
+      if (Math.isFinite(v)) then 
+      _hx_1 = Std.string(v); else 
+      _hx_1 = "null"; end
+      return _hx_1
+    end )();
+    local _this = self.buf;
+    local str = Std.string(v);
+    _G.table.insert(_this.b, str);
+    local _this = _this;
+    _this.length = _this.length + #str;
+  elseif (tmp) == 3 then 
+    local _this = self.buf;
+    local str = Std.string(v);
+    _G.table.insert(_this.b, str);
+    local _this = _this;
+    _this.length = _this.length + #str;
+  elseif (tmp) == 4 then 
+    self:fieldsString(v, Reflect.fields(v));
+  elseif (tmp) == 5 then 
+    local _this = self.buf;
+    local str = "\"<fun>\"";
+    _G.table.insert(_this.b, str);
+    local _this = _this;
+    _this.length = _this.length + #str;
+  elseif (tmp) == 6 then 
+    local c = _g[2];
+    if (c == String) then 
+      self:quote(v);
+    else
+      if (c == Array) then 
+        local v = v;
+        local _this = self.buf;
+        _G.table.insert(_this.b, _G.string.char(91));
+        local _this = _this;
+        _this.length = _this.length + 1;
+        local len = v.length;
+        local last = len - 1;
+        local _g = 0;
+        local _g1 = len;
+        while (_g < _g1) do _hx_do_first_1 = false;
+          
+          _g = _g + 1;
+          local i = _g - 1;
+          if (i > 0) then 
+            local _this = self.buf;
+            _G.table.insert(_this.b, _G.string.char(44));
+            local _this = _this;
+            _this.length = _this.length + 1;
+          else
+            self.nind = self.nind + 1;
+          end;
+          if (self.pretty) then 
+            local _this = self.buf;
+            _G.table.insert(_this.b, _G.string.char(10));
+            local _this = _this;
+            _this.length = _this.length + 1;
+          end;
+          if (self.pretty) then 
+            local v = StringTools.lpad("", self.indent, self.nind * #self.indent);
+            local _this = self.buf;
+            local str = Std.string(v);
+            _G.table.insert(_this.b, str);
+            local _this = _this;
+            _this.length = _this.length + #str;
+          end;
+          self:write(i, v[i]);
+          if (i == last) then 
+            self.nind = self.nind - 1;
+            if (self.pretty) then 
+              local _this = self.buf;
+              _G.table.insert(_this.b, _G.string.char(10));
+              local _this = _this;
+              _this.length = _this.length + 1;
+            end;
+            if (self.pretty) then 
+              local v = StringTools.lpad("", self.indent, self.nind * #self.indent);
+              local _this = self.buf;
+              local str = Std.string(v);
+              _G.table.insert(_this.b, str);
+              local _this = _this;
+              _this.length = _this.length + #str;
+            end;
+          end;
+        end;
+        local _this = self.buf;
+        _G.table.insert(_this.b, _G.string.char(93));
+        local _this = _this;
+        _this.length = _this.length + 1;
+      else
+        if (c == __haxe_ds_StringMap) then 
+          local v = v;
+          local o = _hx_e();
+          local k = v:keys();
+          while (k:hasNext()) do _hx_do_first_1 = false;
+            
+            local k = k:next();
+            local ret = v.h[k];
+            o[k] = (function() 
+              local _hx_2
+              if (ret == __haxe_ds_StringMap.tnull) then 
+              _hx_2 = nil; else 
+              _hx_2 = ret; end
+              return _hx_2
+            end )();
+          end;
+          local v = o;
+          self:fieldsString(v, Reflect.fields(v));
+        else
+          if (c == Date) then 
+            local v = v;
+            self:quote(__lua_Boot.dateStr(v));
+          else
+            self:classString(v);
+          end;
+        end;
+      end;
+    end;
+  elseif (tmp) == 7 then 
+    local _g = _g[2];
+    local i = v[1];
+    local v = Std.string(i);
+    local _this = self.buf;
+    local str = Std.string(v);
+    _G.table.insert(_this.b, str);
+    local _this = _this;
+    _this.length = _this.length + #str;
+  elseif (tmp) == 8 then 
+    local _this = self.buf;
+    local str = "\"???\"";
+    _G.table.insert(_this.b, str);
+    local _this = _this;
+    _this.length = _this.length + #str; end;
+end
+__haxe_format_JsonPrinter.prototype.classString = function(self,v) 
+  self:fieldsString(v, Type.getInstanceFields(Type.getClass(v)));
+end
+__haxe_format_JsonPrinter.prototype.fieldsString = function(self,v,fields) 
+  local _this = self.buf;
+  _G.table.insert(_this.b, _G.string.char(123));
+  local _this = _this;
+  _this.length = _this.length + 1;
+  local len = fields.length;
+  local empty = true;
+  local _g = 0;
+  local _g1 = len;
+  local _hx_continue_1 = false;
+  while (_g < _g1) do _hx_do_first_1 = false;
+    repeat 
+    _g = _g + 1;
+    local i = _g - 1;
+    local f = fields[i];
+    local value = Reflect.field(v, f);
+    if (Reflect.isFunction(value)) then 
+      break;
+    end;
+    if (empty) then 
+      self.nind = self.nind + 1;
+      empty = false;
+    else
+      local _this = self.buf;
+      _G.table.insert(_this.b, _G.string.char(44));
+      local _this = _this;
+      _this.length = _this.length + 1;
+    end;
+    if (self.pretty) then 
+      local _this = self.buf;
+      _G.table.insert(_this.b, _G.string.char(10));
+      local _this = _this;
+      _this.length = _this.length + 1;
+    end;
+    if (self.pretty) then 
+      local v = StringTools.lpad("", self.indent, self.nind * #self.indent);
+      local _this = self.buf;
+      local str = Std.string(v);
+      _G.table.insert(_this.b, str);
+      local _this = _this;
+      _this.length = _this.length + #str;
+    end;
+    self:quote(f);
+    local _this = self.buf;
+    _G.table.insert(_this.b, _G.string.char(58));
+    local _this = _this;
+    _this.length = _this.length + 1;
+    if (self.pretty) then 
+      local _this = self.buf;
+      _G.table.insert(_this.b, _G.string.char(32));
+      local _this = _this;
+      _this.length = _this.length + 1;
+    end;
+    self:write(f, value);until true
+    if _hx_continue_1 then 
+    _hx_continue_1 = false;
+    break;
+    end;
+    
+  end;
+  if (not empty) then 
+    self.nind = self.nind - 1;
+    if (self.pretty) then 
+      local _this = self.buf;
+      _G.table.insert(_this.b, _G.string.char(10));
+      local _this = _this;
+      _this.length = _this.length + 1;
+    end;
+    if (self.pretty) then 
+      local v = StringTools.lpad("", self.indent, self.nind * #self.indent);
+      local _this = self.buf;
+      local str = Std.string(v);
+      _G.table.insert(_this.b, str);
+      local _this = _this;
+      _this.length = _this.length + #str;
+    end;
+  end;
+  local _this = self.buf;
+  _G.table.insert(_this.b, _G.string.char(125));
+  local _this = _this;
+  _this.length = _this.length + 1;
+end
+__haxe_format_JsonPrinter.prototype.quote = function(self,s) 
+  local _this = self.buf;
+  _G.table.insert(_this.b, _G.string.char(34));
+  local _this = _this;
+  _this.length = _this.length + 1;
+  local i = 0;
+  local length = #s;
+  while (i < length) do _hx_do_first_1 = false;
+    
+    i = i + 1;
+    local c = _G.string.byte(s, (i - 1) + 1);
+    local c1 = c;
+    if (c1) == 8 then 
+      local _this = self.buf;
+      local str = "\\b";
+      _G.table.insert(_this.b, str);
+      local _this = _this;
+      _this.length = _this.length + #str;
+    elseif (c1) == 9 then 
+      local _this = self.buf;
+      local str = "\\t";
+      _G.table.insert(_this.b, str);
+      local _this = _this;
+      _this.length = _this.length + #str;
+    elseif (c1) == 10 then 
+      local _this = self.buf;
+      local str = "\\n";
+      _G.table.insert(_this.b, str);
+      local _this = _this;
+      _this.length = _this.length + #str;
+    elseif (c1) == 12 then 
+      local _this = self.buf;
+      local str = "\\f";
+      _G.table.insert(_this.b, str);
+      local _this = _this;
+      _this.length = _this.length + #str;
+    elseif (c1) == 13 then 
+      local _this = self.buf;
+      local str = "\\r";
+      _G.table.insert(_this.b, str);
+      local _this = _this;
+      _this.length = _this.length + #str;
+    elseif (c1) == 34 then 
+      local _this = self.buf;
+      local str = "\\\"";
+      _G.table.insert(_this.b, str);
+      local _this = _this;
+      _this.length = _this.length + #str;
+    elseif (c1) == 92 then 
+      local _this = self.buf;
+      local str = "\\\\";
+      _G.table.insert(_this.b, str);
+      local _this = _this;
+      _this.length = _this.length + #str;else
+    local _this = self.buf;
+    _G.table.insert(_this.b, _G.string.char(c));
+    local _this = _this;
+    _this.length = _this.length + 1; end;
+  end;
+  local _this = self.buf;
+  _G.table.insert(_this.b, _G.string.char(34));
+  local _this = _this;
+  _this.length = _this.length + 1;
+end
+
+__haxe_format_JsonPrinter.prototype.__class__ =  __haxe_format_JsonPrinter
+
 __haxe_iterators_ArrayIterator.new = function(array) 
   local self = _hx_new(__haxe_iterators_ArrayIterator.prototype)
   __haxe_iterators_ArrayIterator.super(self,array)
@@ -14016,6 +14854,8 @@ __haxe_iterators_ArrayIterator.super = function(self,array)
 end
 __haxe_iterators_ArrayIterator.__name__ = true
 __haxe_iterators_ArrayIterator.prototype = _hx_e();
+__haxe_iterators_ArrayIterator.prototype.array= nil;
+__haxe_iterators_ArrayIterator.prototype.current= nil;
 __haxe_iterators_ArrayIterator.prototype.hasNext = function(self) 
   do return self.current < self.array.length end
 end
@@ -14041,6 +14881,7 @@ __haxe_iterators_ArrayKeyValueIterator.super = function(self,array)
 end
 __haxe_iterators_ArrayKeyValueIterator.__name__ = true
 __haxe_iterators_ArrayKeyValueIterator.prototype = _hx_e();
+__haxe_iterators_ArrayKeyValueIterator.prototype.array= nil;
 
 __haxe_iterators_ArrayKeyValueIterator.prototype.__class__ =  __haxe_iterators_ArrayKeyValueIterator
 
@@ -14128,6 +14969,44 @@ __lua_Boot.isArray = function(o)
     do return false end;
   end;
 end
+__lua_Boot.dateStr = function(date) 
+  local m = date:getMonth() + 1;
+  local d = date:getDate();
+  local h = date:getHours();
+  local mi = date:getMinutes();
+  local s = date:getSeconds();
+  do return Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(Std.string(date:getFullYear()) .. Std.string("-")) .. Std.string(((function() 
+    local _hx_1
+    if (m < 10) then 
+    _hx_1 = Std.string("0") .. Std.string(m); else 
+    _hx_1 = Std.string("") .. Std.string(m); end
+    return _hx_1
+  end )()))) .. Std.string("-")) .. Std.string(((function() 
+    local _hx_2
+    if (d < 10) then 
+    _hx_2 = Std.string("0") .. Std.string(d); else 
+    _hx_2 = Std.string("") .. Std.string(d); end
+    return _hx_2
+  end )()))) .. Std.string(" ")) .. Std.string(((function() 
+    local _hx_3
+    if (h < 10) then 
+    _hx_3 = Std.string("0") .. Std.string(h); else 
+    _hx_3 = Std.string("") .. Std.string(h); end
+    return _hx_3
+  end )()))) .. Std.string(":")) .. Std.string(((function() 
+    local _hx_4
+    if (mi < 10) then 
+    _hx_4 = Std.string("0") .. Std.string(mi); else 
+    _hx_4 = Std.string("") .. Std.string(mi); end
+    return _hx_4
+  end )()))) .. Std.string(":")) .. Std.string(((function() 
+    local _hx_5
+    if (s < 10) then 
+    _hx_5 = Std.string("0") .. Std.string(s); else 
+    _hx_5 = Std.string("") .. Std.string(s); end
+    return _hx_5
+  end )())) end;
+end
 __lua_Boot.extendsOrImplements = function(cl1,cl2) 
   if ((cl1 == nil) or (cl2 == nil)) then 
     do return false end;
@@ -14158,6 +15037,28 @@ __lua_UserData.__name__ = true
 
 __lua_Thread.new = {}
 __lua_Thread.__name__ = true
+local hasBit32, bit32 = pcall(require, 'bit32')
+if hasBit32 then --if we are on Lua 5.1, bit32 will be the default.
+  _hx_bit_raw = bit32
+  _hx_bit = setmetatable({}, { __index = _hx_bit_raw })
+  -- lua 5.2 weirdness
+  _hx_bit.bnot = function(...) return _hx_bit_clamp(_hx_bit_raw.bnot(...)) end
+  _hx_bit.bxor = function(...) return _hx_bit_clamp(_hx_bit_raw.bxor(...)) end
+else
+  --If we do not have bit32, fallback to 'bit'
+  local hasBit, bit = pcall(require, 'bit')
+  if not hasBit then
+    error("Failed to load bit or bit32")
+  end
+  _hx_bit_raw = bit
+  _hx_bit = setmetatable({}, { __index = _hx_bit_raw })
+end
+
+-- see https://github.com/HaxeFoundation/haxe/issues/8849
+_hx_bit.bor = function(...) return _hx_bit_clamp(_hx_bit_raw.bor(...)) end
+_hx_bit.band = function(...) return _hx_bit_clamp(_hx_bit_raw.band(...)) end
+_hx_bit.arshift = function(...) return _hx_bit_clamp(_hx_bit_raw.arshift(...)) end
+
 if _hx_bit_raw then
     _hx_bit_clamp = function(v)
     if v <= 2147483647 and v >= -2147483648 then
@@ -14222,6 +15123,13 @@ local _hx_static_init = function()
       _g.h.var = __haxe_ds_StringMap.tnull;
     else
       _g.h.var = value;
+    end;
+    
+    local value = __fizzle_Keyword.KConst;
+    if (value == nil) then 
+      _g.h.const = __haxe_ds_StringMap.tnull;
+    else
+      _g.h.const = value;
     end;
     
     local value = __fizzle_Keyword.KFunc;
@@ -14469,6 +15377,8 @@ local _hx_static_init = function()
   
   __fizzle_lua_LuaRuntime.SOURCE = "-- fizzle runtime for Lua 5.1.\n-- Code produced by the fizzle Lua transpiler loads it with:\n--   local __fz = require(\"fizzle_runtime\")\n--\n-- Representation of fizzle values in Lua:\n--   String, Int, Float, Bool, null  -> Lua string, number, boolean, nil\n--   Array<T>                         -> table with elements at 0..length-1 and a `length` field\n--   Dictionary<K, V>                 -> plain table of key/value pairs (methods live in __fz.Dictionary\n--                                       so they can never clash with keys)\n--   class instances                  -> tables whose metatable is the class\n--\n-- Note: loading this module adds fizzle string methods (toUpper, indexOf, split, ...) to the\n-- shared string metatable, so `s:toUpper()` works on every Lua string.\n\nlocal M = {}\n\nlocal type, tostring, tonumber, setmetatable, getmetatable, rawget, next, select, error =\n\ttype, tostring, tonumber, setmetatable, getmetatable, rawget, next, select, error\nlocal floor, ceil, fmod = math.floor, math.ceil, math.fmod\nlocal concat = table.concat\nlocal format, sfind, ssub, supper, slower, smatch = string.format, string.find, string.sub, string.upper, string.lower, string.match\nlocal _print = print\n\n---------------------------------------------------------------------------- classes\n\nlocal Object = {}\nObject.__index = Object\nObject.__name = \"Object\"\nObject.__tostring = function(o) return M.str(o) end\nfunction Object.__init(self) end\nfunction Object.toString(self) return getmetatable(self).__name end\nfunction Object.new(...)\n\tlocal o = setmetatable({}, Object)\n\to:__init(...)\n\treturn o\nend\nM.Object = Object\n\n--- Creates a class. Instances look up methods through the class, the class through its superclass.\nfunction M.class(name, super)\n\tsuper = super or Object\n\tlocal cls = setmetatable({}, { __index = super })\n\tcls.__index = cls\n\tcls.__name = name\n\tcls.__super = super\n\tcls.__tostring = Object.__tostring -- metamethods are not inherited through __index\n\tcls.new = function(...)\n\t\tlocal o = setmetatable({}, cls)\n\t\to:__init(...)\n\t\treturn o\n\tend\n\treturn cls\nend\n\n--- The built-in Error class (declared for the type checker in Project.PRELUDE).\n--- toString gives \"Name: message\", or just \"Name\" when the message is empty.\nlocal Error = M.class(\"Error\")\nfunction Error.__init(self, message)\n\tif message == nil then message = \"\" end\n\tself.message = message\nend\nfunction Error.toString(self)\n\tlocal name = getmetatable(self).__name\n\tif self.message == \"\" then return name end\n\treturn name .. \": \" .. M.str(self.message)\nend\nM.Error = Error\n\n--- Lua's own errors (e.g. indexing nil) as seen by fizzle's catch: message is Lua's message,\n--- including the \"file.fz:line:\" it starts with.\nlocal RuntimeError = M.class(\"RuntimeError\", Error)\nM.RuntimeError = RuntimeError\n\n-- The value last raised by `throw`, to tell a thrown string from a Lua error message.\nlocal lastThrown\n\n--- `throw v`\nfunction M.throw(v)\n\tlastThrown = v\n\terror(v, 0)\nend\n\n--- What a catch clause sees for error value `e`: thrown values as they are, Lua errors as\n--- RuntimeError.\nfunction M.caught(e)\n\tif type(e) == \"string\" and e ~= lastThrown then\n\t\treturn RuntimeError.new(e)\n\tend\n\treturn e\nend\n\n--------------------------------------------------------------- classes extending Lua/host classes\n\n-- A fizzle class whose superclass is a Lua value (e.g. `var App := require(\"sunaba.App\");`\n-- then `class Main extends App`) uses prototype-style classes, the layout Haxe's Lua output uses:\n--   cls.prototype        instance methods (instances look them up through it)\n--   cls.super(self, ...) the constructor\n--   cls.new(...)         creates an instance and runs cls.super on it\n-- so such classes can extend classes compiled from Haxe (Sunaba's API) and be used by them.\n\n--- Optional host hook: function(name, base) returning a new prototype-style class. Sunaba sets\n--- it to its `class` function, so the engine sees fizzle classes as its own.\nM.hostclass = nil\n\nlocal function protoOf(c)\n\tif c == nil then return nil end\n\treturn rawget(c, \"prototype\") or c\nend\n\n--- Creates a prototype-style class named `name` extending `base`.\nfunction M.extend(name, base)\n\tif M.hostclass ~= nil then\n\t\treturn M.hostclass(name, base)\n\tend\n\tlocal cls = { __name__ = name, __super__ = base }\n\tlocal proto = { __class__ = cls }\n\tcls.prototype = proto\n\tif base ~= nil then\n\t\tsetmetatable(proto, { __index = protoOf(base) })\n\tend\n\tlocal instanceMeta = { __index = proto, __tostring = function(o) return M.str(o) end }\n\tcls.super = function(self, ...)\n\t\tif base ~= nil then\n\t\t\tlocal init = rawget(base, \"super\") or base.__init\n\t\t\tif init ~= nil then init(self, ...) end\n\t\tend\n\tend\n\tcls.new = function(...)\n\t\tlocal o = setmetatable({}, instanceMeta)\n\t\tcls.super(o, ...)\n\t\treturn o\n\tend\n\treturn cls\nend\n\n--- Table holding the instance methods of a class of either kind.\nM.proto = protoOf\n\nlocal function superOf(c)\n\tlocal s = rawget(c, \"__super__\")\n\tif s == nil then\n\t\tlocal p = rawget(c, \"prototype\")\n\t\tif type(p) == \"table\" then s = rawget(p, \"__super__\") end\n\tend\n\treturn s\nend\n\nlocal function isInt(v) return type(v) == \"number\" and v == floor(v) and v - v == 0 end\nlocal function isNumber(v) return type(v) == \"number\" end\n\nlocal primitiveChecks = {\n\tString = function(v) return type(v) == \"string\" end,\n\tInt = isInt, Long = isInt,\n\tFloat = isNumber, Double = isNumber, Number = isNumber,\n\tBool = function(v) return type(v) == \"boolean\" end,\n\tAny = function(v) return v ~= nil end,\n\tFunc = function(v) return type(v) == \"function\" end,\n}\n\n--- `v is T`. T is a class table, or the name of a primitive type.\nfunction M.is(v, t)\n\tif type(t) == \"string\" then\n\t\tlocal check = primitiveChecks[t]\n\t\treturn check ~= nil and check(v)\n\tend\n\tif type(v) ~= \"table\" or type(t) ~= \"table\" then return false end\n\tif rawget(t, \"prototype\") ~= nil then\n\t\t-- prototype-style class (Haxe's, or a fizzle class extending one)\n\t\tlocal c = v.__class__\n\t\tlocal guard = 0\n\t\twhile c ~= nil and guard < 100 do\n\t\t\tif c == t then return true end\n\t\t\tc = superOf(c)\n\t\t\tguard = guard + 1\n\t\tend\n\t\treturn false\n\tend\n\tlocal c = getmetatable(v)\n\twhile c ~= nil do\n\t\tif c == t then return true end\n\t\tc = rawget(c, \"__super\")\n\tend\n\treturn false\nend\n\n---------------------------------------------------------------------------- Array\n\nlocal Array = M.class(\"Array\")\nM.Array = Array\n\nfunction Array.__init(self) self.length = 0 end\n\n--- Wraps a table holding elements at 0..n-1 (as generated for `[a, b, c]`).\nfunction M.array(t, n)\n\tt.length = n\n\treturn setmetatable(t, Array)\nend\n\nfunction Array.append(self, v)\n\tlocal n = self.length\n\tself[n] = v\n\tself.length = n + 1\nend\nArray.push = Array.append\n\nfunction Array.pop(self)\n\tlocal n = self.length\n\tif n == 0 then return nil end\n\tn = n - 1\n\tlocal v = self[n]\n\tself[n] = nil\n\tself.length = n\n\treturn v\nend\n\nfunction Array.insert(self, i, v)\n\tfor j = self.length - 1, i, -1 do self[j + 1] = self[j] end\n\tself[i] = v\n\tself.length = self.length + 1\nend\n\nfunction Array.removeAt(self, i)\n\tlocal n = self.length\n\tif i < 0 or i >= n then return nil end\n\tlocal v = self[i]\n\tfor j = i, n - 2 do self[j] = self[j + 1] end\n\tself[n - 1] = nil\n\tself.length = n - 1\n\treturn v\nend\n\nfunction Array.indexOf(self, v)\n\tfor i = 0, self.length - 1 do\n\t\tif self[i] == v then return i end\n\tend\n\treturn -1\nend\n\nfunction Array.contains(self, v) return Array.indexOf(self, v) >= 0 end\n\nfunction Array.clear(self)\n\tfor i = 0, self.length - 1 do self[i] = nil end\n\tself.length = 0\nend\n\nfunction Array.join(self, sep)\n\tlocal parts = {}\n\tfor i = 0, self.length - 1 do parts[i + 1] = M.str(self[i]) end\n\treturn concat(parts, sep or \", \")\nend\n\nfunction Array.toString(self) return \"[\" .. Array.join(self, \", \") .. \"]\" end\n\n---------------------------------------------------------------------------- Dictionary\n\n-- Not a class: dictionaries have no __index, so `d[k]` and `d.k` only ever see stored entries.\n-- Methods are called as __fz.Dictionary.<name>(d, ...).\nlocal Dictionary = { __name = \"Dictionary\", __super = Object }\nDictionary.__tostring = Object.__tostring\nM.Dictionary = Dictionary\n\nfunction M.dict(t) return setmetatable(t, Dictionary) end\nfunction Dictionary.new() return setmetatable({}, Dictionary) end\n\nfunction Dictionary.keys(d)\n\tlocal a = M.array({}, 0)\n\tfor k in next, d do Array.append(a, k) end\n\treturn a\nend\n\nfunction Dictionary.values(d)\n\tlocal a = M.array({}, 0)\n\tfor _, v in next, d do Array.append(a, v) end\n\treturn a\nend\n\nfunction Dictionary.count(d)\n\tlocal n = 0\n\tfor _ in next, d do n = n + 1 end\n\treturn n\nend\n\nfunction Dictionary.containsKey(d, k) return rawget(d, k) ~= nil end\n\nfunction Dictionary.remove(d, k)\n\tlocal had = rawget(d, k) ~= nil\n\td[k] = nil\n\treturn had\nend\n\nfunction Dictionary.clear(d)\n\tfor k in next, d do d[k] = nil end\nend\n\nfunction Dictionary.toString(d)\n\tlocal parts = {}\n\tfor k, v in next, d do parts[#parts + 1] = M.str(k) .. \": \" .. M.str(v) end\n\treturn \"{\" .. concat(parts, \", \") .. \"}\"\nend\n\n--- Method call on a receiver whose type was unknown at compile time.\n--- `o.name(...)` when the type of `o` was unknown at compile time.\nfunction M.invoke(o, name, ...)\n\tif getmetatable(o) == Dictionary then return Dictionary[name](o, ...) end\n\tlocal f = o[name]\n\tif f == nil then error(\"no method '\" .. name .. \"' on \" .. M.str(o), 2) end\n\t-- a function stored on a class itself (as Haxe compiles statics) takes no `self`\n\tif type(o) == \"table\" and rawget(o, \"prototype\") ~= nil and rawget(o, name) ~= nil then\n\t\treturn f(...)\n\tend\n\treturn f(o, ...)\nend\n\n---------------------------------------------------------------------------- strings\n\n-- Chains to whatever indexed strings before (normally the `string` table), so a host that\n-- already added string methods keeps them.\nlocal stringMeta = getmetatable(\"\")\nlocal oldStringIndex = stringMeta.__index or string\nlocal StringMethods = {}\nif type(oldStringIndex) == \"function\" then\n\tstringMeta.__index = function(str, k)\n\t\tlocal m = StringMethods[k]\n\t\tif m ~= nil then return m end\n\t\treturn oldStringIndex(str, k)\n\tend\nelse\n\tsetmetatable(StringMethods, { __index = oldStringIndex })\n\tstringMeta.__index = StringMethods\nend\n\nfunction StringMethods.toUpper(s) return supper(s) end\nfunction StringMethods.toLower(s) return slower(s) end\nfunction StringMethods.trim(s) return smatch(s, \"^%s*(.-)%s*$\") end\nfunction StringMethods.toString(s) return s end\nfunction StringMethods.charAt(s, i) return ssub(s, i + 1, i + 1) end\nfunction StringMethods.contains(s, sub) return sfind(s, sub, 1, true) ~= nil end\nfunction StringMethods.startsWith(s, prefix) return ssub(s, 1, #prefix) == prefix end\nfunction StringMethods.endsWith(s, suffix) return suffix == \"\" or ssub(s, -#suffix) == suffix end\n\n--- 0-based index of `sub`, or -1.\nfunction StringMethods.indexOf(s, sub, from)\n\tlocal i = sfind(s, sub, (from or 0) + 1, true)\n\treturn i and i - 1 or -1\nend\n\n--- Characters from `first` up to (not including) `last`, 0-based.\nfunction StringMethods.substring(s, first, last)\n\treturn ssub(s, first + 1, last)\nend\n\nfunction StringMethods.split(s, sep)\n\tlocal out = M.array({}, 0)\n\tif sep == \"\" then\n\t\tfor i = 1, #s do Array.append(out, ssub(s, i, i)) end\n\t\treturn out\n\tend\n\tlocal pos = 1\n\twhile true do\n\t\tlocal a, b = sfind(s, sep, pos, true)\n\t\tif a == nil then break end\n\t\tArray.append(out, ssub(s, pos, a - 1))\n\t\tpos = b + 1\n\tend\n\tArray.append(out, ssub(s, pos))\n\treturn out\nend\n\nfunction StringMethods.replace(s, from, to)\n\tif from == \"\" then return s end\n\tlocal parts, pos = {}, 1\n\twhile true do\n\t\tlocal a, b = sfind(s, from, pos, true)\n\t\tif a == nil then break end\n\t\tparts[#parts + 1] = ssub(s, pos, a - 1)\n\t\tparts[#parts + 1] = to\n\t\tpos = b + 1\n\tend\n\tparts[#parts + 1] = ssub(s, pos)\n\treturn concat(parts)\nend\n\nfunction M.charAt(s, i) return ssub(s, i + 1, i + 1) end\n\n---------------------------------------------------------------------------- operators\n\n--- Converts any value to its fizzle string form.\n-- A method used as a value (`obj.method`, not called): calls it on obj.\nfunction M.bind(o, name)\n\tif o == nil then error(\"cannot take method '\" .. name .. \"' of null\", 2) end\n\treturn function(...) return o[name](o, ...) end\nend\n\n-- `o.name` where o is not known to be a fizzle object (a Lua or Haxe object, or a value of\n-- unknown type). Haxe compiles a property with a getter to a get_name method, and its field is\n-- nil, so the getter is called when there is one. A class table (with a `prototype`) has static\n-- getters, called without `self`.\nfunction M.get(o, name, getter)\n\tif type(o) == \"table\" then\n\t\tlocal f = o[getter]\n\t\tif type(f) == \"function\" then\n\t\t\tif rawget(o, \"prototype\") ~= nil and rawget(o, getter) ~= nil then return f() end\n\t\t\treturn f(o)\n\t\tend\n\telseif o == nil then\n\t\terror(\"attempt to index a nil value (reading '\" .. name .. \"')\", 2)\n\tend\n\treturn o[name]\nend\n\n-- `o.name = value`, the same way: through a set_name method when there is one.\nfunction M.set(o, name, setter, value)\n\tif type(o) == \"table\" then\n\t\tlocal f = o[setter]\n\t\tif type(f) == \"function\" then\n\t\t\tif rawget(o, \"prototype\") ~= nil and rawget(o, setter) ~= nil then f(value) else f(o, value) end\n\t\t\treturn\n\t\tend\n\telseif o == nil then\n\t\terror(\"attempt to index a nil value (setting '\" .. name .. \"')\", 2)\n\tend\n\to[name] = value\nend\n\nfunction M.str(v)\n\tlocal t = type(v)\n\tif t == \"string\" then return v end\n\tif t == \"nil\" then return \"null\" end\n\tif t == \"boolean\" then return v and \"true\" or \"false\" end\n\tif t == \"number\" then\n\t\tif v == floor(v) and v > -1e15 and v < 1e15 then return format(\"%d\", v) end\n\t\treturn tostring(v)\n\tend\n\tif t == \"table\" then\n\t\tlocal meta = getmetatable(v)\n\t\tif meta == Dictionary then return Dictionary.toString(v) end\n\t\tif meta ~= nil then\n\t\t\tlocal f = v.toString\n\t\t\tif f ~= nil then return f(v) end\n\t\tend\n\tend\n\treturn tostring(v)\nend\n\n--- `a + b` when the operand types were unknown at compile time.\nfunction M.add(a, b)\n\tif type(a) == \"string\" or type(b) == \"string\" then return M.str(a) .. M.str(b) end\n\treturn a + b\nend\n\n--- Integer division, truncating toward zero.\nfunction M.idiv(a, b)\n\tlocal q = a / b\n\tif q >= 0 then return floor(q) end\n\treturn ceil(q)\nend\n\n--- `%` with the sign of the dividend, as in C, Java and C#.\nM.mod = fmod\n\n--- `x.length`\nfunction M.len(v)\n\tlocal t = type(v)\n\tif t == \"string\" then return #v end\n\tif t == \"table\" then\n\t\tif getmetatable(v) == Dictionary then return Dictionary.count(v) end\n\t\treturn v.length\n\tend\n\terror(\"cannot take the length of \" .. M.str(v), 2)\nend\n\n--- Iterator for `foreach`: yields (position, item). Arrays and strings yield their items,\n--- dictionaries and plain tables yield their keys.\nfunction M.iter(v)\n\tlocal t = type(v)\n\tif t == \"table\" then\n\t\tlocal meta = getmetatable(v)\n\t\tif meta ~= Dictionary and meta ~= nil and v.length ~= nil then\n\t\t\tlocal i = -1\n\t\t\treturn function()\n\t\t\t\ti = i + 1\n\t\t\t\tif i < v.length then return i, v[i] end\n\t\t\tend\n\t\tend\n\t\tlocal k = nil\n\t\treturn function()\n\t\t\tk = next(v, k)\n\t\t\treturn k, k\n\t\tend\n\telseif t == \"string\" then\n\t\tlocal i = 0\n\t\treturn function()\n\t\t\ti = i + 1\n\t\t\tif i <= #v then return i, ssub(v, i, i) end\n\t\tend\n\tend\n\terror(\"cannot iterate over \" .. M.str(v), 2)\nend\n\n---------------------------------------------------------------------------- Std / Sys\n\nfunction M.print(...)\n\tlocal n = select(\"#\", ...)\n\tlocal parts = { ... }\n\tfor i = 1, n do parts[i] = M.str(parts[i]) end\n\t_print(concat(parts, \"\\t\", 1, n))\nend\n\nM.String = M.str\n\n-- Sys.args(): the program's command-line arguments (Lua's global `arg`, from index 1)\nfunction M.args()\n\tlocal a = rawget(_G, \"arg\")\n\tlocal out = {}\n\tlocal n = 0\n\tif type(a) == \"table\" then\n\t\tfor i = 1, #a do out[n] = tostring(a[i]) n = n + 1 end\n\tend\n\treturn M.array(out, n)\nend\n\nfunction M.Int(v)\n\tif type(v) == \"string\" then v = tonumber(v) end\n\tif type(v) == \"boolean\" then return v and 1 or 0 end\n\tif v == nil then return nil end\n\tif v >= 0 then return floor(v) end\n\treturn ceil(v)\nend\n\nfunction M.Float(v)\n\tif type(v) == \"string\" then return tonumber(v) end\n\tif type(v) == \"boolean\" then return v and 1 or 0 end\n\treturn v\nend\n\nfunction M.Bool(v)\n\tif type(v) == \"string\" then return v == \"true\" end\n\tif type(v) == \"number\" then return v ~= 0 end\n\treturn v == true\nend\n\nreturn M\n";
   
+  __fizzle_lua_LuaSourceMap.BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  
   __fizzle_sema_Completion.MARKER = "__fz_complete__";
   
   __fizzle_sema_FileIO.urlRoots = __haxe_ds_StringMap.new();
@@ -14621,6 +15531,18 @@ _hx_table.maxn = _G.table.maxn or function(t)
   end
   return maxn
 end;
+
+_hx_wrap_if_string_field = function(o, fld)
+  if _G.type(o) == 'string' then
+    if fld == 'length' then
+      return _G.string.len(o)
+    else
+      return String.prototype[fld]
+    end
+  else
+    return o[fld]
+  end
+end
 
 function _hx_handle_error(obj)
   local message = tostring(obj)

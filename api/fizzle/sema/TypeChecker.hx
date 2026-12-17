@@ -12,6 +12,8 @@ using fizzle.sema.Symbols.MemberTools;
 private typedef LocalVar = {
 	var ty:Ty;
 	var isFunc:Bool;
+	/** Declared with `const`. */
+	var ?isConst:Bool;
 	/** Completion only: what an Any local holds, as a Lua class name (see `foreignType`). */
 	var ?lua:String;
 }
@@ -445,7 +447,7 @@ class TypeChecker {
 				} else {
 					ty = TyAny;
 				}
-				declare(v.name, ty, false, v.pos);
+				declare(v.name, ty, false, v.pos, v.isConst == true);
 				if (foreignMembers != null && ty == TyAny)
 					noteForeign(v.name, v.type != null ? requireModule(p.luaClassVar(v.type, ctx)) : (v.init != null ? foreignType(v.init) : null));
 
@@ -1221,6 +1223,8 @@ class TypeChecker {
 				if (l != null) {
 					if (l.isFunc)
 						report.error('Cannot assign to function \'$name\'', e.pos);
+					else if (l.isConst == true)
+						constAssigned(name, e.pos);
 					return l.ty;
 				}
 				if (cls != null && cls.findMember(name) != null)
@@ -1228,6 +1232,8 @@ class TypeChecker {
 				return switch p.lookup(name, ctx) {
 					case SymVar(v):
 						checkFileAccess(v.decl.modifiers, v.ctx, name, e.pos);
+						if (v.decl.isConst == true)
+							constAssigned(name, e.pos);
 						varTypeOf(v.decl, v.ctx, null, true);
 					case null:
 						report.error('Unknown identifier \'$name\'', e.pos);
@@ -1245,6 +1251,8 @@ class TypeChecker {
 						return switch ns.members.get(name) {
 							case SymVar(v):
 								checkFileAccess(v.decl.modifiers, v.ctx, name, e.pos);
+								if (v.decl.isConst == true)
+									constAssigned(name, e.pos);
 								varTypeOf(v.decl, v.ctx, null, true);
 							case null:
 								report.error('Namespace ${ns.name} has no member \'$name\'', e.pos);
@@ -1314,10 +1322,17 @@ class TypeChecker {
 			case MMethod(_):
 				report.error('Cannot assign to method \'${m.name}\'', pos);
 				return TyAny;
-			case MField(_) | MProperty(_, _):
+			case MField(v):
+				if (v.isConst == true)
+					constAssigned(m.name, pos);
+				return memberValueType(m);
+			case MProperty(_, _):
 				return memberValueType(m);
 		}
 	}
+
+	function constAssigned(name:String, pos:Position)
+		report.error('Cannot assign to constant \'$name\'', pos);
 
 	function checkAccess(m:MemberInfo, pos:Position) {
 		final mods = m.modifiers();
@@ -1912,11 +1927,11 @@ class TypeChecker {
 		inCtor = saved.inCtor;
 	}
 
-	function declare(name:String, ty:Ty, isFunc:Bool, pos:Position) {
+	function declare(name:String, ty:Ty, isFunc:Bool, pos:Position, isConst = false) {
 		final scope = scopes[scopes.length - 1];
 		if (scope.exists(name))
 			report.error('\'$name\' is already declared in this scope', pos);
-		scope.set(name, {ty: ty, isFunc: isFunc});
+		scope.set(name, {ty: ty, isFunc: isFunc, isConst: isConst});
 	}
 
 	function findLocal(name:String):Null<LocalVar> {

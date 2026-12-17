@@ -1,0 +1,26 @@
+using Sys;
+
+const LIMIT := 3;
+
+namespace Config {
+	public const NAME : String = "fizzle";
+}
+
+class Box {
+	static const SIDES := 6;
+	const label : String = "box";
+
+	func describe() : String {
+		return label + " has " + SIDES + " sides";
+	}
+}
+
+const items := [LIMIT, LIMIT * 2];
+items.push(Box.SIDES);
+var total := 0;
+foreach (n in items)
+	total += n;
+
+print(Config.NAME);
+print(new Box().describe());
+print(total);
