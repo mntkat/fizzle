@@ -1,0 +1,5 @@
+class {
+    public func toString() {
+        return "-_-";
+    }
+}

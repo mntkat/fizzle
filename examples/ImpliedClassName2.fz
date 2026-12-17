@@ -1,0 +1,7 @@
+#import "./ImpliedClassName.fz"
+
+class extends ImpliedClassName {
+    public func toString() {
+        return "O_O";
+    }
+}

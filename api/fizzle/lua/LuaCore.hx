@@ -71,7 +71,7 @@ class LuaCore {
 			var n = 0;
 			final ordered = out.filter(o -> o.module == entry).concat(out.filter(o -> o.module != entry));
 			for (o in ordered)
-				modules[++n] = {name: o.module, lua: o.lua, source: o.source};
+				modules[++n] = {name: o.module, lua: o.lua, source: o.source, map: o.map};
 		}
 		return {errors: join(t.errors), warnings: join(t.warnings), modules: modules};
 	}

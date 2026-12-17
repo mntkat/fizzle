@@ -416,6 +416,9 @@ print(rex.speak());
   - `protected` members are visible in the class and its subclasses.
   - A subclass cannot redeclare a field of its superclass.
 - **Static members:** `static` vars and funcs belong to the class itself, as in `Animal.count`.
+- **Implied class names:** a top-level class may leave out its name, as in `class { ... }`
+  or `class extends Animal { ... }`. It is then named after its file, without directory or
+  extension: in `Dog.fz` it declares `Dog`. The file name must be a valid identifier.
 - **Reserved member names:** `new`, `__init`, `__index`, `__name`, `__super` and
   `__tostring` are used by the generated Lua.
 
@@ -702,10 +705,15 @@ final r = Parser.parseString(source, "main.fz");    // { program, errors }
 
 final t = new LuaTranspiler("src");                 // source root
 t.addFile("src/main.fz");                           // follows #import
-final outputs = t.transpile();                      // [{ module, path, source, lua }]
+final outputs = t.transpile();                      // [{ module, path, source, lua, map }]
 if (t.errors.length == 0)
 	sys.io.File.saveContent("app.lua", LuaTranspiler.bundle(outputs, ["main"]));
 ```
+
+Each output's `map` is a version 3 source map of its `lua` back to `source`, as JSON, for
+debuggers. The generated code is line-aligned (see [How it compiles](#how-it-compiles)), so
+the map gives each line of the file's code the same line of the `.fz` file. Lines that hold no
+code, and the lines after the file's code that run its items, have no mapping.
 
 `fizzle.sema.Project` and `fizzle.sema.TypeChecker` are available on their own for
 analysis, and `fizzle.Printer` turns an AST back into source.
@@ -743,7 +751,7 @@ fizzle.dofile("main.fz")                          -- compile main.fz and its #im
 local f, err = fizzle.loadfile("main.fz")         -- compile only; f() runs it
 local f, err = fizzle.loadstring('print("hi");', "hi.fz")
 local lua, err = fizzle.compile(source)           -- generated Lua source text
-local modules, err = fizzle.compilefile("main.fz")  -- { {name, lua, source}, ... }, entry first
+local modules, err = fizzle.compilefile("main.fz")  -- { {name, lua, source, map}, ... }, entry first
 local ok, msg = fizzle.check("main.fz")           -- type check only
 
 fizzle.install()                                  -- require("Foo") now also finds Foo.fz
@@ -802,6 +810,10 @@ name `Main.fz` and its line numbers. Studio's code editor checks `.fz` files as 
 and offers completion, including the members and types of Sunaba's classes
 (`this.rootNode.` lists Node's members).
 
+Under Sunaba's debugger, the runtime loads each module under the path of its `.fz` file and
+announces it with its source map first, so breakpoints, stepping and the call stack work in
+the `.fz` files. Gamepak writes the maps into the compiled app it packs (`Main.fz.lua`).
+
 Building `fizzle.slib` needs this library registered with haxelib:
 `haxelib dev fizzle <path to this folder>`.
 
@@ -826,6 +838,11 @@ Each `.fz` file becomes one Lua module, required as `require("ModuleName")`.
 | getters and setters | methods `get_x` and `set_x`; reading `o.x` calls `o:get_x()`. On objects not known to be fizzle classes, `__fz.get` / `__fz.set` call them when they exist |
 | `a + b` on strings | `..` with `tostring` conversion as needed |
 
+Every statement goes on the Lua line with the same number as its line in the `.fz` file, so
+Lua's errors and tracebacks point at the right line, and the source map (`LuaOutput.map`) is
+one line to one line. Top-level items are wrapped in functions on their own lines, which a
+dispatcher after the file's code runs in order.
+
 Names that are Lua keywords (`end`, `local`, ...) are renamed automatically. The runtime is
 the `fizzle_runtime` module, which `-o` writes next to the output and bundles embed.
 
@@ -849,6 +866,7 @@ bin/                   build output (fizzle.lua, fz.lua)
 | `haxe test.hxml examples/*.fz` | Parser: no errors, and printing and reparsing gives the same program |
 | `haxe check-test.hxml` | Type checker: `test/check/*.fz` with `// ERR:` / `// WARN:` markers |
 | `haxe completion-test.hxml` | Completion and checking of unsaved text (`test/CompletionTest.hx`) |
+| `haxe sourcemap-test.hxml` | Source maps: every mapped Lua line points at its own `.fz` line (`test/SourceMapTest.hx`) |
 | `haxe lua-test.hxml` | Runs `test/lua/*.fz` and compares with `.expected`, then runs the Lua API tests (`test/lua/api_test.lua`) |
 
 `lua-test.hxml` needs the `LUA` environment variable set to your Lua 5.1 executable, and

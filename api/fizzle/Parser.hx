@@ -523,9 +523,10 @@ class Parser {
 		return params;
 	}
 
-	function parseClass(mods:Array<Modifier>, start:Position, foreign = false, ?meta:Array<Annotation>):ClassDecl {
+	function parseClass(mods:Array<Modifier>, start:Position, foreign = false, ?meta:Array<Annotation>, nested = false):ClassDecl {
+		final kw = peek();
 		expectKw(KClass);
-		final name = expectIdent("class name");
+		final name = checkKw(KExtends) || checkOp("{") ? impliedClassName(kw.pos, nested) : expectIdent("class name");
 		final superClass = acceptKw(KExtends) ? parseType() : null;
 		expectOp("{", "to start class body");
 		final members = parseList("}", () -> parseMember(foreign));
@@ -536,6 +537,27 @@ class Parser {
 		if (meta != null && meta.length > 0)
 			c.meta = meta;
 		return c;
+	}
+
+	/**
+	 * The name of a class declared without one (`class { ... }` or `class extends Base { ... }`):
+	 * its file's name, without directory or extension, so `Player.fz` declares `Player`.
+	 */
+	function impliedClassName(pos:Position, nested:Bool):String {
+		if (nested) {
+			errors.push(new ParseError("A nested class needs a name", pos));
+			return "<anonymous>";
+		}
+		var base = file;
+		final q = base.indexOf("?");
+		if (fizzle.sema.Paths.scheme(base) != null && q >= 0)
+			base = base.substr(0, q);
+		final name = fizzle.sema.Paths.withoutExtension(fizzle.sema.Paths.withoutDirectory(base));
+		if (!fizzle.sema.Paths.isIdentifier(name)) {
+			errors.push(new ParseError('Class needs a name: the file name \'$name\' is not a valid class name', pos));
+			return "<anonymous>";
+		}
+		return name;
 	}
 
 	function parseMember(foreign = false):ClassMember {
@@ -554,7 +576,7 @@ class Parser {
 			case TKeyword(KFunc): FFunc(parseFunc(mods, start, foreign));
 			case TIdent(accessor = "get" | "set") if (peek(1).def.match(TIdent(_)) && checkOp("(", 2)):
 				FFunc(parseAccessor(accessor, mods, start, foreign));
-			case TKeyword(KClass): FClass(parseClass(mods, start));
+			case TKeyword(KClass): FClass(parseClass(mods, start, false, null, true));
 			case TKeyword(KConstructor):
 				pos++;
 				final params = parseParams();

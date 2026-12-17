@@ -76,6 +76,11 @@ class LuaGen {
 	var target = 1;
 	/** Nesting depth of generated functions; 0 inside a top-level item's wrapper. */
 	var fnDepth = 0;
+	/**
+	 * After `generate`: how many Lua lines hold the file's own code, each on its source line.
+	 * The lines after them run the items (see `generate`) and come from no source line.
+	 */
+	public var mappedLines(default, null) = 0;
 
 	var ctx:Ctx;
 	var cls:Null<ClassInfo> = null;
@@ -196,6 +201,7 @@ class LuaGen {
 			line("end");
 		}
 
+		mappedLines = lines.length + extraLines;
 		target = lines.length + extraLines + 1;
 		line('for __i = 1, ${order.length} do local __stop, __value = __def[__i]() if __stop then return __value end end');
 		target = lines.length + extraLines + 1;

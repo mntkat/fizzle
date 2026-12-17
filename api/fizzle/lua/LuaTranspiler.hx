@@ -13,6 +13,11 @@ typedef LuaOutput = {
 	var path:String;
 	var source:String;
 	var lua:String;
+	/**
+	 * A version 3 source map of `lua` back to `source` (JSON). Generated code is line-aligned
+	 * (see LuaGen.generate), so each line maps to the same line of the .fz file.
+	 */
+	var map:String;
 }
 
 /**
@@ -82,11 +87,15 @@ class LuaTranspiler {
 
 		final out:Array<LuaOutput> = [];
 		for (f in files) {
+			final gen = new LuaGen(this, f);
+			final lua = gen.generate();
+			final path = f.module.split(".").join("/") + ".lua";
 			out.push({
 				module: f.module,
-				path: f.module.split(".").join("/") + ".lua",
+				path: path,
 				source: f.path,
-				lua: new LuaGen(this, f).generate()
+				lua: lua,
+				map: LuaSourceMap.lineAligned(lua, gen.mappedLines, f.path, fizzle.sema.Paths.withoutDirectory(path))
 			});
 		}
 		project.report.sort();
