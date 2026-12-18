@@ -254,7 +254,7 @@ func find(name : String, ?from : Int) : Int {   // optional: may be left out, an
 }
 ```
 
-- `function` is another spelling of `func`.
+- `func` is the only function keyword. `function` is an ordinary identifier.
 - A parameter with a default value or `?` may be left out of a call. Parameters after it must
   be optional too.
 
@@ -579,15 +579,15 @@ that uses the class is type checked like code that uses a fizzle class:
 namespace Sunaba.Core.Native;
 
 public foreign class NativeBase {
-	public function getClass() : String;
-	public function isClass(classname : String) : Bool;
-	public static function callStatic(classname : String, methodname : String, args : ArrayList) : Variant;
+	public func getClass() : String;
+	public func isClass(classname : String) : Bool;
+	public static func callStatic(classname : String, methodname : String, args : ArrayList) : Variant;
 }
 
 public foreign class NativeObject extends NativeBase {
-	public function new(classname : String, ?args : ArrayList, ?scriptType : ScriptType);
-	public function free() : Void;
-	public static function getService(classname : String) : NativeObject;
+	public func new(classname : String, ?args : ArrayList, ?scriptType : ScriptType);
+	public func free() : Void;
+	public static func getService(classname : String) : NativeObject;
 }
 ```
 
@@ -604,10 +604,10 @@ public foreign class BaseClass {
   namespace. The namespace only names the class in fizzle.
 - **Members:** methods, `static` functions, fields (`var tag : String;`, without a value),
   getters and setters (`get name() : String;`) and a constructor, written as
-  `constructor(...);` or `function new(...);`. A class without a constructor takes no
+  `constructor(...);` or `func new(...);`. A class without a constructor takes no
   arguments. Getters and setters are called as Haxe names them: `get_name()` and
   `set_name(v)`. Methods can be [generic](#generic-functions), as Haxe's are:
-  `function getComponent<T>(type : Class<T>) : T;`.
+  `func getComponent<T>(type : Class<T>) : T;`.
 - **Only declared members can be used:** a misspelt member is an error, unlike a member of a
   `var X := require(...)` class, which is not checked.
 - **Inheritance:** a foreign class can extend another foreign class, and redeclare its

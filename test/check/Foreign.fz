@@ -7,7 +7,7 @@ foreign class Base {
 }
 
 foreign class Widget extends Base {
-	function new(label : String, ?parent : Widget);
+	func new(label : String, ?parent : Widget);
 	func show(times : Int = 1) : Void; // ERR: cannot have a default value
 	func move(?x : Int, y : Int) : Void; // ERR: must be optional (?y)
 	static func make() : Base;

@@ -8,7 +8,7 @@ import fizzle.Token;
  */
 class Lexer {
 	static final KEYWORDS:Map<String, Keyword> = [
-		"using" => KUsing, "namespace" => KNamespace, "var" => KVar, "const" => KConst, "func" => KFunc, "function" => KFunc,
+		"using" => KUsing, "namespace" => KNamespace, "var" => KVar, "const" => KConst, "func" => KFunc,
 		"class" => KClass, "extends" => KExtends, "constructor" => KConstructor,
 		"public" => KPublic, "private" => KPrivate, "protected" => KProtected,
 		"static" => KStatic, "return" => KReturn, "if" => KIf, "else" => KElse,

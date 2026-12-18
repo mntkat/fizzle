@@ -2,17 +2,17 @@
 // their members declared so that uses of them are type checked.
 namespace Host.Native {
 	public foreign class NativeBase {
-		public function getClass() : String;
-		public function isClass(classname : String) : Bool;
-		public static function callStatic(classname : String, methodname : String) : String;
+		public func getClass() : String;
+		public func isClass(classname : String) : Bool;
+		public static func callStatic(classname : String, methodname : String) : String;
 	}
 
 	// no @require: the class is the global NativeObject
 	public foreign class NativeObject extends NativeBase {
-		public function new(classname : String, ?args : Int[]);
-		public function free() : Void;
-		public static function getService(classname : String) : NativeObject;
-		public static function callStatic(classname : String, methodname : String) : String;
+		public func new(classname : String, ?args : Int[]);
+		public func free() : Void;
+		public static func getService(classname : String) : NativeObject;
+		public static func callStatic(classname : String, methodname : String) : String;
 		get name() : String;
 		set name(value : String);
 		get size() : Int;
