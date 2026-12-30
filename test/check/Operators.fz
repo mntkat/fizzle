@@ -1,0 +1,151 @@
+// Operators declared in classes. Every line marked ERR or WARN must produce a diagnostic
+// containing the text after the marker, and no other line may produce one.
+class V {
+	var x : Float = 0;
+	operator +(other : V) : V {
+		return this;
+	}
+	operator -(other : V) : V {
+		return this;
+	}
+	operator -() : V {
+		return this;
+	}
+	operator *(by : Float) : V {
+		return this;
+	}
+	operator *(other : V) : Float {
+		return x * other.x;
+	}
+	static operator *(by : Float, v : V) : V {
+		return v * by;
+	}
+	operator ==(other : V) : Bool {
+		return x == other.x;
+	}
+	operator <(other : V) : Bool {
+		return x < other.x;
+	}
+	func operator_(operator : Int) : Int { // `operator` is not a reserved word
+		return operator + 1;
+	}
+}
+
+class W extends V {
+	operator +(other : V) : W {
+		return this;
+	}
+	operator -(other : V) : Int { // ERR: must return V, as in V
+		return 1;
+	}
+}
+
+class Bad {
+	operator +(a : Bad, b : Bad) : Bad { // ERR: must take exactly one parameter
+		return a;
+	}
+	operator +(s : String) : Bad { // ERR: always joins strings
+		return this;
+	}
+	operator *() : Bad { // ERR: must take exactly one parameter
+		return this;
+	}
+	operator *(a : Int) { // ERR: must return a value
+	}
+	operator *(a : Int) : Bad { // ERR: already declared in class Bad
+		return this;
+	}
+	operator *(a : Missing) : Bad { // ERR: Unknown type 'Missing'
+		return this;
+	}
+	operator /(?a : Int) : Bad { // ERR: cannot be optional
+		return this;
+	}
+	private operator %(a : Int) : Bad { // ERR: always public
+		return this;
+	}
+	operator ==(a : Int) : Bool { // ERR: must take a Bad
+		return true;
+	}
+	operator <(a : Bad) : Int { // ERR: must return Bool
+		return 1;
+	}
+	static operator <=(a : Bad, b : Bad) : Bool { // ERR: cannot be static
+		return true;
+	}
+	static operator -(a : Int, b : Int) : Int { // ERR: the second must be Bad
+		return 1;
+	}
+	static operator -(a : Bad, b : Bad) : Bad { // ERR: cannot be static
+		return a;
+	}
+	operator -(a : Int) : Bad {
+		return "no"; // ERR: Bad
+	}
+}
+
+foreign class Native {
+	operator +(other : Native) : Native;
+	static operator *(by : Float, n : Native) : Native;
+}
+
+class A {
+}
+
+class B extends A {
+}
+
+class Pick {
+	operator +(a : A) : Int {
+		return 1;
+	}
+	operator +(b : B) : String {
+		return "";
+	}
+	operator +(p : Pick) : Pick {
+		return p;
+	}
+}
+
+var a := new V();
+var b := new V();
+var w := new W();
+var sum : V = a + b;
+var scaled : V = a * 2;
+var left : V = 2 * a;
+var dot : Float = a * b;
+var chain : V = -(a + b * 2.5 - a);
+var badDot : V = a * b; // ERR: Expected V but found Float
+var badLeft := 2 + a; // ERR: cannot be applied to Int and V
+var badDiv := a / b; // ERR: cannot be applied to V and V
+var badNot := !a; // ERR: needs a Bool
+var ww : W = w + a;
+var wv : V = w * 2;
+var text : String = "a" + a;
+var same : Bool = a == b;
+var differs : Bool = a != b;
+var isNull : Bool = a == null;
+var less : Bool = a < b;
+var more : Bool = a > b;
+var atMost := a <= b; // ERR: Operator <= cannot be applied
+
+a += b;
+a *= 2;
+a *= b; // ERR: *= produces Float
+a++; // ERR: needs a number
+
+var n := new Native();
+var n2 : Native = n + n;
+var n3 : Native = 2.0 * n;
+var n4 := n * 2.0; // ERR: cannot be applied to Native and Float
+
+var pick := new Pick();
+var one : Int = pick + new A();
+var two : String = pick + new B();
+var three : Pick = pick + pick;
+var unknown : Any = new B();
+var four := pick + unknown;
+
+func total<T : V>(x : T, y : T) : V {
+	return x + y;
+}

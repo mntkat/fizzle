@@ -2,6 +2,7 @@ package fizzle.lua;
 
 import fizzle.Ast;
 import fizzle.Token;
+import fizzle.sema.Operators;
 import fizzle.sema.Symbols;
 
 using Lambda;
@@ -324,6 +325,10 @@ class LuaGen {
 							line(initFields);
 						statements(body);
 					});
+				case FFunc(f) if (f.op != null):
+					staticCtx = f.modifiers.contains(MStatic);
+					final method = Operators.methodName(t.project, c.operators.find(o -> o.decl == f));
+					emitFunctionWith(staticCtx ? name : methods, method, !staticCtx, f.params, false, () -> statements(f.body));
 				case FFunc(f):
 					staticCtx = f.modifiers.contains(MStatic);
 					inGeneric(f, () -> {
@@ -333,10 +338,24 @@ class LuaGen {
 				case FClass(_):
 			}
 		}
+		for (o in Operators.mostSpecificFirst(t.project, c)) {
+			final args = [name, LuaNames.quote(Operators.event(o)), LuaNames.quote(Operators.methodName(t.project, o))];
+			final types = o.decl.params.map(operandType);
+			types.reverse(); // the right operand, then the left one of a static operator
+			line('__fz.operator(${args.concat(types).join(", ")})');
+		}
 
 		cls = prevCls;
 		staticCtx = prevStatic;
 		ctx = prevCtx;
+	}
+
+	/** An operator's parameter type for __fz.operator. The class may be declared later, so it is a function. */
+	function operandType(prm:Param):String {
+		if (prm.type == null)
+			return '"Any"';
+		final ref = typeRef(prm.type, prm.pos);
+		return StringTools.startsWith(ref, '"') ? ref : 'function() return $ref end';
 	}
 
 	/** Runs `fn` with generic function `f`'s type parameters in scope. */
@@ -698,9 +717,9 @@ class LuaGen {
 	function exprStatement(e:Expr) {
 		switch e.expr {
 			case EAssign(op, target, value):
-				assignStatement(op, target, value, e.pos);
+				assignStatement(op, target, value, t.project.operatorUses.get(e));
 			case EUnop(op = "++" | "--", _, target):
-				assignStatement(op == "++" ? "+=" : "-=", target, one(e.pos), e.pos);
+				assignStatement(op == "++" ? "+=" : "-=", target, one(e.pos));
 			case ECall(_, _) | ENew(_, _):
 				final code = exprR(e).code;
 				// A statement starting with '(' could be read as a call on the previous line.
@@ -710,10 +729,10 @@ class LuaGen {
 		}
 	}
 
-	function assignStatement(op:String, target:Expr, value:Expr, pos:Position) {
+	function assignStatement(op:String, target:Expr, value:Expr, ?use:OperatorUse) {
 		final lv = prepareTarget(target, op != "=");
 		final v = exprR(value);
-		final rhs = op == "=" ? v : binop(op.substr(0, op.length - 1), {code: lv.code, prec: PREFIX, ty: lv.ty}, v);
+		final rhs = op == "=" ? v : binop(op.substr(0, op.length - 1), {code: lv.code, prec: PREFIX, ty: lv.ty}, v, use);
 		final write = lv.write != null ? lv.write(rhs.code) : '${lv.code} = ${rhs.code}';
 		if (lv.pre.length == 0) {
 			line(write);
@@ -894,9 +913,12 @@ class LuaGen {
 				return {code: "not " + wrap(exprR(x), UNARY), prec: UNARY, ty: TyBool};
 			case EUnop("-", false, x):
 				final r = exprR(x);
+				final use = t.project.operatorUses.get(e);
+				if (use != null && !isLuaOperator(use))
+					return {code: callMethod(r, Operators.methodName(t.project, use.info), []), prec: PREFIX, ty: operatorResult(use)};
 				final inner = wrap(r, UNARY);
 				// "--" would start a Lua comment
-				return {code: "-" + (StringTools.startsWith(inner, "-") ? " " : "") + inner, prec: UNARY, ty: r.ty};
+				return {code: "-" + (StringTools.startsWith(inner, "-") ? " " : "") + inner, prec: UNARY, ty: use != null ? operatorResult(use) : r.ty};
 			case EUnop("+", false, x):
 				return exprR(x);
 			case EUnop(op = "++" | "--", postfix, target):
@@ -918,13 +940,13 @@ class LuaGen {
 				return {code: "nil", prec: ATOM, ty: null};
 
 			case EBinop(op, l, r):
-				return binop(op, exprR(l), exprR(r));
+				return binop(op, exprR(l), exprR(r), t.project.operatorUses.get(e));
 
 			case EAssign(op, target, value):
 				// Assignment used as a value: run it in a function so it can be an expression.
 				final lv = prepareTarget(target, true);
 				final v = exprR(value);
-				final rhs = op == "=" ? v : binop(op.substr(0, op.length - 1), {code: lv.code, prec: PREFIX, ty: lv.ty}, v);
+				final rhs = op == "=" ? v : binop(op.substr(0, op.length - 1), {code: lv.code, prec: PREFIX, ty: lv.ty}, v, t.project.operatorUses.get(e));
 				final pre = lv.pre.map(p -> p + " ").join("");
 				if (lv.write != null)
 					return {code: '(function() ${pre}local __v = ${rhs.code} ${lv.write("__v")} return __v end)()', prec: PREFIX, ty: rhs.ty};
@@ -1090,7 +1112,44 @@ class LuaGen {
 		return {code: '${prefix(oR)}:$name($a)', prec: PREFIX, ty: ret};
 	}
 
-	function binop(op:String, l:R, r:R):R {
+	function operatorResult(use:OperatorUse):Null<Ty>
+		return use.ambiguous ? null : t.resolveType(use.info.decl.ret, use.info.owner.ctx);
+
+	/** A foreign class's `operator` members are Lua's own operators; its `@op` methods are called. */
+	static function isLuaOperator(use:OperatorUse):Bool
+		return use.info.owner.isForeign && (use.info.method == null || use.ambiguous);
+
+	static function callMethod(o:R, method:String, args:Array<String>):String {
+		if (LuaNames.isKeyword(method))
+			return '__fz.invoke(${[o.code, LuaNames.quote(method)].concat(args).join(", ")})';
+		return '${prefix(o)}:$method(${args.join(", ")})';
+	}
+
+	/** `l op r` where a class declares the operator. */
+	function declaredBinop(op:String, l:R, r:R, use:OperatorUse):R {
+		final info = use.info;
+		final ty = operatorResult(use);
+		if (isLuaOperator(use)) {
+			final prec = Operators.isComparison(info.op) ? CMP : (op == "+" || op == "-" ? ADD : MUL);
+			return {code: '${wrap(l, prec)} ${op == "!=" ? "~=" : op} ${wrap(r, prec + 1)}', prec: prec, ty: ty};
+		}
+		if (use.ambiguous)
+			return {code: '__fz.operate(${LuaNames.quote(Operators.event(info))}, ${l.code}, ${r.code})', prec: PREFIX, ty: ty};
+		final method = Operators.methodName(t.project, info);
+		if (info.op == "==") {
+			final eq = '__fz.eq(${l.code}, ${r.code}, ${LuaNames.quote(method)})';
+			return op == "!=" ? {code: 'not $eq', prec: UNARY, ty: TyBool} : {code: eq, prec: PREFIX, ty: TyBool};
+		}
+		if (use.swapped)
+			return {code: '__fz.swapped(${l.code}, ${r.code}, ${LuaNames.quote(method)})', prec: PREFIX, ty: ty};
+		if (info.isStatic)
+			return {code: '${LuaNames.cls(info.owner)}${LuaNames.field(method)}(${l.code}, ${r.code})', prec: PREFIX, ty: ty};
+		return {code: callMethod(l, method, [r.code]), prec: PREFIX, ty: ty};
+	}
+
+	function binop(op:String, l:R, r:R, ?use:OperatorUse):R {
+		if (use != null)
+			return declaredBinop(op, l, r, use);
 		inline function arith(luaOp:String, p:Int, ty:Null<Ty>):R
 			return {code: '${wrap(l, p)} $luaOp ${wrap(r, p + 1)}', prec: p, ty: ty};
 		final numeric = isNumeric(l.ty) && isNumeric(r.ty);

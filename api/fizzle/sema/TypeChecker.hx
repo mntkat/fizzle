@@ -29,8 +29,8 @@ private typedef LocalVar = {
  *   and Bool. Array and Dictionary type parameters must match exactly (or be Any).
  * - `var x := e` takes e's type. A function without a return type returns Any when it has
  *   a `return value;`, otherwise Void.
- * - `+` with a String operand gives String; arithmetic needs numbers; `!`, `&&`, `||` and
- *   conditions need Bool.
+ * - `+` with a String operand gives String; arithmetic needs numbers, or a class that declares
+ *   the operator (see Operators); `!`, `&&`, `||` and conditions need Bool.
  * - `private` class members are visible only in their class, `protected` ones also in
  *   subclasses. `private` namespace-level declarations are visible only in their file.
  */
@@ -147,6 +147,105 @@ class TypeChecker {
 		}
 	}
 
+	/** The rules for operators (`operator +(other : T) : R`, or a method with `@op(A + B)`). */
+	function checkOperators(c:ClassInfo, f:FuncDecl) {
+		for (o in c.operators)
+			if (o.decl == f && Operators.EVENTS.exists(o.op)) // others were reported by the parser
+				checkOperator(c, o);
+	}
+
+	function checkOperator(c:ClassInfo, info:OperatorInfo) {
+		final f = info.decl;
+		final op = info.op;
+		final isStatic = info.isStatic;
+		final compares = Operators.isComparison(op);
+		if (f.modifiers.contains(MPrivate) || f.modifiers.contains(MProtected))
+			report.error('Operator $op is always public', f.pos);
+		if (f.typeParams != null && f.typeParams.length > 0) {
+			report.error('Operator $op cannot have type parameters', f.pos);
+			return;
+		}
+		for (prm in f.params)
+			if (prm.defaultValue != null || prm.optional == true)
+				report.error('The parameters of operator $op cannot be optional or have a default value', prm.pos);
+		final types = Operators.paramTypes(p, info);
+		if (info.unary) {
+			if (isStatic || types.length != 0) {
+				report.error('Prefix operator $op takes no parameters and cannot be static', f.pos);
+				return;
+			}
+		} else if (isStatic) {
+			if (compares) {
+				report.error('Operator $op cannot be static', f.pos);
+				return;
+			}
+			if (types.length != 2 || !types[1].match(TyClass(_ == c => true))) {
+				report.error('A static operator takes two parameters, and the second must be ${c.name}', f.pos);
+				return;
+			}
+			if (types[0].match(TyClass(_.isSubclassOf(c) => true))) {
+				report.error('The left operand is ${typeName(types[0])}, so this operator cannot be static', f.pos);
+				return;
+			}
+		} else if (types.length != 1) {
+			report.error('Operator $op must take exactly one parameter, the right operand' + (op == "-" ? ", or none for -x" : ""), f.pos);
+			return;
+		}
+		if (op == "+" && types.contains(TyString))
+			report.error("Operator + cannot take a String: + with a String always joins strings", f.pos);
+		if (compares) {
+			if (!types[0].match(TyClass(c.isSubclassOf(_) => true)))
+				report.error('Operator $op must take a ${c.name}', f.pos);
+			if (f.ret == null || typeOfHint(f.ret, c.ctx) != TyBool)
+				report.error('Operator $op must return Bool', f.pos);
+		} else if (f.ret != null ? typeOfHint(f.ret, c.ctx) == TyVoid : implicitReturn(f.body) == TyVoid) {
+			report.error('Operator $op must return a value', f.pos);
+		}
+
+		final name = Operators.signature(p, info);
+		for (o in c.operators) {
+			if (o == info)
+				break;
+			if (Operators.signature(p, o) == name) {
+				report.error('Operator $op for these types is already declared in class ${c.name}', f.pos);
+				break;
+			}
+		}
+		var sup = isStatic ? null : c.superClass;
+		var guard = 0;
+		while (sup != null && guard++ < 100) {
+			for (o in sup.operators)
+				if (Operators.signature(p, o) != name)
+					continue;
+				else if (o.method != info.method)
+					report.error('Operator $op for these types is ${o.method != null ? "method '" + o.method + "'" : "an operator member"} in ${sup.name}; override that', f.pos);
+				else if (!assignable(operatorType(f, c), operatorType(o.decl, sup)))
+					report.error('Operator $op must return ${typeName(operatorType(o.decl, sup))}, as in ${sup.name}', f.pos);
+			sup = sup.superClass;
+		}
+	}
+
+	function operatorType(f:FuncDecl, c:ClassInfo):Ty
+		return f.ret != null ? typeOfHint(f.ret, c.ctx) : TyAny;
+
+	/**
+	 * The type a declared operator gives for these operands (`rt` is null for a prefix
+	 * operator), or null when no class declares one. What was found is kept in
+	 * Project.operatorUses under `e`, for the generator.
+	 */
+	function overloadedType(op:String, lt:Ty, rt:Null<Ty>, e:Expr):Null<Ty> {
+		p.operatorUses.remove(e);
+		final found = Operators.find(p, op, lt, rt);
+		if (found == null)
+			return null;
+		if (found.ambiguous && rt != TyAny && lt != TyAny) {
+			report.error('Operator $op is ambiguous for ${typeName(lt)} and ${typeName(rt)}', e.pos);
+			return TyAny;
+		}
+		p.operatorUses.set(e, found);
+		return found.ambiguous ? TyAny : operatorType(found.info.decl, found.info.owner);
+	}
+
 	/** The rules for a getter (`get x() : T`) or setter (`set x(value : T)`). */
 	function checkAccessor(c:ClassInfo, f:FuncDecl) {
 		final name = f.property;
@@ -210,6 +309,7 @@ class TypeChecker {
 					});
 					if (f.property != null)
 						checkAccessor(c, f);
+					checkOperators(c, f);
 				case FConstructor(_, ps, _):
 					staticCtx = false;
 					params(ps);
@@ -267,7 +367,8 @@ class TypeChecker {
 					}
 					if (f.property != null)
 						checkAccessor(c, f);
-					final what = f.property == null ? 'Method \'$label.${f.name}\'' : (StringTools.startsWith(f.name, "get_") ? 'Getter' : 'Setter')
+					checkOperators(c, f);
+					final what = f.op != null ? 'Operator ${f.op} of $label' : f.property == null ? 'Method \'$label.${f.name}\'' : (StringTools.startsWith(f.name, "get_") ? 'Getter' : 'Setter')
 						+ ' \'$label.${f.property}\'';
 					inGeneric(f, () -> {
 						final ret = f.ret != null ? annotation(f.ret, f.pos) : implicitReturn(f.body);
@@ -697,6 +798,9 @@ class TypeChecker {
 
 			case EUnop(op = "-" | "+", false, x):
 				final t = value(typeOf(x), x.pos);
+				final declared = op == "-" ? overloadedType(op, t, null, e) : null;
+				if (declared != null)
+					return declared;
 				if (!isNumeric(t) && t != TyAny) {
 					report.error('Operator $op needs a number but found ${typeName(t)}', e.pos);
 					return TyAny;
@@ -716,7 +820,7 @@ class TypeChecker {
 			case EBinop(op, l, r):
 				final lt = value(typeOf(l), l.pos);
 				final rt = value(typeOf(r), r.pos);
-				return binopType(op, lt, rt, e.pos);
+				return binopType(op, lt, rt, e);
 
 			case EAssign(op, target, v):
 				final tt = lvalueType(target);
@@ -724,7 +828,7 @@ class TypeChecker {
 					expect(v, tt, "assignment");
 				} else {
 					final bop = op.substr(0, op.length - 1);
-					final res = binopType(bop, tt, value(typeOf(v), v.pos), e.pos);
+					final res = binopType(bop, tt, value(typeOf(v), v.pos), e);
 					if (!assignable(res, tt))
 						report.error('$op produces ${typeName(res)}, which cannot be stored in ${typeName(tt)}', e.pos);
 				}
@@ -822,7 +926,15 @@ class TypeChecker {
 		return t;
 	}
 
-	function binopType(op:String, lt:Ty, rt:Ty, pos:Position):Ty {
+	/** The type of `lt op rt` in `e`, which is a binary operator or a compound assignment. */
+	function binopType(op:String, lt:Ty, rt:Ty, e:Expr):Ty {
+		final pos = e.pos;
+		final declared = overloadedType(op, lt, rt, e);
+		if (declared != null)
+			return declared;
+		// the Any may be an object whose class declares the operator
+		if (lt == TyAny && rt.match(TyClass(_)) && Operators.EVENTS.exists(op) && op != "==")
+			return Operators.isComparison(op) ? TyBool : TyAny;
 		final anyInvolved = lt == TyAny || rt == TyAny;
 		final numeric = isNumeric(lt) && isNumeric(rt);
 		inline function numOrAny(t:Ty)

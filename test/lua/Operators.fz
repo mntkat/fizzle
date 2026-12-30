@@ -1,0 +1,183 @@
+var Host := require("host.Item");
+
+namespace Geometry {
+	class Vec {
+		var x : Float;
+		var y : Float;
+		constructor(x : Float, y : Float) {
+			this.x = x;
+			this.y = y;
+		}
+		operator +(o : Vec) : Vec {
+			return new Vec(x + o.x, y + o.y);
+		}
+		operator -(o : Vec) : Vec {
+			return new Vec(x - o.x, y - o.y);
+		}
+		operator -() : Vec {
+			return new Vec(-x, -y);
+		}
+		operator *(by : Float) : Vec {
+			return new Vec(x * by, y * by);
+		}
+		operator *(o : Vec) : Float {
+			return x * o.x + y * o.y;
+		}
+		operator *(m : Matrix) : String {
+			return "vec*matrix";
+		}
+		static operator *(by : Float, v : Vec) : Vec {
+			return v * by;
+		}
+		operator /(by : Float) : Vec {
+			return new Vec(x / by, y / by);
+		}
+		operator %(by : Float) : Vec {
+			return new Vec(x % by, y % by);
+		}
+		operator ==(o : Vec) : Bool {
+			return x == o.x && y == o.y;
+		}
+		operator <(o : Vec) : Bool {
+			return this * this < o * o;
+		}
+		operator <=(o : Vec) : Bool {
+			return !(o < this);
+		}
+		func toString() : String {
+			return "(" + x + ", " + y + ")";
+		}
+	}
+	class Matrix { // used by Vec, declared after it
+	}
+}
+
+using Geometry;
+
+class Loud extends Vec {
+	constructor(x : Float, y : Float) {
+		super(x, y);
+	}
+	operator +(o : Vec) : Loud {
+		return new Loud((x + o.x) * 10, (y + o.y) * 10);
+	}
+}
+
+class Holder {
+	private var v : Vec = new Vec(1, 1);
+	var made : Int = 0;
+	get pos() : Vec {
+		return v;
+	}
+	set pos(value : Vec) {
+		v = value;
+	}
+	func next() : Holder {
+		made += 1;
+		return this;
+	}
+}
+
+class Item extends Host {
+	var n : Int = 0;
+	operator +(o : Item) : Int {
+		return n + o.n;
+	}
+	operator ==(o : Item) : Bool {
+		return n == o.n;
+	}
+	operator <(o : Item) : Bool {
+		return n < o.n;
+	}
+}
+
+class SubItem extends Item {
+}
+
+var a := new Vec(1, 2);
+var b := new Vec(3, 4);
+
+print("typed");
+print(a + b, a - b, -a, a * 2, 2 * a, a * b, b / 2, b % 2);
+print(a * new Matrix());
+print(-(a + b) * 2 - a, a - (b - a));
+print("joined " + a + b);
+print(a == b, a != b, a == new Vec(1, 2), a != new Vec(1, 2));
+print(a < b, a > b, a <= b, a >= b);
+var none : Vec = null;
+print(none == a, a == none, none == null, a != null);
+
+print("assignment");
+var c := a;
+c += b;
+c *= 2;
+print(c, a);
+var h := new Holder();
+h.next().pos += b;
+h.pos -= a;
+print(h.pos, h.made);
+var used := (c = c + a);
+print(used, c -= a);
+var list := [a, b];
+list[1] *= 10;
+print(list[1]);
+
+print("virtual");
+var v : Vec = new Loud(1, 1);
+print(v + a, a + v, v * 2);
+
+print("unknown types");
+var x : Any = a;
+var y : Any = b;
+var two : Any = 2;
+var loud : Any = v;
+print(x + y, x - y, -x, x * two, two * x, x * y, y / two, y % two, x * new Matrix());
+print(x == y, x == new Vec(1, 2), x != y, x < y, x > y, x <= y);
+print(a * two, a * x, a == x, loud + x, loud * two);
+print(list.indexOf(new Vec(1, 2)), list.contains(new Vec(9, 9)));
+try {
+	print(x + two);
+} catch (e : Error) {
+	print("failed: " + e.message.contains("operator + cannot be applied to (1, 2) and 2"));
+}
+
+print("extending a host class");
+var i := new Item();
+var j := new SubItem();
+i.n = 2;
+j.n = 3;
+var ai : Any = i;
+var aj : Any = j;
+print(i + j, j + i, i == j, i < j, i > j, i == ai);
+print(ai + aj, aj + ai, ai == aj, ai < aj);
+j.n = 2;
+print(i == j, ai == aj);
+
+func total<T : Vec>(p : T, q : T) : Vec {
+	return p + q;
+}
+print(total(a, b));
+
+@require("host.Num")
+foreign class Num {
+	constructor(n : Float);
+	operator +(o : Num) : Num;
+	operator *(by : Float) : Num;
+	operator *(o : Num) : Num;
+	operator -() : Num;
+	operator %(o : Num) : Num;
+	operator ==(o : Num) : Bool;
+	operator <(o : Num) : Bool;
+	static operator *(by : Float, o : Num) : Num;
+	func show() : String;
+}
+
+print("native operators");
+var p := new Num(3);
+var q := new Num(4);
+print((p + q).show(), (p * 2 + q).show(), (2 * (p + q)).show(), (-p * q).show(), (q % p).show());
+print(p == q, p != q, p == new Num(3), p < q, p > q);
+p += q;
+print(p.show());
+var untyped : Any = 5;
+print((q * untyped).show());

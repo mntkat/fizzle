@@ -112,6 +112,13 @@ typedef FuncDecl = {
 	 * property's name, "x". The method is named `get_x` or `set_x`, as Haxe names them.
 	 */
 	var ?property:String;
+	/**
+	 * Set for an operator (`operator +(other : V) : V { }`) in a class: the operator's symbol,
+	 * "+". Its name is then "operator +". One without parameters is a prefix operator.
+	 */
+	var ?op:String;
+	/** Annotations before a method: `@op(A + B)`. */
+	var ?meta:Array<Annotation>;
 	/** `func first<T>(items : Array<T>) : T`: the function's type parameters, if it has any. */
 	var ?typeParams:Array<TypeParamDecl>;
 	var params:Array<Param>;

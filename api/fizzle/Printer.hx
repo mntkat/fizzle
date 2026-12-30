@@ -131,10 +131,14 @@ class Printer {
 		indent--;
 	}
 
-	function classDecl(c:ClassDecl) {
-		if (c.meta != null)
-			for (a in c.meta)
+	function annotations(meta:Null<Array<Annotation>>) {
+		if (meta != null)
+			for (a in meta)
 				line('@${a.name}' + (a.args.length > 0 ? '(${a.args.map(x -> expr(x, 0)).join(", ")})' : ""));
+	}
+
+	function classDecl(c:ClassDecl) {
+		annotations(c.meta);
 		final foreign = c.foreign == true;
 		line(mods(c.modifiers) + (foreign ? "foreign " : "") + 'class ${c.name}' + (c.superClass != null ? ' extends ${type(c.superClass)}' : "") + " {");
 		indent++;
@@ -154,9 +158,13 @@ class Printer {
 					line(varDecl(v));
 				case FFunc(f) if (f.property != null):
 					member(mods(f.modifiers) + f.name.substr(0, 3) + ' ${f.property}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : ""), f.body);
+				case FFunc(f) if (f.op != null):
+					member(mods(f.modifiers) + '${f.name}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : ""), f.body);
 				case FFunc(f) if (foreign):
+					annotations(f.meta);
 					member(mods(f.modifiers) + 'func ${f.name}${typeParams(f.typeParams)}(${params(f.params)})' + (f.ret != null ? ' : ${type(f.ret)}' : ""), f.body);
 				case FFunc(f):
+					annotations(f.meta);
 					stmt({stmt: SFunc(f), pos: m.pos});
 				case FConstructor(ms, ps, body):
 					member(mods(ms) + 'constructor(${params(ps)})', body);

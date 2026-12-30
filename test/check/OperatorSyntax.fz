@@ -1,0 +1,21 @@
+// Operators that cannot be declared, each with what to do instead.
+class Bad {
+	operator !=(o : Bad) : Bool { // ERR: declare operator == instead
+		return true;
+	}
+	operator >(o : Bad) : Bool { // ERR: declare operator < instead
+		return true;
+	}
+	operator >=(o : Bad) : Bool { // ERR: declare operator <= instead
+		return true;
+	}
+	operator +=(o : Bad) : Bad { // ERR: declare operator + instead
+		return this;
+	}
+	operator &&(o : Bad) : Bool { // ERR: cannot be declared
+		return true;
+	}
+	operator [](i : Int) : Bad { // ERR: cannot be declared
+		return this;
+	}
+}

@@ -145,6 +145,8 @@ From lowest to highest precedence:
 | `!  -  ++  --` | prefix operators |
 | `x++  x--  f()  a[i]  a.b` | postfix |
 
+Classes can [declare operators](#operators-1) for their instances.
+
 - `/` on two `Int`s is integer division: `7 / 2` is `3`, while `7.0 / 2` is `3.5`.
 - `%` keeps the sign of the left operand: `-7 % 3` is `-1`.
 - `x is T` tests a value's type at run time: `rex is Animal`, `3 is Int`, `"x" is String`.
@@ -439,8 +441,8 @@ print(rex.speak());
 - **Implied class names:** a top-level class may leave out its name, as in `class { ... }`
   or `class extends Animal { ... }`. It is then named after its file, without directory or
   extension: in `Dog.fz` it declares `Dog`. The file name must be a valid identifier.
-- **Reserved member names:** `new`, `__init`, `__index`, `__name`, `__super` and
-  `__tostring` are used by the generated Lua.
+- **Reserved member names:** `new`, `__init`, `__index`, `__name`, `__super`, `__tostring`,
+  `__operators`, `__events` and names starting with `__op_` are used by the generated Lua.
 
 #### Getters and setters
 
@@ -480,6 +482,81 @@ print(t.fahrenheit);                    // calls the getter
   word of a class member.
 - They compile to methods named `get_x` and `set_x`, the names Haxe gives property
   accessors, so Lua and Haxe code can call them too.
+
+#### Operators
+
+A class can declare what operators do with its instances:
+
+```
+class Vec {
+	var x : Float;
+	var y : Float;
+	constructor(x : Float, y : Float) {
+		this.x = x;
+		this.y = y;
+	}
+	operator +(other : Vec) : Vec {
+		return new Vec(x + other.x, y + other.y);
+	}
+	operator -() : Vec {                              // -v
+		return new Vec(-x, -y);
+	}
+	operator *(by : Float) : Vec {                    // v * 2
+		return new Vec(x * by, y * by);
+	}
+	operator *(other : Vec) : Float {                 // v * w
+		return x * other.x + y * other.y;
+	}
+	static operator *(by : Float, v : Vec) : Vec {    // 2 * v
+		return v * by;
+	}
+	operator ==(other : Vec) : Bool {
+		return x == other.x && y == other.y;
+	}
+}
+
+var v := new Vec(1, 2);
+v += new Vec(3, 4) * 2;                 // v = v + new Vec(3, 4) * 2
+```
+
+As in Haxe, a method can be marked as an operator instead, and then has a name too. `A` is the
+left operand and `B` the right one:
+
+```
+class Money {
+	var cents : Int = 0;
+
+	@op(A + B)
+	func add(other : Money) : Money { ... }        // a + b, or a.add(b)
+
+	@op(A * B)
+	static func timesLeft(by : Int, m : Money) : Money { ... }    // 3 * m
+
+	@op(-A)
+	func negate() : Money { ... }
+}
+```
+
+- `+ - * / %`, prefix `-`, and `== < <=` can be declared. The rest follow from them: `a += b`
+  is `a = a + b`, `a != b` is the opposite of `a == b`, `a > b` is `b < a`, and `a >= b` is
+  `b <= a`.
+- The left operand is `this` and the right one is the parameter. When the left operand is of
+  another type, as in `2 * v`, declare a `static` operator with both; its second parameter is
+  the class. The left operand's own operators are looked at first.
+- An operator can be declared several times for different operand types. The most specific one
+  that takes the operands is used.
+- `==`, `<` and `<=` take the class itself (or a superclass) and return `Bool`. Comparing with
+  `null` never calls `==`: only `null` equals `null`. A dictionary's keys are not compared
+  with it either.
+- `+` with a `String` on either side always joins strings.
+- Subclasses inherit operators and can override them, like methods.
+- With an operand of type `Any`, the operator is chosen at run time if it has to be. For a
+  class that extends a Lua class, that needs objects made with `new`.
+- In a [foreign class](#foreign-classes), `operator +(other : Vec) : Vec;` says that Lua's own
+  operator works on its objects.
+- Both forms follow the same rules. Overriding a method marked with `@op` overrides the
+  operator, without marking it again. In a foreign class, an `@op` method is called by name.
+- `operator` is not a reserved word: it only has this meaning before an operator in a class.
 
 ### Namespaces, `using` and files
 
@@ -604,7 +681,7 @@ public foreign class BaseClass {
   namespace. The namespace only names the class in fizzle.
 - **Members:** methods, `static` functions, fields (`var tag : String;`, without a value),
   getters and setters (`get name() : String;`) and a constructor, written as
-  `constructor(...);` or `function new(...);`. A class without a constructor takes no
+  `constructor(...);` or `function new(...);`, and [operators](#operators-1). A class without a constructor takes no
   arguments. Getters and setters are called as Haxe names them: `get_name()` and
   `set_name(v)`. Methods can be [generic](#generic-functions), as Haxe's are:
   `function getComponent<T>(type : Class<T>) : T;`.
@@ -614,6 +691,8 @@ public foreign class BaseClass {
   members as Haxe externs do. fizzle classes can extend foreign classes; they are then laid
   out as Haxe lays out classes, as with `require` classes.
 - No Lua code is generated for a foreign class.
+- `x is C` works for native objects (userdata) when the host sets `isnative` on the
+  `fizzle_runtime` module: a function taking an object and a class. Sunaba does.
 - `foreign` is not a reserved word: it only has this meaning before `class`.
 
 ### Built-in functions and methods
@@ -856,6 +935,7 @@ Each `.fz` file becomes one Lua module, required as `require("ModuleName")`.
 | anonymous functions | Lua closures (`function(...) ... end`), on the same lines as in the source |
 | `obj.method` not called | `__fz.bind(obj, "method")`, a closure calling the method on `obj` |
 | getters and setters | methods `get_x` and `set_x`; reading `o.x` calls `o:get_x()`. On objects not known to be fizzle classes, `__fz.get` / `__fz.set` call them when they exist |
+| declared operators | the method marked `@op`, or one named after the operator and its operand types (`__op_add_Vec`), called directly; metamethods find them for operands of type `Any`. A foreign class's are Lua's operators |
 | `a + b` on strings | `..` with `tostring` conversion as needed |
 
 Every statement goes on the Lua line with the same number as its line in the `.fz` file, so

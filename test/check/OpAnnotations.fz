@@ -1,0 +1,101 @@
+// Methods marked with @op. Every line marked ERR or WARN must produce a diagnostic containing
+// the text after the marker, and no other line may produce one.
+class V {
+	var x : Float = 0;
+	@op(A + B)
+	func add(other : V) : V {
+		return this;
+	}
+	@op(A * B)
+	func scale(by : Float) : V {
+		return this;
+	}
+	@op(A * B)
+	static func scaleLeft(by : Float, v : V) : V {
+		return v.scale(by);
+	}
+	@op(-A)
+	func negate() : V {
+		return this;
+	}
+	@op(A == B)
+	func equals(other : V) : Bool {
+		return x == other.x;
+	}
+}
+
+class W extends V {
+	func add(other : V) : V { // overrides the operator too
+		return other;
+	}
+	@op(-A)
+	func minus() : V { // ERR: is method 'negate' in V; override that
+		return this;
+	}
+	operator *(by : Float) : V { // ERR: is method 'scale' in V; override that
+		return this;
+	}
+}
+
+class Bad {
+	@op // ERR: @op takes an operator between A and B
+	func a() : Bad {
+		return this;
+	}
+	@op(B + A) // ERR: @op takes an operator between A and B
+	func b(o : Bad) : Bad {
+		return this;
+	}
+	@op(A != B) // ERR: declare operator == instead
+	func c(o : Bad) : Bool {
+		return true;
+	}
+	@op(A += B) // ERR: declare operator + instead
+	func d(o : Bad) : Bad {
+		return this;
+	}
+	@op(!A) // ERR: the only prefix operator that can be is -
+	func e() : Bad {
+		return this;
+	}
+	@op(-A)
+	func f(o : Bad) : Bad { // ERR: takes no parameters
+		return this;
+	}
+	@op(A - B)
+	func g() : Bad { // ERR: must take exactly one parameter
+		return this;
+	}
+	@op(A / B)
+	private func h(o : Bad) : Bad { // ERR: always public
+		return this;
+	}
+	@op(A % B)
+	func i<T>(o : T) : Bad { // ERR: cannot have type parameters
+		return this;
+	}
+	@other // ERR: Unknown annotation @other
+	func j() {
+	}
+	@op(A + B)
+	func k(o : Bad) : Bad {
+		return this;
+	}
+	operator +(o : Bad) : Bad { // ERR: already declared in class Bad
+		return this;
+	}
+}
+
+foreign class Native {
+	@op(A + B)
+	func plus(o : Native) : Native;
+}
+
+var v := new V();
+var sum : V = v + v.add(v);
+var scaled : V = -(2 * v * 3);
+var same : Bool = v == v && v != sum;
+var wrong : Int = v + v; // ERR: Int
+var w : V = new W() + v;
+var n := new Native();
+n += n;

@@ -80,7 +80,8 @@ class LuaTranspiler {
 		for (c in classes)
 			if (!c.isForeign) // a foreign class's members are the Lua class's own
 				for (m in c.members)
-					if (["new", "__init", "__index", "__name", "__super", "__tostring"].contains(m.name))
+					if (["new", "__init", "__index", "__name", "__super", "__tostring", "__operators", "__events"].contains(m.name)
+						|| StringTools.startsWith(m.name, "__op_"))
 						project.report.error('\'${m.name}\' is reserved by the Lua runtime and cannot be a member name', MemberTools.pos(m));
 		if (typeCheck)
 			new TypeChecker(project).check();

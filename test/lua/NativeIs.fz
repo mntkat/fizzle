@@ -1,0 +1,26 @@
+@require("host.Vector")
+foreign class Vector {
+	constructor(x : Int);
+	func getX() : Int;
+}
+
+@require("host.Color")
+foreign class Color {
+	constructor();
+}
+
+class Tint {
+	operator *(by : Vector) : String {
+		return "vector " + by.getX();
+	}
+	operator *(by : Color) : String {
+		return "color";
+	}
+}
+
+var v : Any = new Vector(3);
+var c : Any = new Color();
+print(v is Vector, v is Color, c is Color, c is Vector);
+print(v is Tint, v is String, "text" is Vector, null is Vector);
+var t := new Tint();
+print(t * v, t * c);

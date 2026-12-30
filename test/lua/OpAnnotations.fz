@@ -1,0 +1,72 @@
+class Money {
+	var cents : Int;
+	constructor(cents : Int) {
+		this.cents = cents;
+	}
+
+	@op(A + B)
+	func add(other : Money) : Money {
+		return new Money(cents + other.cents);
+	}
+
+	@op(A * B)
+	func times(by : Int) : Money {
+		return new Money(cents * by);
+	}
+
+	@op(A * B)
+	static func timesLeft(by : Int, m : Money) : Money {
+		return m * by;
+	}
+
+	@op(-A)
+	func end() : Money { // a Lua keyword
+		return new Money(-cents);
+	}
+
+	@op(A == B)
+	func equals(other : Money) : Bool {
+		return cents == other.cents;
+	}
+
+	@op(A < B)
+	@op(A % B)
+	func below(other : Money) : Bool {
+		return cents < other.cents;
+	}
+
+	func toString() : String {
+		return cents + "c";
+	}
+}
+
+class Taxed extends Money {
+	constructor(cents : Int) {
+		super(cents);
+	}
+	func add(other : Money) : Money {
+		return new Money(cents + other.cents + 1);
+	}
+}
+
+@require("host.Num")
+foreign class Num {
+	constructor(n : Float);
+	@op(A + B)
+	func plus(o : Num) : Num;
+	@op(A == B)
+	func same(o : Num) : Bool;
+	func show() : String;
+}
+
+var a := new Money(5);
+var b : Money = new Taxed(10);
+print(a + b, b + a, a.add(b), a * 2, 3 * a, -a);
+print(a == b, a != b, a < b, a > b, a % b, a == new Money(5));
+a += b;
+print(a);
+var x : Any = a;
+var y : Any = b;
+print(x + y, y + x, x * 2, 2 * x, -x, x == y, x < y);
+var n := new Num(1);
+print((n + new Num(2)).show(), n == new Num(1), n != new Num(1));

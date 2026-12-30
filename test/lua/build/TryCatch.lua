@@ -23,6 +23,7 @@ local floor, ceil, fmod = math.floor, math.ceil, math.fmod
 local concat = table.concat
 local format, sfind, ssub, supper, slower, smatch = string.format, string.find, string.sub, string.upper, string.lower, string.match
 local _print = print
+local pairs, ipairs, rawequal = pairs, ipairs, rawequal
 
 ---------------------------------------------------------------------------- classes
 
@@ -39,6 +40,14 @@ function Object.new(...)
 end
 M.Object = Object
 
+-- Installs the metamethods of the operators `base` declares or inherits (see M.operator).
+local function inheritOperators(cls, base)
+	local events = base ~= nil and rawget(base, "__events")
+	if events then
+		for event in pairs(events) do M.overload(cls, event) end
+	end
+end
+
 --- Creates a class. Instances look up methods through the class, the class through its superclass.
 function M.class(name, super)
 	super = super or Object
@@ -52,6 +61,7 @@ function M.class(name, super)
 		o:__init(...)
 		return o
 	end
+	inheritOperators(cls, super)
 	return cls
 end
 
@@ -105,6 +115,10 @@ end
 --- it to its `class` function, so the engine sees fizzle classes as its own.
 M.hostclass = nil
 
+--- Optional host hook: function(value, class) telling whether `value`, a userdata, is an
+--- instance of the host's `class`. Without it, `is` is false for the host's native objects.
+M.isnative = nil
+
 local function protoOf(c)
 	if c == nil then return nil end
 	return rawget(c, "prototype") or c
@@ -113,7 +127,9 @@ end
 --- Creates a prototype-style class named `name` extending `base`.
 function M.extend(name, base)
 	if M.hostclass ~= nil then
-		return M.hostclass(name, base)
+		local cls = M.hostclass(name, base)
+		inheritOperators(cls, base)
+		return cls
 	end
 	local cls = { __name__ = name, __super__ = base }
 	local proto = { __class__ = cls }
@@ -133,6 +149,7 @@ function M.extend(name, base)
 		cls.super(o, ...)
 		return o
 	end
+	inheritOperators(cls, base)
 	return cls
 end
 
@@ -166,6 +183,7 @@ function M.is(v, t)
 		local check = primitiveChecks[t]
 		return check ~= nil and check(v)
 	end
+	if type(v) == "userdata" and M.isnative ~= nil then return M.isnative(v, t) == true end
 	if type(v) ~= "table" or type(t) ~= "table" then return false end
 	if rawget(t, "prototype") ~= nil then
 		-- prototype-style class (Haxe's, or a fizzle class extending one)
@@ -459,7 +477,114 @@ function M.idiv(a, b)
 end
 
 --- `%` with the sign of the dividend, as in C, Java and C#.
-M.mod = fmod
+function M.mod(a, b)
+	if type(a) == "number" and type(b) == "number" then return fmod(a, b) end
+	return a % b
+end
+
+---------------------------------------------------------------------------- declared operators
+
+-- A class's `operator` members are methods the generated code calls directly when it knows the
+-- operand types. For operands of unknown type, Lua's own operators find them through
+-- metamethods: one function per event, shared by all classes (Lua compares two objects with
+-- __eq, __lt or __le only if both have the same one), which picks the method by the operands.
+
+local symbols = { __add = "+", __sub = "-", __mul = "*", __div = "/", __mod = "%", __unm = "-", __eq = "==", __lt = "<", __le = "<=" }
+
+local function classOf(v)
+	if type(v) ~= "table" then return nil end
+	local meta = getmetatable(v)
+	if meta == nil or meta == Dictionary then return nil end
+	if rawget(meta, "__super") ~= nil then return meta end
+	return v.__class__
+end
+
+-- The class named by an operand type: classes are given as functions, as they may be declared later.
+local function accepts(v, t)
+	if type(t) == "function" then t = t() end
+	if v == nil then return t ~= "Int" and t ~= "Float" and t ~= "Bool" end
+	return M.is(v, t)
+end
+
+local function findOperator(c, event, static, a, b)
+	local guard = 0
+	while c ~= nil and guard < 100 do
+		local declared = rawget(c, "__operators")
+		for _, o in ipairs(declared and declared[event] or {}) do
+			if (o.left ~= nil) == static and (not static or accepts(a, o.left)) and (o.right == nil or accepts(b, o.right)) then
+				return o, c
+			end
+		end
+		c = rawget(c, "__super") or superOf(c)
+		guard = guard + 1
+	end
+end
+
+--- `a op b` with the operator chosen by the operands' types at run time.
+function M.operate(event, a, b)
+	local o = findOperator(classOf(a), event, false, a, b)
+	if o ~= nil then return a[o.method](a, b) end
+	local s, c = findOperator(classOf(b), event, true, a, b)
+	if s ~= nil then return c[s.method](a, b) end
+	if event == "__eq" then return false end
+	error("operator " .. symbols[event] .. " cannot be applied to " .. M.str(a) .. (event == "__unm" and "" or " and " .. M.str(b)), 2)
+end
+
+local metamethods = {}
+for event in pairs(symbols) do
+	metamethods[event] = function(a, b) return M.operate(event, a, b) end
+end
+
+--- Makes Lua's operator for `event` work on instances of `cls`.
+function M.overload(cls, event)
+	local events = rawget(cls, "__events")
+	if events == nil then
+		events = {}
+		cls.__events = events
+		if rawget(cls, "prototype") ~= nil and cls.new ~= nil then
+			-- instances have a metatable made by the host
+			local new = cls.new
+			cls.new = function(...)
+				local o = new(...)
+				local meta = getmetatable(o)
+				if type(meta) == "table" then
+					for e in pairs(events) do
+						if rawget(meta, e) == nil then meta[e] = metamethods[e] end
+					end
+				end
+				return o
+			end
+		end
+	end
+	events[event] = true
+	if rawget(cls, "prototype") == nil then cls[event] = metamethods[event] end
+end
+
+--- Declares an operator of `cls`: `method` implements it for a right operand of type `right`
+--- (nil for a prefix operator) and, for a static operator, a left operand of type `left`.
+function M.operator(cls, event, method, right, left)
+	local declared = rawget(cls, "__operators")
+	if declared == nil then
+		declared = {}
+		cls.__operators = declared
+	end
+	declared[event] = declared[event] or {}
+	declared[event][#declared[event] + 1] = { method = method, right = right, left = left }
+	M.overload(cls, event)
+end
+
+--- `a == b` where a's class declares `operator ==` as `method`. It is only asked about two
+--- different objects.
+function M.eq(a, b, method)
+	if rawequal(a, b) then return true end
+	if a == nil or (type(b) ~= "table" and type(b) ~= "userdata") or b[method] == nil then return false end
+	return a[method](a, b)
+end
+
+--- `a > b` and `a >= b`: b's operator < or <=, with a evaluated first.
+function M.swapped(a, b, method)
+	return b[method](b, a)
+end
 
 --- `x.length`
 function M.len(v)

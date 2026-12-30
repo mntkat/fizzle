@@ -121,12 +121,28 @@ typedef MemberInfo = {
 	var owner:ClassInfo;
 }
 
+/** An operator declared in a class. */
+typedef OperatorInfo = {
+	var decl:FuncDecl;
+	/** The symbol, "+". */
+	var op:String;
+	/** A prefix operator: `-x`. */
+	var unary:Bool;
+	/** The method marked `@op(A + B)`, or null for an `operator +` member. */
+	var method:Null<String>;
+	/** Static operators take both operands; the right one is of the class: `2 * v`. */
+	var isStatic:Bool;
+	var owner:ClassInfo;
+}
+
 class ClassInfo {
 	public final name:String;
 	public final qualifiedName:String;
 	public final decl:ClassDecl;
 	public final ctx:Ctx;
 	public final members = new Map<String, MemberInfo>();
+	/** In source order. They have no names to look up, so they are not in `members`. */
+	public final operators:Array<OperatorInfo> = [];
 	public var superClass:Null<ClassInfo> = null;
 	public var ctor:Null<{params:Array<Param>, body:Array<Stmt>, pos:Position}> = null;
 	/** Declared in Project.PRELUDE and implemented by the runtime (e.g. Error). */

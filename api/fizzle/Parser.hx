@@ -508,6 +508,33 @@ class Parser {
 		};
 	}
 
+	/** `operator +(other : T) : R { }`; `operator` is not a reserved word. */
+	function parseOperator(mods:Array<Modifier>, start:Position, foreign = false):FuncDecl {
+		pos++;
+		final symbol = next();
+		final op = switch symbol.def {
+			case TOp(o): o;
+			case _: "";
+		}
+		if (op == "[")
+			acceptOp("]");
+		final problem = fizzle.sema.Operators.undeclarable(op);
+		if (problem != null)
+			errors.push(new ParseError(problem, symbol.pos));
+		final params = parseParams();
+		final ret = acceptOp(":") ? parseType() : null;
+		final body = parseMemberBody(foreign);
+		return {
+			modifiers: mods,
+			name: "operator " + op,
+			op: op,
+			params: params,
+			ret: ret,
+			body: body,
+			pos: span(start)
+		};
+	}
+
 	function parseParams():Array<Param> {
 		expectOp("(", "to start parameter list");
 		final params:Array<Param> = [];
@@ -568,6 +595,7 @@ class Parser {
 	}
 
 	function parseMember(foreign = false):ClassMember {
+		final meta = parseAnnotations();
 		final start = peek().pos;
 		final mods = parseModifiers();
 		final kind = switch peek().def {
@@ -583,6 +611,8 @@ class Parser {
 			case TKeyword(KFunc): FFunc(parseFunc(mods, start, foreign));
 			case TIdent(accessor = "get" | "set") if (peek(1).def.match(TIdent(_)) && checkOp("(", 2)):
 				FFunc(parseAccessor(accessor, mods, start, foreign));
+			case TIdent("operator") if (peek(1).def.match(TOp(_))):
+				FFunc(parseOperator(mods, start, foreign));
 			case TKeyword(KClass): FClass(parseClass(mods, start, false, null, true));
 			case TKeyword(KConstructor):
 				pos++;
@@ -590,6 +620,13 @@ class Parser {
 				FConstructor(mods, params, parseMemberBody(foreign));
 			case _: throw unexpected("'var', 'const', 'func', 'constructor' or 'class'");
 		}
+		if (meta.length > 0)
+			switch kind {
+				case FFunc(f) if (f.property == null && f.op == null):
+					f.meta = meta;
+				case _:
+					errors.push(new ParseError('In a class, @${meta[0].name} can only be before a method', meta[0].pos));
+			}
 		return {kind: kind, pos: span(start)};
 	}
 

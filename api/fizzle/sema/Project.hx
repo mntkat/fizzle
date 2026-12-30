@@ -21,6 +21,8 @@ class Project {
 	public final rootNs = new NsInfo("", "", null);
 	public final classes:Array<ClassInfo> = [];
 	final classByDecl = new haxe.ds.ObjectMap<ClassDecl, ClassInfo>();
+	/** Set by the type checker: the declared operator each expression uses, if it uses one. */
+	public final operatorUses = new haxe.ds.ObjectMap<Expr, Operators.OperatorUse>();
 	final typeParamsByDecl = new haxe.ds.ObjectMap<FuncDecl, Array<TypeParamInfo>>();
 
 	final rootDir:Null<String>;
@@ -284,10 +286,21 @@ class RuntimeError extends Error {
 					switch m.kind {
 						case FVar(v):
 							addMember(c, v.name, v.modifiers.contains(MStatic), MField(v), m.pos);
+						case FFunc(f) if (f.op != null):
+							c.operators.push({
+								decl: f,
+								op: f.op,
+								unary: f.op == "-" && f.params.length == 0,
+								method: null,
+								isStatic: f.modifiers.contains(MStatic),
+								owner: c
+							});
 						case FFunc(f):
 							addMember(c, f.name, f.modifiers.contains(MStatic), MMethod(f), m.pos);
 							if (f.property != null)
 								addProperty(c, f, m.pos);
+							if (f.meta != null)
+								methodAnnotations(c, f);
 						case FConstructor(_, params, body):
 							if (c.ctor != null)
 								report.error('Class ${c.name} has more than one constructor', m.pos);
@@ -325,6 +338,39 @@ class RuntimeError extends Error {
 				case _:
 					report.error('Unknown annotation @${a.name}', a.pos);
 			}
+		}
+	}
+
+	/** `@op(A + B)`, `@op(-A)`: the method is what the operator does. It is a method's only annotation. */
+	function methodAnnotations(c:ClassInfo, f:FuncDecl) {
+		for (a in f.meta) {
+			if (a.name != "op") {
+				report.error('Unknown annotation @${a.name}', a.pos);
+				continue;
+			}
+			final found = switch a.args {
+				case [{expr: EBinop(op, {expr: EIdent("A")}, {expr: EIdent("B")})}]: {op: op, unary: false};
+				case [{expr: EAssign(op, {expr: EIdent("A")}, {expr: EIdent("B")})}]: {op: op, unary: false};
+				case [{expr: EUnop(op, _, {expr: EIdent("A")})}]: {op: op, unary: true};
+				case _: null;
+			}
+			if (found == null) {
+				report.error("@op takes an operator between A and B, or before A: @op(A + B), @op(-A)", a.pos);
+				continue;
+			}
+			final problem = found.unary && found.op != "-" ? 'Operator ${found.op} cannot be declared: the only prefix operator that can be is -' : Operators.undeclarable(found.op);
+			if (problem != null) {
+				report.error(problem, a.pos);
+				continue;
+			}
+			c.operators.push({
+				decl: f,
+				op: found.op,
+				unary: found.unary,
+				method: f.name,
+				isStatic: f.modifiers.contains(MStatic),
+				owner: c
+			});
 		}
 	}
 

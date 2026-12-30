@@ -1,0 +1,31 @@
+typed
+(4, 6)	(-2, -2)	(-1, -2)	(2, 4)	(2, 4)	11	(1.5, 2)	(1, 0)
+vec*matrix
+(-9, -14)	(-1, 0)
+joined (1, 2)(3, 4)
+false	true	true	false
+true	false	true	false
+false	false	true	true
+assignment
+(8, 12)	(1, 2)
+(3, 3)	1
+(9, 14)	(8, 12)
+(30, 40)
+virtual
+(20, 30)	(2, 3)	(2, 2)
+unknown types
+(4, 6)	(-2, -2)	(-1, -2)	(2, 4)	(2, 4)	11	(1.5, 2)	(1, 0)	vec*matrix
+false	true	true	true	false	true
+(2, 4)	5	true	(20, 30)	(2, 2)
+0	false
+failed: true
+extending a host class
+5	5	false	true	false	true
+5	5	false	true
+true	true
+(4, 6)
+native operators
+#7	#10	#14	#-12	#1
+false	true	true	true	false
+#7
+#20

@@ -1,0 +1,9 @@
+// Annotations where a class cannot have them.
+class Bad {
+	@op(A + B) // ERR: can only be before a method
+	var x : Int = 0;
+	@op(A + B) // ERR: can only be before a method
+	operator +(o : Bad) : Bad {
+		return this;
+	}
+}
