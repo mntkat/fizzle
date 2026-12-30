@@ -16011,13 +16011,6 @@ local _hx_static_init = function()
       _g.h.func = value;
     end;
     
-    local value = __fizzle_Keyword.KFunc;
-    if (value == nil) then 
-      _g.h["function"] = __haxe_ds_StringMap.tnull;
-    else
-      _g.h["function"] = value;
-    end;
-    
     local value = __fizzle_Keyword.KClass;
     if (value == nil) then 
       _g.h.class = __haxe_ds_StringMap.tnull;

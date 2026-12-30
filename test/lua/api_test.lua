@@ -53,6 +53,19 @@ test("parse errors are returned", function()
 	assert(f == nil and err:find("syntax.fz:1:5", 1, true), err)
 end)
 
+test("func is the only function keyword", function()
+	local f = assert(fizzle.loadstring("func twice(x : Int) : Int { return x * 2; } var function := twice; print(function(3));"))
+	assert(capture(f) == "6")
+	for _, source in ipairs({
+		"function old() {}",
+		"class A { function old() {} }",
+		"foreign class A { static function old() : Void; }",
+		"var f := function() {};",
+	}) do
+		assert(fizzle.compile(source) == nil, source)
+	end
+end)
+
 test("warnings go to onwarning", function()
 	warnings = {}
 	assert(fizzle.loadstring("func f() : Int { return 1; print(2); }", "warn.fz"))
